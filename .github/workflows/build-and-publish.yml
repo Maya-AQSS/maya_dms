@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   publish:
-    uses: Maya-AQSS/maya_platform/.github/workflows/build-app.yml@v0.23.0
+    uses: Maya-AQSS/maya_platform/.github/workflows/build-app.yml@9674123a6d22f27b38aba535669a76ce9affb0da # main, 22-12-2026
     permissions:
       contents: read
       packages: write
