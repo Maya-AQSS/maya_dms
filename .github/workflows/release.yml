@@ -1,36 +1,43 @@
 name: release
-# Versión y etiqueta vX.Y.Z cada vez que llega una PR de develop a main, y vuelta de main a develop. Lo hace el
-# workflow reutilizable release-repo.yml de maya_platform, con la GitHub App maya-release (IaC: D62, D68 y D76).
+# Versiones de la app, con el workflow reutilizable release-app.yml de maya_platform (IaC: D68, D82 y D83).
 #
 #   - El trabajo se fusiona en develop, con PR y squash; el título, en Conventional Commits.
-#   - Sacar versión es fusionar la PR de develop a main: `feat` sube la menor, `tipo!:` o `BREAKING CHANGE:` la mayor,
-#     y cualquier otro, el parche.
-#   - A main no se llega desde otra rama: lo comprueba el trabajo «solo-desde-develop».
+#   - De develop a main, con PR y squash, cuantas veces haga falta: cada fusión va a desarrollo (build-and-publish.yml).
+#     A main no se llega desde otra rama, y cada fusión vuelve sola a develop.
+#   - Cuando todo funciona, la etiqueta vX.Y.Z en main la lleva a producción, con las mismas imágenes que ya se han probado:
+#       git fetch origin && git tag v1.1.0 origin/main && git push origin v1.1.0
+#     También se puede crear lanzando este workflow a mano; así lo hará el panel «Despliegues».
 
 on:
   push:
     branches: [main]
+    tags: ["v*.*.*"]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
     inputs:
       version:
-        description: "Versión X.Y.Z a mano (vacío = la calculada)"
-        required: false
-        default: ""
+        description: "Versión X.Y.Z, sin la v. VA A PRODUCCIÓN"
+        required: true
+      commit:
+        description: "Commit de main que se publica, entero (40 cifras)"
+        required: true
 
 jobs:
-  # No cambiar el nombre del trabajo: protect-main exige la comprobación «release / solo-desde-develop».
+  # No cambiar el nombre del trabajo: protect-main exigirá la comprobación «release / solo-desde-develop».
   release:
-    uses: Maya-AQSS/maya_platform/.github/workflows/release-repo.yml@f29e41b5d2eb67b3420394e5956225cfae407ed2 # main, 17-12-2026
+    uses: Maya-AQSS/maya_platform/.github/workflows/release-app.yml@23d34ba6894086ad788d3c534b22009035b5f6ea # 22-12-2026
     permissions:
       contents: read
-      pull-requests: read
     with:
+      app: maya-dms
       version: ${{ inputs.version || '' }}
-    # Solo existen en el environment maya-release de este repo, que solo se abre en main. Hay que pasarlos por nombre
-    # igualmente: los resuelve el trabajo «version», que declara ese environment.
+      commit: ${{ inputs.commit || '' }}
+    # Cada par solo existe en su environment: maya-release (solo main) y maya-dev-dispatch (main y etiquetas v*). Hay que
+    # pasarlos por nombre igualmente: los resuelve el trabajo que declara ese environment.
     secrets:
       MAYA_RELEASE_APP_ID: ${{ secrets.MAYA_RELEASE_APP_ID }}
       MAYA_RELEASE_APP_KEY: ${{ secrets.MAYA_RELEASE_APP_KEY }}
+      MAYA_DISPATCH_APP_ID: ${{ secrets.MAYA_DISPATCH_APP_ID }}
+      MAYA_DISPATCH_APP_KEY: ${{ secrets.MAYA_DISPATCH_APP_KEY }}
