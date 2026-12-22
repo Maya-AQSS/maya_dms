@@ -112,7 +112,7 @@ it('notifies reviewers whose pending reviews exceed the threshold', function () 
     foreach (['reviewer-over', 'reviewer-over', 'reviewer-within'] as $reviewerId) {
         DocumentReview::query()->forceCreate([
             'id' => (string) Str::uuid(),
-            'document_id' => makeRuleDocument(),
+            'document_id' => makeRuleDocument(['status' => 'in_review']),
             'reviewer_id' => $reviewerId,
             'stage' => 1,
             'status' => 'pending',
