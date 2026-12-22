@@ -5,7 +5,7 @@ name: build-and-publish
 # K3s de desarrollo (IaC: .github/workflows/dev-deploy.yml, dev/PLAN.md).
 #
 #   push a main      → versión de desarrollo 0.0.0-main.<run>.g<sha> → K3s de desarrollo
-#   tag vX.Y.Z       → versión X.Y.Z → K3s de desarrollo (producción: PR en IaC)
+#   tag vX.Y.Z       → aquí, nada: release.yml lleva a producción la imagen ya probada, sin construir otra (IaC: D82)
 #   workflow_dispatch → la versión indicada (o la de desarrollo)
 #
 # Secretos: VITE_REVERB_APP_KEY (clave pública de Reverb de producción, opcional) y
@@ -17,8 +17,6 @@ on:
   push:
     branches:
       - main
-    tags:
-      - "v*.*.*"
   workflow_dispatch:
     inputs:
       version:
@@ -32,7 +30,7 @@ concurrency:
 
 jobs:
   publish:
-    uses: Maya-AQSS/maya_platform/.github/workflows/build-app.yml@v0.23.0
+    uses: Maya-AQSS/maya_platform/.github/workflows/build-app.yml@9674123a6d22f27b38aba535669a76ce9affb0da # main, 22-12-2026
     permissions:
       contents: read
       packages: write

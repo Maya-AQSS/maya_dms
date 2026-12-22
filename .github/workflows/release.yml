@@ -1,0 +1,43 @@
+name: release
+# Versiones de la app, con el workflow reutilizable release-app.yml de maya_platform (IaC: D68, D82 y D83).
+#
+#   - El trabajo se fusiona en develop, con PR y squash; el título, en Conventional Commits.
+#   - De develop a main, con PR y squash, cuantas veces haga falta: cada fusión va a desarrollo (build-and-publish.yml).
+#     A main no se llega desde otra rama, y cada fusión vuelve sola a develop.
+#   - Cuando todo funciona, la etiqueta vX.Y.Z en main la lleva a producción, con las mismas imágenes que ya se han probado:
+#       git fetch origin && git tag v1.1.0 origin/main && git push origin v1.1.0
+#     También se puede crear lanzando este workflow a mano; así lo hará el panel «Despliegues».
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión X.Y.Z, sin la v. VA A PRODUCCIÓN"
+        required: true
+      commit:
+        description: "Commit de main que se publica, entero (40 cifras)"
+        required: true
+
+jobs:
+  # No cambiar el nombre del trabajo: protect-main exigirá la comprobación «release / solo-desde-develop».
+  release:
+    uses: Maya-AQSS/maya_platform/.github/workflows/release-app.yml@23d34ba6894086ad788d3c534b22009035b5f6ea # 22-12-2026
+    permissions:
+      contents: read
+    with:
+      app: maya-dms
+      version: ${{ inputs.version || '' }}
+      commit: ${{ inputs.commit || '' }}
+    # Cada par solo existe en su environment: maya-release (solo main) y maya-dev-dispatch (main y etiquetas v*). Hay que
+    # pasarlos por nombre igualmente: los resuelve el trabajo que declara ese environment.
+    secrets:
+      MAYA_RELEASE_APP_ID: ${{ secrets.MAYA_RELEASE_APP_ID }}
+      MAYA_RELEASE_APP_KEY: ${{ secrets.MAYA_RELEASE_APP_KEY }}
+      MAYA_DISPATCH_APP_ID: ${{ secrets.MAYA_DISPATCH_APP_ID }}
+      MAYA_DISPATCH_APP_KEY: ${{ secrets.MAYA_DISPATCH_APP_KEY }}
