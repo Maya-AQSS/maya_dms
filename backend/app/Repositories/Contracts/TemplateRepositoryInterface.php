@@ -121,7 +121,9 @@ interface TemplateRepositoryInterface
     public function findForDocumentReviewCandidatesWithoutCatalogScope(string $templateId): ?Template;
 
     /**
-     * Bandeja de revisión de plantillas pendientes para un revisor.
+     * Bandeja de revisión de plantillas pendientes para un revisor (plantilla en revisión y revisor
+     * pendiente, ninguno de los dos borrado). En modo secuencial solo entran los revisores de la
+     * menor etapa aún pendiente de la plantilla.
      *
      * @return Collection<int, array<string, mixed>>
      */
