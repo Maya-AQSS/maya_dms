@@ -20,7 +20,7 @@ final class ValidationDeadlineApproachingRule implements ScheduledNotificationRu
         private readonly DocumentRepositoryInterface $documentRepository,
     ) {}
 
-    public function evaluate(NotificationPublisher $publisher, array $params, string $severity): int
+    public function evaluate(NotificationPublisher $publisher, array $params, string $severity, ?array $conditions = null): int
     {
         $count = 0;
         $days = (int) ($params['days'] ?? self::DAYS_THRESHOLD);
