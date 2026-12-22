@@ -128,7 +128,8 @@ interface DocumentRepositoryInterface
 
     /**
      * Revisores con un número de revisiones pendientes ESTRICTAMENTE mayor que `$threshold`,
-     * junto con su conteo exacto de pendientes.
+     * junto con su conteo exacto de pendientes. Cuenta lo mismo que muestra la bandeja
+     * ({@see listPendingDocumentReviewInboxForUser}).
      *
      * @return list<PendingReviewerLoadDto>
      */
@@ -185,8 +186,8 @@ interface DocumentRepositoryInterface
     public function listOrderedByCreatedAtDesc(?string $processId = null): Collection;
 
     /**
-     * Bandeja de validación de documentos pendiente para un revisor (documento en revisión y fila
-     * `document_reviews` pending). En modo secuencial de la plantilla solo entran revisiones cuya
+     * Bandeja de validación de documentos pendiente para un revisor (documento no borrado y en
+     * revisión, y fila `document_reviews` pending). En modo secuencial solo entran revisiones cuya
      * etapa coincide con la menor etapa aún pendiente del documento.
      *
      * @return Collection<int, array<string, mixed>>
