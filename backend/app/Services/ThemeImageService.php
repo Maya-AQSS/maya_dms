@@ -63,7 +63,7 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
         $sanitizer->setAllowedTags(new ThemeSvgAllowedTags);
         $sanitizer->setAllowedAttrs(new ThemeSvgAllowedAttributes);
 
-        $clean = $sanitizer->sanitize($content);
+        $clean = $sanitizer->sanitize($this->expandNamespaceEntities($content));
         if ($clean === false || trim($clean) === '') {
             throw ValidationException::withMessages([
                 'file' => __('validation.theme_image.svg_unsafe'),
@@ -71,6 +71,33 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
         }
 
         return $clean;
+    }
+
+    /**
+     * Illustrator declara sus espacios de nombres como entidades del DOCTYPE y el
+     * saneador rechaza cualquier entidad. Se sustituyen aquí solo las `ns_*` cuyo
+     * valor es una URL http(s) sin comillas ni marcado: el saneador ve después el
+     * valor ya expandido y el resto de entidades se siguen rechazando.
+     */
+    private function expandNamespaceEntities(string $svg): string
+    {
+        if (preg_match('/<!DOCTYPE[^\[>]*\[(.*?)\]\s*>/s', $svg, $dtd) !== 1) {
+            return $svg;
+        }
+
+        preg_match_all(
+            '/<!ENTITY\s+(ns_[A-Za-z0-9_]+)\s+(["\'])(https?:\/\/[^"\'<>&%\s]*)\2\s*>/',
+            $dtd[1],
+            $entities,
+            PREG_SET_ORDER,
+        );
+
+        $replacements = [];
+        foreach ($entities as [, $name, , $value]) {
+            $replacements["&{$name};"] = $value;
+        }
+
+        return strtr($svg, $replacements);
     }
 
     /**
