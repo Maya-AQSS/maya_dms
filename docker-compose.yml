@@ -44,7 +44,7 @@ services:
       RABBITMQ_USER: ${RABBITMQ_USER:-admin}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-admin}
       RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
-      QUEUE_CONNECTION: rabbitmq
+      QUEUE_CONNECTION: database
       MAYA_MESSAGING_APP: maya-dms
       LOG_STACK: "daily,rabbit"
       LOG_RABBIT_LEVEL: warning

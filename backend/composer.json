@@ -17,13 +17,12 @@
         "ceedcv-maya/shared-platform-laravel": "^0.23",
         "ceedcv-maya/shared-profile-laravel": "^0.23",
         "enshrined/svg-sanitize": "^1.1",
-        "guzzlehttp/guzzle": "^7.10",
+        "guzzlehttp/guzzle": "^8.0",
         "laravel/framework": "^13.0",
         "laravel/reverb": "^1.10",
         "laravel/tinker": "^3.0",
         "lcobucci/jwt": "^5.6",
-        "phpoffice/phpword": "^1.1",
-        "vladimir-yuldashev/laravel-queue-rabbitmq": "^15.0"
+        "phpoffice/phpword": "^1.1"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
@@ -107,6 +106,9 @@
             "pestphp/pest-plugin": true,
             "php-http/discovery": true,
             "wikimedia/composer-merge-plugin": true
+        },
+        "platform": {
+            "php": "8.4.27"
         }
     },
     "repositories": [

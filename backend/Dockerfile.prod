@@ -26,7 +26,7 @@ ARG PHP_FPM_MAX_CHILDREN=8
 # ──────────────────────────────────────────────────────────────────────────────
 
 # ─── 1. vendor: composer sin dev ni scripts (no hay artisan en esta etapa) ────
-FROM composer:2.9 AS vendor
+FROM composer:2.11 AS vendor
 
 WORKDIR /build
 
