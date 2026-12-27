@@ -28,10 +28,6 @@ chown -R www-data:www-data storage 2>/dev/null || true
 # Regenerate package discovery cache matching installed packages
 echo "[entrypoint] Running package:discover..."
 
-# Fix laravel-queue-rabbitmq Consumer::$currentJob visibility (Laravel 13 compat)
-sed -i 's/protected \$currentJob;/public \$currentJob;/' \
-  /var/www/html/vendor/vladimir-yuldashev/laravel-queue-rabbitmq/src/Consumer.php 2>/dev/null || true
-
 php artisan package:discover --ansi 2>/dev/null || true
 
 # Ensure public storage symlink exists for media file serving
