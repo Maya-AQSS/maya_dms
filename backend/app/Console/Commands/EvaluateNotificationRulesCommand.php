@@ -11,6 +11,8 @@ use App\Notifications\Rules\PendingValidationsThresholdRule;
 use App\Notifications\Rules\ScheduledNotificationRule;
 use App\Notifications\Rules\ValidationDeadlineApproachingRule;
 use Cron\CronExpression;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -23,12 +25,10 @@ use Throwable;
  * local run-state, and dispatches each due rule to its registered evaluator
  * with the admin-configured params/severity.
  */
+#[Signature('notifications:evaluate-rules')]
+#[Description('Evalúa las reglas programadas configuradas en el dashboard (FDW) y publica notificaciones')]
 final class EvaluateNotificationRulesCommand extends Command
 {
-    protected $signature = 'notifications:evaluate-rules';
-
-    protected $description = 'Evalúa las reglas programadas configuradas en el dashboard (FDW) y publica notificaciones';
-
     /**
      * Maps evaluator_key → evaluator class (the only code-side registration).
      *

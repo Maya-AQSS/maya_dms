@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -16,12 +18,10 @@ use Illuminate\Support\Facades\View;
  *
  * Salida: storage/app/poc/document.pdf
  */
+#[Signature('pdf:poc {--out=poc/document.pdf}')]
+#[Description('Genera un PDF/UA POC con WeasyPrint a partir de la Blade resources/views/pdf/_poc.blade.php')]
 final class PdfPocCommand extends Command
 {
-    protected $signature = 'pdf:poc {--out=poc/document.pdf}';
-
-    protected $description = 'Genera un PDF/UA POC con WeasyPrint a partir de la Blade resources/views/pdf/_poc.blade.php';
-
     public function handle(): int
     {
         $relative = (string) $this->option('out');
