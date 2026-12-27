@@ -685,13 +685,15 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
     }
 
     /**
-     * Bandeja de revisión de plantillas pendientes para un revisor.
+     * Bandeja de revisión de plantillas pendientes para un revisor. Las consultas parten de
+     * `DB::table()`, que no aplica el borrado lógico de los modelos: se filtra a mano en cada tabla.
      */
     public function listPendingReviewInboxForUser(string $userId): Collection
     {
         $minPendingByTemplate = DB::table('template_reviewers as tr_min')
             ->select('tr_min.template_id')
             ->selectRaw('MIN(tr_min.stage) as min_stage')
+            ->whereNull('tr_min.deleted_at')
             ->where('tr_min.status', 'pending')
             ->groupBy('tr_min.template_id');
 
@@ -708,6 +710,8 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
             ->leftJoinSub($minPendingByTemplate, 'ts', function ($join) {
                 $join->on('ts.template_id', '=', 'templates.id');
             })
+            ->whereNull('templates.deleted_at')
+            ->whereNull('template_reviewers.deleted_at')
             ->where('template_reviewers.user_id', $userId)
             ->where('template_reviewers.status', 'pending')
             ->whereRaw(TemplateHeadSnapshot::jsonTemplateFieldExpression('template_head_ev', 'status').' = ?', ['in_review'])
