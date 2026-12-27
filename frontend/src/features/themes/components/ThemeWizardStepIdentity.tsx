@@ -199,7 +199,7 @@ export function ThemeWizardStepIdentity({
         </section>
         </div>
 
-        <aside className="h-fit lg:sticky lg:top-4">
+        <aside className="h-fit lg:sticky lg:top-[calc(var(--topbar-h,0px)+1rem)]">
           <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-text-muted dark:text-text-dark-muted">
             {t('identity.previewLabel')}
           </span>

@@ -65,7 +65,7 @@ export function DocumentBlocksStep({
       {/* Compact fullscreen header */}
       {isEditorFullscreen && activeBlock && (
         <div className="shrink-0 h-11 px-4 flex items-center gap-3 border-b border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card">
-          <h3 className="flex-1 text-sm font-bold truncate uppercase tracking-widest">
+          <h3 className="flex-1 text-sm font-semibold truncate">
             {activeBlock.title || 'Bloque'}
           </h3>
           {saveStatus === 'saving' && (
@@ -98,7 +98,7 @@ export function DocumentBlocksStep({
       {/* View-mode toggle: por bloque | continuo. Solo cuando NO está en fullscreen
           y solo en desktop (md:); en mobile la vista continua no es óptima. */}
       {!isEditorFullscreen && (
-        <div className="hidden md:flex shrink-0 px-5 py-2 border-b border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card items-center justify-end gap-2 ">
+        <div className="hidden md:flex shrink-0 px-5 py-2 border-b border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card items-center justify-end gap-2">
           <span className="text-xs font-medium text-text-muted">{t('wizard.view')}</span>
           <div className="group flex items-center gap-1 rounded-full border border-ui-border bg-ui-body/60 dark:bg-transparent dark:border-ui-dark-border p-0.5 text-xs hover:border-odoo-purple/80 hover:bg-black/10">
             <button
@@ -109,7 +109,7 @@ export function DocumentBlocksStep({
               className={[
                 'rounded-full px-2.5 py-1 font-medium transition-colors',
                 viewMode.mode === 'per-block'
-                  ? 'bg-white dark:opacity-60 shadow-sm text-text-primary duration-900 group-hover:translate-x-2 group-hover:animate-slide group-hover:pl-0 group-hover:pr-5 dark:bg-dark'
+                  ? 'bg-white dark:bg-ui-dark-border shadow-sm text-text-primary dark:text-text-dark-primary'
                   : 'text-text-muted dark:text-text-dark-muted',
               ].join(' ')}
               aria-pressed={viewMode.mode === 'per-block'}
@@ -124,7 +124,7 @@ export function DocumentBlocksStep({
               className={[
                 'rounded-full px-2.5 py-1 font-medium transition-colors',
                 viewMode.mode === 'continuous'
-                  ? 'bg-white dark:opacity-60 shadow-sm text-text-primary duration-900 group-hover:-translate-x-2 group-hover:animate-slide group-hover:pr-0 group-hover:pl-5 dark:bg-dark'
+                  ? 'bg-white dark:bg-ui-dark-border shadow-sm text-text-primary dark:text-text-dark-primary'
                   : 'text-text-muted dark:text-text-dark-muted',
               ].join(' ')}
               aria-pressed={viewMode.mode === 'continuous'}
@@ -140,7 +140,7 @@ export function DocumentBlocksStep({
             <button
               type="button"
               onClick={() => viewMode.setIsContinuousFullscreen((v) => !v)}
-              className="ml-2 inline-flex items-center gap-1.5 rounded-full border border-ui-border bg-white dark:bg-ui-dark-card dark:text-light px-3 py-1 text-xs font-medium hover:text-text-secondary hover:border-odoo-purple/80 transition-colors dark:border-ui-dark-border"
+              className="ml-2 inline-flex items-center gap-1.5 rounded-full border border-ui-border bg-white dark:bg-ui-dark-card px-3 py-1 text-xs font-medium hover:text-text-secondary hover:border-odoo-purple/80 transition-colors dark:border-ui-dark-border"
               title={
                 viewMode.isContinuousFullscreen
                   ? t(
@@ -222,7 +222,7 @@ export function DocumentBlocksStep({
                 ].join(' ')}
               >
                 <div className="px-4 py-3 border-b border-ui-border dark:border-ui-dark-border flex items-center justify-between shrink-0">
-                  <span className="text-xs font-bold uppercase text-text-secondary tracking-widest truncate">
+                  <span className="text-xs font-semibold text-text-secondary truncate">
                     Bloques ({sortedBlocks.length})
                   </span>
                 </div>
@@ -284,7 +284,7 @@ export function DocumentBlocksStep({
                 {!isEditorFullscreen && (
                   <div className="px-5 py-3 border-b border-ui-border dark:border-ui-dark-border flex items-center justify-between shrink-0 bg-white dark:bg-ui-dark-card">
                     <div className="flex items-center gap-3 min-w-0">
-                      <h3 className="text-sm font-bold truncate uppercase tracking-widest">
+                      <h3 className="text-sm font-semibold truncate">
                         {activeBlock.title || 'Bloque'}
                       </h3>
                       {saveStatus === 'saving' && (
@@ -364,7 +364,7 @@ export function DocumentBlocksStep({
                                 // biome-ignore lint/a11y/useAriaPropsSupportedByRole: count badge intentionally carries an accessible label; the rule's role inference is too strict for a numeric badge.
                                 <span
                                   aria-label={`${blockCommentsCount} comentarios`}
-                                  className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-odoo-purple text-white text-[10px] font-bold leading-none"
+                                  className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-odoo-purple text-white text-2xs font-bold leading-none"
                                 >
                                   {blockCommentsCount > 99 ? '99+' : blockCommentsCount}
                                 </span>
@@ -401,7 +401,7 @@ export function DocumentBlocksStep({
                           key={tab.id}
                           type="button"
                           onClick={() => setBlockViewTab(tab.id)}
-                          className={`px-4 py-2 text-xs font-bold uppercase tracking-widest border-b-2 transition-colors ${
+                          className={`px-4 py-2 text-xs font-semibold border-b-2 transition-colors ${
                             isActive
                               ? 'border-odoo-purple text-odoo-purple'
                               : 'border-transparent text-text-muted hover:text-text-primary'
@@ -452,7 +452,7 @@ export function DocumentBlocksStep({
                         />
                       ) : (
                         <div className="flex-1 overflow-y-auto p-6">
-                          <div className="bg-white dark:bg-ui-dark-card rounded-xl border border-ui-border dark:border-ui-dark-border shadow-sm p-6">
+                          <div className="bg-white dark:bg-ui-dark-card rounded-lg border border-ui-border dark:border-ui-dark-border shadow-sm p-6">
                             <StructuralBlockPreview block={activeBlock} allBlocks={sortedBlocks} />
                           </div>
                         </div>
@@ -466,7 +466,7 @@ export function DocumentBlocksStep({
                         }
                       >
                         <div className="flex-1 min-h-0 p-6 flex flex-col">
-                          <div className="relative flex-1 min-h-0 flex flex-col bg-white dark:bg-ui-dark-card rounded-xl border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden">
+                          <div className="relative flex-1 min-h-0 flex flex-col bg-white dark:bg-ui-dark-card rounded-lg border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden">
                             {isSaving && (
                               <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70 dark:bg-ui-dark-card/70">
                                 <div className="flex items-center gap-2">
@@ -508,7 +508,7 @@ export function DocumentBlocksStep({
                       </ErrorBoundary>
                     ) : (
                       <div className="flex-1 overflow-y-auto p-6">
-                        <div className="bg-white dark:bg-ui-dark-card rounded-xl border border-ui-border dark:border-ui-dark-border shadow-sm p-6">
+                        <div className="bg-white dark:bg-ui-dark-card rounded-lg border border-ui-border dark:border-ui-dark-border shadow-sm p-6">
                           {(() => {
                             if (isStructuralBlockType(activeBlock.block_type)) {
                               return (
@@ -533,7 +533,7 @@ export function DocumentBlocksStep({
                     )
                   ) : (
                     <div className="flex-1 overflow-y-auto p-6">
-                      <div className="bg-white dark:bg-ui-dark-card rounded-xl border border-ui-border dark:border-ui-dark-border shadow-sm p-6">
+                      <div className="bg-white dark:bg-ui-dark-card rounded-lg border border-ui-border dark:border-ui-dark-border shadow-sm p-6">
                         {activeBlock.description != null && activeBlock.description !== '' ? (
                           <DocumentBlockDescriptionView description={activeBlock.description} />
                         ) : (

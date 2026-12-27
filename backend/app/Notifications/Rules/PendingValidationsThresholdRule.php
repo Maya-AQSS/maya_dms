@@ -18,7 +18,7 @@ final class PendingValidationsThresholdRule implements ScheduledNotificationRule
         private readonly DocumentRepositoryInterface $documentRepository,
     ) {}
 
-    public function evaluate(NotificationPublisher $publisher, array $params, string $severity): int
+    public function evaluate(NotificationPublisher $publisher, array $params, string $severity, ?array $conditions = null): int
     {
         $count = 0;
         $threshold = (int) ($params['threshold'] ?? config('dms.pending_validations_threshold', 10));

@@ -38,7 +38,7 @@ export function ThemeShowPage() {
 
   if (loading && !theme) {
     return (
-      <div className="px-4 py-6 sm:px-6 lg:px-8">
+      <div>
         <PageTitle title={t('themes:title')} onBack={() => goBack()} backLabel={t('navigation.backToThemes')} />
         <div className="mt-4 rounded-lg border border-ui-border bg-ui-card p-6 text-center text-sm text-text-muted dark:border-ui-dark-border dark:bg-ui-dark-card dark:text-text-dark-muted">
           {t('common:loading')}
@@ -49,7 +49,7 @@ export function ThemeShowPage() {
 
   if (error || !theme || !id) {
     return (
-      <div className="px-4 py-6 sm:px-6 lg:px-8">
+      <div>
         <PageTitle title={t('themes:title')} onBack={() => goBack()} backLabel={t('navigation.backToThemes')} />
         <div className="mt-4 rounded-lg border border-danger bg-danger-light p-3 text-sm text-danger-dark">
           {error || t('themes:errors.errorNotFound')}
@@ -127,7 +127,7 @@ export function ThemeShowPage() {
   );
 
   return (
-    <div className="px-4 py-6 sm:px-6 lg:px-8">
+    <div>
       <PageTitle
         title={theme.name}
         subtitle={t('themes:detail.subtitle')}

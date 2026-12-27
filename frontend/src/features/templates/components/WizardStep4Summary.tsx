@@ -31,7 +31,7 @@ type PreviewTab = 'Contenido' | 'Descripción';
 function SummaryRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex flex-col py-1.5 border-b border-ui-border dark:border-ui-dark-border/30 last:border-0">
-      <dt className="text-xs font-bold uppercase tracking-wider text-text-secondary dark:text-text-dark-secondary">
+      <dt className="text-xs font-semibold text-text-secondary dark:text-text-dark-secondary">
         {label}
       </dt>
       <dd className="mt-0.5 text-xs font-medium text-text-primary dark:text-text-dark-primary break-words min-w-0">
@@ -95,11 +95,11 @@ export function WizardStep4Summary({
       </p>
 
       {/* ── Fila superior: Propiedades + Usuarios ──────────────────────────── */}
-      <div className="bg-white dark:bg-ui-dark-card rounded-xl border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-2 animate-in fade-in slide-in-from-top-1">
+      <div className="bg-white dark:bg-ui-dark-card rounded-lg border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-2 animate-in fade-in slide-in-from-top-1">
 
         {/* Columna izquierda — Propiedades */}
         <div className="px-5 py-4 border-b md:border-b-0 md:border-r border-ui-border dark:border-ui-dark-border min-w-0">
-          <p className="text-xs font-bold uppercase tracking-widest text-text-secondary mb-3">
+          <p className="text-xs font-semibold text-text-secondary mb-3">
             {t('common:properties')}
           </p>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-0">
@@ -127,7 +127,7 @@ export function WizardStep4Summary({
           {/* Validadores de la plantilla */}
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <p className="text-xs font-bold uppercase tracking-widest text-text-secondary">
+              <p className="text-xs font-semibold text-text-secondary">
                 {t('templates:summary.templateValidators')}
               </p>
               <span className="text-xs font-bold text-odoo-purple capitalize">({validationType})</span>
@@ -143,10 +143,10 @@ export function WizardStep4Summary({
                       {validationType === 'ordenada' && (
                         <span className="shrink-0 w-5 h-5 rounded-full bg-odoo-purple text-text-inverse text-xs font-bold flex items-center justify-center">{i + 1}</span>
                       )}
-                      <span className="shrink-0 w-7 h-7 rounded-full bg-odoo-purple/10 text-odoo-purple text-xs font-black border border-odoo-purple/20 flex items-center justify-center">{initials}</span>
+                      <span className="shrink-0 w-7 h-7 rounded-full bg-odoo-purple/10 text-odoo-purple text-xs font-semibold border border-odoo-purple/20 flex items-center justify-center">{initials}</span>
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-text-primary dark:text-text-dark-primary truncate">{v.name}</p>
-                        {v.role && <p className="text-xs text-text-secondary uppercase tracking-wider">{v.role}</p>}
+                        {v.role && <p className="text-xs text-text-secondary">{v.role}</p>}
                       </div>
                     </div>
                   );
@@ -158,7 +158,7 @@ export function WizardStep4Summary({
           {/* Validadores del documento */}
           <div className="pt-3 border-t border-ui-border dark:border-ui-dark-border">
             <div className="flex items-center gap-2 mb-2">
-              <p className="text-xs font-bold uppercase tracking-widest text-text-secondary">
+              <p className="text-xs font-semibold text-text-secondary">
                 {t('templates:summary.documentValidators')}
               </p>
               <span className="text-xs font-bold text-odoo-teal capitalize">({documentValidationType})</span>
@@ -174,10 +174,10 @@ export function WizardStep4Summary({
                       {documentValidationType === 'ordenada' && (
                         <span className="shrink-0 w-5 h-5 rounded-full bg-odoo-teal text-text-inverse text-xs font-bold flex items-center justify-center">{i + 1}</span>
                       )}
-                      <span className="shrink-0 w-7 h-7 rounded-full bg-odoo-teal/10 text-odoo-teal text-xs font-black border border-odoo-teal/20 flex items-center justify-center">{initials}</span>
+                      <span className="shrink-0 w-7 h-7 rounded-full bg-odoo-teal/10 text-odoo-teal text-xs font-semibold border border-odoo-teal/20 flex items-center justify-center">{initials}</span>
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-text-primary dark:text-text-dark-primary truncate">{v.name}</p>
-                        {v.role && <p className="text-xs text-text-secondary uppercase tracking-wider">{v.role}</p>}
+                        {v.role && <p className="text-xs text-text-secondary">{v.role}</p>}
                       </div>
                     </div>
                   );
@@ -189,17 +189,17 @@ export function WizardStep4Summary({
       </div>
 
       {/* ── Fila inferior: Plantilla (bloques + preview) ──────────────────── */}
-      <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-ui-dark-card rounded-xl border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden animate-in fade-in slide-in-from-top-1">
+      <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-ui-dark-card rounded-lg border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden animate-in fade-in slide-in-from-top-1">
 
         {/* Cabecera */}
         <div className="px-5 py-3 border-b border-ui-border dark:border-ui-dark-border flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-widest text-text-secondary">
+          <span className="text-xs font-semibold text-text-secondary">
             {t('templates:summary.blocksCount', { count: blocks.length })}
           </span>
           <button
             type="button"
             onClick={() => setShowPreview(true)}
-            className="px-3 py-1 text-xs font-bold uppercase tracking-wider rounded border border-ui-border dark:border-ui-dark-border text-text-secondary hover:border-odoo-purple/50 hover:text-odoo-purple transition-colors"
+            className="px-3 py-1 text-xs font-semibold rounded border border-ui-border dark:border-ui-dark-border text-text-secondary hover:border-odoo-purple/50 hover:text-odoo-purple transition-colors"
           >
             {t('templates:summary.preview')}
           </button>
@@ -214,7 +214,7 @@ export function WizardStep4Summary({
 
             {/* Lista de bloques */}
             <div className="border-b sm:border-b-0 sm:border-r border-ui-border dark:border-ui-dark-border p-3 overflow-y-auto min-h-0">
-              <p className="text-xs font-bold uppercase tracking-widest text-text-muted mb-2">
+              <p className="text-xs font-semibold text-text-muted mb-2">
                 {t('templates:summary.blocksList', { count: blocks.length })}
               </p>
               <div className="space-y-1">
@@ -237,7 +237,7 @@ export function WizardStep4Summary({
                       <span className="flex-1 min-w-0 text-xs font-medium text-text-primary dark:text-text-dark-primary truncate">
                         {block.title || t('common:fields.noName')}
                       </span>
-                      <span className={`shrink-0 px-1.5 py-0.5 rounded text-xs font-bold uppercase ${cfg.badgeCls}`}>
+                      <span className={`shrink-0 px-1.5 py-0.5 rounded text-xs font-semibold ${cfg.badgeCls}`}>
                         {cfg.label}
                       </span>
                     </button>

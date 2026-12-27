@@ -26,7 +26,7 @@ type Props = {
 const STATUS_STYLES: Record<VersionBlockChange['status'], string> = {
   added: 'bg-success/15 text-success-dark dark:text-success border border-success/30',
   removed: 'bg-danger/15 text-danger-dark dark:text-danger border border-danger/30',
-  modified: 'bg-primary/10 text-primary-dark dark:text-primary-light border border-primary/25',
+  modified: 'bg-odoo-purple/10 text-odoo-purple-d dark:text-odoo-dark-purple border border-odoo-purple/25',
 };
 
 function useComparableVersion(
@@ -89,13 +89,13 @@ export function VersionComparePanel({ entityType, entityId, versions }: Props) {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
-          <span className="block text-2xs font-black uppercase tracking-widest text-text-muted dark:text-text-dark-muted mb-1">
+          <span className="block text-2xs font-semibold text-text-muted dark:text-text-dark-muted mb-1">
             {t('versionCompare.firstLabel')}
           </span>
           <select
             value={aId ?? ''}
             onChange={(e) => setAId(e.target.value || null)}
-            className="w-full rounded-lg border border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card px-2.5 py-1.5 text-sm text-text-primary dark:text-text-dark-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="w-full rounded-lg border border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card px-2.5 py-1.5 text-sm text-text-primary dark:text-text-dark-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-odoo-purple/40"
           >
             {versions.map((v) => (
               <option key={v.id} value={v.id}>
@@ -105,13 +105,13 @@ export function VersionComparePanel({ entityType, entityId, versions }: Props) {
           </select>
         </label>
         <label className="block">
-          <span className="block text-2xs font-black uppercase tracking-widest text-text-muted dark:text-text-dark-muted mb-1">
+          <span className="block text-2xs font-semibold text-text-muted dark:text-text-dark-muted mb-1">
             {t('versionCompare.secondLabel')}
           </span>
           <select
             value={bId ?? ''}
             onChange={(e) => setBId(e.target.value || null)}
-            className="w-full rounded-lg border border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card px-2.5 py-1.5 text-sm text-text-primary dark:text-text-dark-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="w-full rounded-lg border border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card px-2.5 py-1.5 text-sm text-text-primary dark:text-text-dark-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-odoo-purple/40"
           >
             {versions.map((v) => (
               <option key={v.id} value={v.id}>
@@ -141,7 +141,7 @@ export function VersionComparePanel({ entityType, entityId, versions }: Props) {
       {ready && result && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-2xs font-black uppercase tracking-[0.15em] text-text-primary dark:text-text-dark-primary">
+            <p className="text-2xs font-semibold text-text-primary dark:text-text-dark-primary">
               {t('versionCompare.resultHeading', { from: result.from, to: result.to })}
             </p>
             <span className="text-2xs font-semibold text-text-muted dark:text-text-dark-muted">
@@ -158,7 +158,7 @@ export function VersionComparePanel({ entityType, entityId, versions }: Props) {
               {result.changes.map((change) => (
                 <li
                   key={change.key}
-                  className="rounded-xl border border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card/80 overflow-hidden"
+                  className="rounded-lg border border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card/80 overflow-hidden"
                 >
                   <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-ui-border/60 dark:border-ui-dark-border/60">
                     <p className="text-xs font-bold text-text-primary dark:text-text-dark-primary truncate">
@@ -168,7 +168,7 @@ export function VersionComparePanel({ entityType, entityId, versions }: Props) {
                       })}
                     </p>
                     <span
-                      className={`shrink-0 text-2xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${STATUS_STYLES[change.status]}`}
+                      className={`shrink-0 text-2xs font-semibold px-2 py-0.5 rounded-full ${STATUS_STYLES[change.status]}`}
                     >
                       {statusLabel(change.status)}
                     </span>

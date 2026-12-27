@@ -142,7 +142,7 @@ function IndexPreview({ block, allBlocks }: { block: StructuralBlock; allBlocks:
 
   return (
     <div className="rounded border border-ui-border bg-ui-body/30 p-4 dark:border-ui-dark-border">
-      <p className="mb-2 text-2xs font-black uppercase tracking-widest text-text-muted">
+      <p className="mb-2 text-2xs font-semibold text-text-muted">
         Índice · se genera automáticamente al exportar
       </p>
       {entries.length === 0 ? (
@@ -173,7 +173,7 @@ function IndexPreview({ block, allBlocks }: { block: StructuralBlock; allBlocks:
 function BlankPreview() {
   return (
     <div className="mx-auto flex aspect-[210/297] w-full max-w-[280px] flex-col items-center justify-center gap-2 rounded border border-ui-border bg-white text-center shadow-sm dark:border-ui-dark-border dark:bg-ui-dark-card">
-      <span className="text-xs font-semibold uppercase tracking-widest text-text-secondary dark:text-text-dark-secondary">
+      <span className="text-xs font-semibold text-text-secondary dark:text-text-dark-secondary">
         Página en blanco
       </span>
     </div>
