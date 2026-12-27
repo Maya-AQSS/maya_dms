@@ -173,7 +173,7 @@ export function ContinuousDocumentEditor({
         void onSelectBlock(block.id);
       };
       const btnBase =
-        'shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wider transition-all';
+        'shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-2xs font-semibold transition-all';
       const btnIdle =
         'border-ui-border dark:border-ui-dark-border text-text-muted bg-ui-body/40 hover:text-odoo-purple hover:border-odoo-purple/50 hover:bg-odoo-purple/5';
       const btnActive = 'border-odoo-purple text-odoo-purple bg-odoo-purple/10';
@@ -201,7 +201,7 @@ export function ContinuousDocumentEditor({
         >
           <div
             className={[
-              'absolute -left-12 top-0 text-xs font-black uppercase tracking-tighter transition-opacity duration-200',
+              'absolute -left-12 top-0 text-xs font-semibold transition-opacity duration-200',
               isActive
                 ? 'opacity-100 text-odoo-purple'
                 : completed
@@ -219,12 +219,12 @@ export function ContinuousDocumentEditor({
               </h4>
             )}
             {block.mandatory && (
-              <span className="text-xs font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-success-light text-success-dark dark:bg-success-dark/30 dark:text-success-light">
+              <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-success-light text-success-dark dark:bg-success-dark/30 dark:text-success-light">
                 Obligatorio
               </span>
             )}
             {isLocked && (
-              <span className="text-xs font-medium uppercase tracking-wide px-1.5 py-0.5 rounded bg-ui-border/60 dark:bg-ui-dark-border text-text-muted dark:text-text-dark-muted">
+              <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-ui-border/60 dark:bg-ui-dark-border text-text-muted dark:text-text-dark-muted">
                 Bloqueado
               </span>
             )}
@@ -232,7 +232,7 @@ export function ContinuousDocumentEditor({
             <div className="ml-auto flex items-center gap-1.5">
               {commentCount > 0 && (
                 <span
-                  className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-warning-dark dark:text-warning-light"
+                  className="inline-flex items-center gap-1 text-2xs font-semibold text-warning-dark dark:text-warning-light"
                   title={`${commentCount} comentario(s) en este bloque`}
                 >
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

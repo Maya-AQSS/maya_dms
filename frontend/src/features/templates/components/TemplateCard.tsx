@@ -124,7 +124,7 @@ export function TemplateCard({ template: t, onDelete, onClone }: Props) {
               {t.name}
             </h3>
             {isRejected && (
-              <span className="shrink-0 flex items-center gap-1.5 text-xs font-black uppercase tracking-widest bg-warning-dark text-text-inverse px-2 py-0.5 rounded-full shadow-sm border border-warning">
+              <span className="shrink-0 flex items-center gap-1.5 text-xs font-semibold bg-warning-dark text-text-inverse px-2 py-0.5 rounded-full shadow-sm border border-warning">
                 <span className="motion-safe:animate-pulse">●</span> Rechazada
               </span>
             )}

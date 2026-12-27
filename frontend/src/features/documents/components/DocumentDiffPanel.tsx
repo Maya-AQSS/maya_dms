@@ -98,14 +98,14 @@ export function DocumentDiffPanel({ blocks, allBlocks, embedded = false, onClose
         {embedded ? (
           <span className="flex-1" />
         ) : (
-          <span className="text-2xs font-black uppercase tracking-[0.15em] text-text-primary dark:text-text-dark-primary flex-1">
+          <span className="text-2xs font-semibold text-text-primary dark:text-text-dark-primary flex-1">
             {t('diff.panelHeader')}
           </span>
         )}
         <button
           type="button"
           onClick={() => setAscending((v) => !v)}
-          className="flex items-center gap-1 text-2xs font-black uppercase tracking-widest text-text-muted hover:text-odoo-teal transition-colors cursor-pointer"
+          className="flex items-center gap-1 text-2xs font-semibold text-text-muted hover:text-odoo-teal transition-colors cursor-pointer"
           title={ascending ? t('diff.sortAscendingTitle') : t('diff.sortDescendingTitle')}
         >
           <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -151,7 +151,7 @@ export function DocumentDiffPanel({ blocks, allBlocks, embedded = false, onClose
                   <p className="text-xs font-bold text-text-primary dark:text-text-dark-primary">
                     {t('diff.blockLabel', { n: blockNumber, title: block.title ?? t('diff.untitled') })}
                   </p>
-                  <span className="text-2xs text-text-muted dark:text-text-dark-muted uppercase tracking-wider">
+                  <span className="text-2xs text-text-muted dark:text-text-dark-muted">
                     {blockStateLabel(block, t)}
                   </span>
                 </div>

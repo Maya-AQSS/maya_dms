@@ -97,15 +97,15 @@ export function DocumentMigrationStep({
           allowRemovedDecision ? (
             // Upgrade: decisión obligatoria por bloque eliminado → visible, no colapsado.
             <div className="space-y-4">
-              <p className="text-xs font-black uppercase tracking-widest text-danger">
+              <p className="text-xs font-semibold text-danger">
                 {t('migration.removedSection', { count: removed.length })}
               </p>
               {removed.map(renderRemoved)}
             </div>
           ) : (
             // Clone: informativo (copia manual), colapsable.
-            <details className="rounded-xl border border-danger/20 bg-danger/5 px-4 py-3">
-              <summary className="cursor-pointer text-xs font-black uppercase tracking-widest text-danger">
+            <details className="rounded-lg border border-danger/20 bg-danger/5 px-4 py-3">
+              <summary className="cursor-pointer text-xs font-semibold text-danger">
                 {t('migration.removedSection', { count: removed.length })}
               </summary>
               <div className="mt-4 space-y-4">{removed.map(renderRemoved)}</div>

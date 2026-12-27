@@ -1563,7 +1563,7 @@ export function DocumentWizard({
           size="sm"
           loading={saving}
           onClick={() => void handleContinue()}
-          className="text-xs font-black uppercase tracking-widest px-6 rounded-full shadow-sm"
+          className="text-xs font-semibold px-6"
         >
           Continuar
         </Button>

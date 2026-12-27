@@ -32,7 +32,7 @@ const formatTime = (isoString: string) => {
   const dateStr = date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className="text-text-primary dark:text-text-dark-primary font-black">{timeStr}</span>
+      <span className="text-text-primary dark:text-text-dark-primary font-semibold">{timeStr}</span>
       <span className="opacity-30">·</span>
       <span>{dateStr}</span>
     </span>
@@ -65,12 +65,12 @@ export function ViewCardHeader({
       className="flex items-stretch border-b border-ui-border dark:border-ui-dark-border shrink-0 bg-white dark:bg-ui-dark-card"
     >
       <div className="px-4 py-4 flex items-center shrink-0 border-r border-ui-border dark:border-ui-dark-border bg-ui-body/30 dark:bg-ui-dark-bg/50">
-        <span className="text-2xs font-black uppercase tracking-[0.2em] text-odoo-purple dark:text-odoo-dark-purple">
+        <span className="text-2xs font-semibold text-odoo-purple dark:text-odoo-dark-purple">
           Bloque #{blockSortOrder ?? '?'}
         </span>
       </div>
       <div className="flex-1 px-5 py-4 flex items-center justify-between min-w-0">
-        <span className="text-2xs font-black uppercase tracking-[0.15em] text-text-primary dark:text-text-dark-primary truncate">
+        <span className="text-2xs font-semibold text-text-primary dark:text-text-dark-primary truncate">
           {title}
         </span>
         <button
@@ -121,7 +121,7 @@ function QuotedReply({
     >
       <div className="w-1 bg-odoo-purple shrink-0" />
       <div className="px-3 py-2 bg-black/5 dark:bg-white/5 group-hover:bg-odoo-purple/5 transition-colors flex-1 min-w-0">
-        <p className="text-2xs font-black text-odoo-purple dark:text-odoo-dark-purple mb-0.5 truncate">
+        <p className="text-2xs font-semibold text-odoo-purple dark:text-odoo-dark-purple mb-0.5 truncate">
           {parent.author?.name || 'Usuario'}
         </p>
         <p className="text-xs text-text-muted dark:text-text-dark-muted line-clamp-2 break-words whitespace-pre-wrap">
@@ -235,10 +235,10 @@ function CommentItem({
     <div id={`comment-${comment.id}`} className="relative group/comment">
       {/* Header */}
       <div className="flex items-center justify-between mb-1.5">
-        <span className="text-xs font-black text-text-primary dark:text-text-dark-primary">
+        <span className="text-xs font-semibold text-text-primary dark:text-text-dark-primary">
           {comment.author?.name || 'Usuario'}
         </span>
-        <span className="text-2xs text-text-muted font-bold uppercase tracking-wider opacity-70 inline-flex items-center gap-1.5">
+        <span className="text-2xs text-text-muted font-semibold opacity-70 inline-flex items-center gap-1.5">
           {formatTime(comment.created_at)}
           {comment.is_edited && (
             <span className="opacity-50 normal-case tracking-normal font-medium italic">(editado)</span>
@@ -253,7 +253,7 @@ function CommentItem({
             value={editBody}
             onChange={(e) => { setEditBody(e.target.value); setEditError(null); }}
             onKeyDown={(e) => { if (e.key === 'Escape') handleCancelEdit(); }}
-            className="w-full p-3 text-sm rounded-xl border border-odoo-purple/60 bg-white dark:bg-ui-dark-bg text-text-primary dark:text-text-dark-primary focus:ring-2 focus:ring-odoo-purple/20 focus:border-odoo-purple outline-none transition-all resize-none shadow-inner"
+            className="w-full p-3 text-sm rounded-lg border border-odoo-purple/60 bg-white dark:bg-ui-dark-bg text-text-primary dark:text-text-dark-primary focus:ring-2 focus:ring-odoo-purple/20 focus:border-odoo-purple outline-none transition-all resize-none shadow-inner"
             rows={Math.max(3, editBody.split('\n').length)}
             autoFocus
           />
@@ -284,13 +284,13 @@ function CommentItem({
         <div className={`flex ${isUnread ? '' : 'opacity-80'}`}>
           {isUnread && (
             <div
-              className="w-1 bg-odoo-purple rounded-l-xl shrink-0 self-stretch"
+              className="w-1 bg-odoo-purple rounded-l-lg shrink-0 self-stretch"
               aria-hidden="true"
             />
           )}
           <div
             className={`relative flex-1 min-w-0 text-sm leading-relaxed p-4 border shadow-sm break-words whitespace-pre-wrap transition-all duration-500 ${
-              isUnread ? 'rounded-r-xl rounded-l-none' : 'rounded-xl'
+              isUnread ? 'rounded-r-lg rounded-l-none' : 'rounded-lg'
             } ${
               isHighlighted
                 ? 'bg-odoo-purple/10 dark:bg-odoo-purple/30 border-odoo-purple ring-2 ring-odoo-purple/50 text-text-primary dark:text-text-dark-primary'
@@ -514,7 +514,7 @@ export function BlockCommentsCard({
   const replyingToMessage = replyingTo ? commentById.get(replyingTo.id) : undefined;
 
   return (
-    <div className="bg-white dark:bg-ui-dark-card rounded-xl shadow-2xl border border-ui-border/60 dark:border-ui-dark-border flex flex-col overflow-hidden animate-in fade-in slide-in-from-right-4 duration-300 h-full">
+    <div className="bg-white dark:bg-ui-dark-card rounded-lg shadow-dropdown border border-ui-border/60 dark:border-ui-dark-border flex flex-col overflow-hidden animate-in fade-in slide-in-from-right-4 duration-300 h-full">
       <ViewCardHeader
         blockSortOrder={blockSortOrder ?? '?'}
         title={t('templates:comments.title')}
@@ -524,7 +524,7 @@ export function BlockCommentsCard({
 
       {commentingClosed && (
         <div className="px-4 py-2 border-b border-ui-border dark:border-ui-dark-border bg-ui-body/50 dark:bg-ui-dark-bg/50 shrink-0">
-          <p className="text-xs text-text-muted dark:text-text-dark-muted font-bold uppercase tracking-widest text-center">
+          <p className="text-xs text-text-muted dark:text-text-dark-muted font-semibold text-center">
             Comentarios cerrados
           </p>
         </div>
@@ -537,7 +537,7 @@ export function BlockCommentsCard({
             onClick={() => void handleMarkAllAsRead()}
             disabled={markAllLoading || unreadFromOthers.length === 0}
             title={unreadFromOthers.length === 0 ? t('comments.markAllAsReadNone') : undefined}
-            className="text-2xs font-black uppercase tracking-widest text-odoo-purple dark:text-odoo-dark-purple hover:text-odoo-purple/80 dark:hover:text-odoo-dark-purple/80 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-odoo-purple dark:disabled:hover:text-odoo-dark-purple transition-colors"
+            className="text-2xs font-semibold text-odoo-purple dark:text-odoo-dark-purple hover:text-odoo-purple/80 dark:hover:text-odoo-dark-purple/80 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-odoo-purple dark:disabled:hover:text-odoo-dark-purple transition-colors"
           >
             {markAllLoading ? t('comments.markAllAsReadLoading') : t('comments.markAllAsRead')}
           </button>
@@ -607,7 +607,7 @@ export function BlockCommentsCard({
               </button>
 
               {deletedOpen && (
-                <div className="mt-1 rounded-xl border border-ui-border/40 dark:border-ui-dark-border/40 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150">
+                <div className="mt-1 rounded-lg border border-ui-border/40 dark:border-ui-dark-border/40 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150">
                   {deletedComments.map((dc, i) => (
                     <div
                       key={dc.id}
@@ -650,7 +650,7 @@ export function BlockCommentsCard({
             {replyingTo && (
               <div className="flex items-stretch mb-2 rounded-lg overflow-hidden border-l-4 border-odoo-purple bg-odoo-purple/10 animate-in slide-in-from-bottom-1">
                 <div className="flex-1 px-3 py-2 min-w-0">
-                  <p className="text-2xs font-black text-odoo-purple dark:text-odoo-dark-purple mb-0.5 truncate">
+                  <p className="text-2xs font-semibold text-odoo-purple dark:text-odoo-dark-purple mb-0.5 truncate">
                     {replyingTo.name}
                   </p>
                   {replyingToMessage && (
@@ -672,7 +672,7 @@ export function BlockCommentsCard({
               value={replyBody}
               onChange={(e) => setReplyBody(e.target.value)}
               placeholder={t('templates:comments.messagePlaceholder')}
-              className="w-full h-20 p-3 text-sm rounded-xl border border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-bg text-text-primary dark:text-text-dark-primary focus:ring-2 focus:ring-odoo-purple/20 focus:border-odoo-purple outline-none transition-all resize-none shadow-inner"
+              className="w-full h-20 p-3 text-sm rounded-lg border border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-bg text-text-primary dark:text-text-dark-primary focus:ring-2 focus:ring-odoo-purple/20 focus:border-odoo-purple outline-none transition-all resize-none shadow-inner"
             />
             {submitError && (
               <p className="mt-2 text-xs text-danger-dark font-medium" role="alert">
@@ -683,7 +683,7 @@ export function BlockCommentsCard({
               <Button
                 variant="primary"
                 size="md"
-                className="text-xs font-black uppercase tracking-widest px-6 py-2 shadow-md"
+                className="text-xs font-semibold px-6 py-2 shadow-md"
                 onClick={handleSubmit}
                 loading={commentLoading}
                 disabled={!replyBody.trim() || commentLoading}
@@ -694,7 +694,7 @@ export function BlockCommentsCard({
           </div>
         ) : (
           <div className="px-4 pb-4 pt-3 border-t border-ui-border dark:border-ui-dark-border shrink-0">
-            <div className="p-4 rounded-xl bg-ui-body/5 dark:bg-ui-dark-border/20 border border-ui-border dark:border-ui-dark-border text-center">
+            <div className="p-4 rounded-lg bg-ui-body/5 dark:bg-ui-dark-border/20 border border-ui-border dark:border-ui-dark-border text-center">
               <p className="text-xs text-text-muted dark:text-text-dark-muted italic font-medium">
                 No puedes añadir más mensajes porque ya has finalizado tu validación.
               </p>

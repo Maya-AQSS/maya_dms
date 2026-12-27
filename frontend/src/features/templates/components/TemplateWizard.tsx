@@ -350,7 +350,7 @@ export function TemplateWizard({ template: templateProp, initialTemplate, proces
         </p>
         {validators.length > 0 && (
           <div className="space-y-2">
-            <p className="text-xs font-bold uppercase tracking-widest text-text-secondary">
+            <p className="text-xs font-semibold text-text-secondary">
               Validadores de plantilla ({validationType}) — {validators.length}
             </p>
             {validators.map((v, i) => {
@@ -362,12 +362,12 @@ export function TemplateWizard({ template: templateProp, initialTemplate, proces
                       {i + 1}
                     </span>
                   )}
-                  <span className="shrink-0 w-7 h-7 rounded-full bg-odoo-purple/10 text-odoo-purple text-xs font-black border border-odoo-purple/20 flex items-center justify-center">
+                  <span className="shrink-0 w-7 h-7 rounded-full bg-odoo-purple/10 text-odoo-purple text-xs font-semibold border border-odoo-purple/20 flex items-center justify-center">
                     {initials}
                   </span>
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-text-primary dark:text-text-dark-primary truncate">{v.name}</p>
-                    {v.role && <p className="text-xs text-text-secondary uppercase tracking-wider">{v.role}</p>}
+                    {v.role && <p className="text-xs text-text-secondary">{v.role}</p>}
                   </div>
                 </div>
               );
@@ -376,7 +376,7 @@ export function TemplateWizard({ template: templateProp, initialTemplate, proces
         )}
         {documentValidators.length > 0 && (
           <div className="space-y-2 pt-3 border-t border-ui-border dark:border-ui-dark-border">
-            <p className="text-xs font-bold uppercase tracking-widest text-odoo-teal">
+            <p className="text-xs font-semibold text-odoo-teal">
               Validadores de documento ({documentValidationType}) — {documentValidators.length}
             </p>
             {documentValidators.map((v, i) => {
@@ -388,12 +388,12 @@ export function TemplateWizard({ template: templateProp, initialTemplate, proces
                       {i + 1}
                     </span>
                   )}
-                  <span className="shrink-0 w-7 h-7 rounded-full bg-odoo-teal/10 text-odoo-teal text-xs font-black border border-odoo-teal/20 flex items-center justify-center">
+                  <span className="shrink-0 w-7 h-7 rounded-full bg-odoo-teal/10 text-odoo-teal text-xs font-semibold border border-odoo-teal/20 flex items-center justify-center">
                     {initials}
                   </span>
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-text-primary dark:text-text-dark-primary truncate">{v.name}</p>
-                    {v.role && <p className="text-xs text-text-secondary uppercase tracking-wider">{v.role}</p>}
+                    {v.role && <p className="text-xs text-text-secondary">{v.role}</p>}
                   </div>
                 </div>
               );
@@ -606,7 +606,7 @@ export function TemplateWizard({ template: templateProp, initialTemplate, proces
           loading={saving}
           disabled={step === 'blocks' && blocksGateActive}
           onClick={() => void handleContinue()}
-          className="text-xs font-black uppercase tracking-widest px-6 rounded-full shadow-sm"
+          className="text-xs font-semibold px-6"
         >
           Guardar y continuar →
         </Button>
@@ -617,7 +617,7 @@ export function TemplateWizard({ template: templateProp, initialTemplate, proces
           size="sm"
           loading={saving}
           onClick={() => void handleTransferOwnership()}
-          className="text-xs font-black uppercase tracking-widest px-6 rounded-full shadow-sm"
+          className="text-xs font-semibold px-6"
         >
           Cambiar propiedad
         </Button>
@@ -628,7 +628,7 @@ export function TemplateWizard({ template: templateProp, initialTemplate, proces
           size="sm"
           disabled={blocksGateActive}
           onClick={() => openChangelogModal('submit')}
-          className="text-xs font-black uppercase tracking-widest px-6 rounded-full shadow-sm"
+          className="text-xs font-semibold px-6"
         >
           Enviar a validar
         </Button>
@@ -640,7 +640,7 @@ export function TemplateWizard({ template: templateProp, initialTemplate, proces
           loading={saving}
           disabled={blocksGateActive}
           onClick={() => openChangelogModal('publish')}
-          className="text-xs font-black uppercase tracking-widest px-6 rounded-full shadow-sm"
+          className="text-xs font-semibold px-6"
         >
           Publicar plantilla
         </Button>

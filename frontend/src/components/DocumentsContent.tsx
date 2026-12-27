@@ -8,6 +8,7 @@ import {
   DataTable,
   PageTitle,
   Pagination,
+  statusBadgeClass,
   useTablePreferences,
   type ColumnDef,
 } from '@ceedcv-maya/shared-ui-react';
@@ -28,7 +29,7 @@ import { useFavoritesIds } from '../hooks/useFavoritesIds';
 import { FavoriteInlineMark } from './FavoriteInlineMark';
 import { DMS_PERMISSIONS, canOpenDocument } from '../permissions';
 import { documentStatusLabel } from '../features/documents/components/documentWizardUtils';
-import type { Document, DocumentStatus } from '../types/documents';
+import type { Document } from '../types/documents';
 import { formatCalendarDateForBrowser } from '../utils/formatCalendarDate';
 import { BLOCK_STATE_LABELS, type BlockState } from '../types/blocks';
 
@@ -42,23 +43,6 @@ function snapshotBlockStateLabel(raw: string | undefined): string {
 function snapshotNodesForPreview(block: TemplateVersionSnapshotBlock): unknown[] {
   return normalizeBlockContentForEditor(block.default_content);
 }
-
-// NOTA S-02: clases locales mantenidas a propósito — NO coinciden token a token
-// con statusBadgeClass() de shared-ui-react (published teal vs success, draft
-// gris vs warning, in_review warning vs info, rejected danger vs gris default).
-// Sustituirlas cambiaría el estilo visual (prohibido en esta fase).
-const STATUS_CLASS: Record<DocumentStatus | 'archived', string> = {
-  published:
-    'bg-odoo-teal/10 text-odoo-teal dark:bg-odoo-dark-teal/20 dark:text-odoo-dark-teal',
-  in_review:
-    'bg-warning-light text-warning-dark dark:bg-warning-dark/20 dark:text-warning-light',
-  draft:
-    'bg-ui-border dark:bg-ui-dark-border text-text-secondary dark:text-text-dark-secondary',
-  rejected:
-    'bg-danger-light text-danger-dark dark:bg-danger-dark/20 dark:text-danger-light',
-  archived:
-    'bg-ui-border dark:bg-ui-dark-border text-text-secondary dark:text-text-dark-secondary',
-};
 
 /**
  * Componente para mostrar el contenido de los documentos.
@@ -351,7 +335,7 @@ export function DocumentsContent() {
         align: 'left',
         cell: (d: Document) => (
           <span
-            className={`inline-block text-xs font-medium px-2 py-0.5 rounded-full ${STATUS_CLASS[d.status]}`}
+            className={`inline-block text-xs font-medium px-2 py-0.5 rounded-full ${statusBadgeClass(d.status)}`}
           >
             {documentStatusLabel(d.status, t)}
           </span>
@@ -571,7 +555,7 @@ export function DocumentsContent() {
                                   {block.title}
                                 </h4>
                               ) : null}
-                              <span className="text-xs font-medium uppercase tracking-wide px-1.5 py-0.5 rounded bg-ui-border/60 dark:bg-ui-dark-border text-text-muted dark:text-text-dark-muted">
+                              <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-ui-border/60 dark:bg-ui-dark-border text-text-muted dark:text-text-dark-muted">
                                 {snapshotBlockStateLabel(block.block_state)}
                               </span>
                             </div>

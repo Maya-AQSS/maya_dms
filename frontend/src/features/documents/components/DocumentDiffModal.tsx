@@ -31,17 +31,17 @@ export function DocumentDiffModal({ blocks, onClose }: Props) {
   const total = changedBlocks.length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
       <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/50"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      <div className="relative bg-ui-card dark:bg-ui-dark-card w-full max-w-3xl max-h-[90vh] flex flex-col rounded-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="relative bg-ui-card dark:bg-ui-dark-card w-full max-w-3xl max-h-[90vh] flex flex-col rounded-lg shadow-dropdown overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-ui-border dark:border-ui-dark-border">
-          <h2 className="text-sm font-black uppercase tracking-widest text-text-primary dark:text-text-dark-primary">
+          <h2 className="text-sm font-semibold text-text-primary dark:text-text-dark-primary">
             {t('diff.modalTitle')}
           </h2>
           <button
@@ -99,7 +99,7 @@ export function DocumentDiffModal({ blocks, onClose }: Props) {
                 <>
                   {/* Original (red) */}
                   <div>
-                    <p className="text-xs font-black uppercase tracking-widest text-danger mb-2">
+                    <p className="text-xs font-semibold text-danger mb-2">
                       {t('diff.originalContent')}
                     </p>
                     <div className="bg-danger/5 border border-danger/20 dark:bg-danger/10 dark:border-danger/30 rounded-lg p-4 min-h-[60px]">
@@ -112,7 +112,7 @@ export function DocumentDiffModal({ blocks, onClose }: Props) {
                   {/* Edited (green) — hidden for deleted optional blocks */}
                   {!current.is_deleted && (
                     <div>
-                      <p className="text-xs font-black uppercase tracking-widest text-success-dark dark:text-success mb-2">
+                      <p className="text-xs font-semibold text-success-dark dark:text-success mb-2">
                         {t('diff.editedContent')}
                       </p>
                       <div className="bg-success/5 border border-success/20 dark:bg-success/10 dark:border-success/30 rounded-lg p-4 min-h-[60px]">

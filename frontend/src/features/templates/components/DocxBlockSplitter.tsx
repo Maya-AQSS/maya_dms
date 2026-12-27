@@ -255,7 +255,7 @@ export function DocxBlockSplitter({ open, onCancel, onConfirm, isDark = false }:
         if (e.target === e.currentTarget) handleCancel();
       }}
     >
-      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-xl dark:bg-ui-dark-card">
+      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-card-md dark:bg-ui-dark-card">
         <Header filename={filename} onCancel={handleCancel} />
 
         {status === 'idle' || status === 'parsing' || status === 'error' ? (

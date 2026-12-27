@@ -103,13 +103,14 @@ export function PaperPreviewLayout({
 
   // Clase del wrapper:
   // - Modo página: fluye dentro de <main>.
-  // - Modo overlay: fijo, respeta aside via media query (md:left-[var(--sidebar-w)]).
+  // - Modo overlay: fijo, respeta aside via media query (md:left-[var(--sidebar-w)]) y
+  //   la barra superior (--topbar-h).
   // - Modo fullscreen: igual que overlay pero z más alto y article 100%.
   // Nota: usamos Tailwind arbitrary-value con CSS var. La var --sidebar-w la
   // expone AppLayout en su raíz, y se hereda por cascada al overlay aunque sea
   // `position: fixed` (los CSS vars cascadan a través de la herencia DOM).
   const baseOverlayClass =
-    'fixed inset-y-0 right-0 left-0 md:left-[var(--sidebar-w,0px)] overflow-y-auto bg-app-gradient p-4 sm:p-6 md:p-8 animate-in fade-in'
+    'fixed top-[var(--topbar-h,0px)] bottom-0 right-0 left-0 md:left-[var(--sidebar-w,0px)] overflow-y-auto bg-app-gradient p-4 sm:p-6 md:p-8 animate-in fade-in'
 
   const wrapperClass = isFullscreen
     ? `${baseOverlayClass} z-[70]`
@@ -180,7 +181,7 @@ export function PaperPreviewLayout({
       <div className={sidebar && !isFullscreen ? 'flex flex-row flex-nowrap items-start min-h-screen relative overflow-visible gap-8' : ''}>
         <div className={sidebar && !isFullscreen ? 'flex-1' : ''}>
           <article
-            className="mx-auto bg-white dark:bg-ui-dark-card shadow-xl preview-content"
+            className="mx-auto bg-white dark:bg-ui-dark-card shadow-card-md preview-content"
             style={articleStyle}
           >
             {children}
@@ -192,7 +193,7 @@ export function PaperPreviewLayout({
             className="flex-1 min-w-0 sticky top-24 self-start z-30"
             style={{ minWidth: '320px', maxWidth: '70vh', height: 'calc(100vh - 200px)' }}
           >
-            <div className="h-full flex flex-col bg-white dark:bg-ui-dark-card shadow-xl rounded-xl overflow-hidden border border-ui-border dark:border-ui-dark-border">
+            <div className="h-full flex flex-col bg-white dark:bg-ui-dark-card shadow-card-md rounded-lg overflow-hidden border border-ui-border dark:border-ui-dark-border">
               {sidebar}
             </div>
           </div>

@@ -438,7 +438,7 @@ export function WizardStep1Properties({ errors, templateStatus, isCreator, curre
                       }}
                       className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-odoo-purple/5 transition-colors"
                     >
-                      <span className="shrink-0 flex items-center justify-center w-7 h-7 rounded-full bg-odoo-purple/10 text-odoo-purple text-xs font-black border border-odoo-purple/20">
+                      <span className="shrink-0 flex items-center justify-center w-7 h-7 rounded-full bg-odoo-purple/10 text-odoo-purple text-xs font-semibold border border-odoo-purple/20">
                         {u.name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('')}
                       </span>
                       <div className="flex-1 min-w-0">
@@ -455,7 +455,7 @@ export function WizardStep1Properties({ errors, templateStatus, isCreator, curre
 
         {/* ─── Identidad visual (theme opcional) ───────────────────── */}
         <div className="pt-5 border-t border-ui-border dark:border-ui-dark-border">
-          <h3 className="mb-3 text-xs font-black uppercase tracking-widest text-text-secondary dark:text-text-dark-secondary">
+          <h3 className="mb-3 text-xs font-semibold text-text-secondary dark:text-text-dark-secondary">
             {t('visualIdentity')}
           </h3>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

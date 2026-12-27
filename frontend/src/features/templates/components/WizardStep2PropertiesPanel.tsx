@@ -40,7 +40,7 @@ export function WizardStep2PropertiesPanel({
 
   return (
     <div className="flex-1 overflow-y-auto p-6">
-      <div className="w-full bg-white dark:bg-ui-dark-card rounded-xl border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden">
+      <div className="w-full bg-white dark:bg-ui-dark-card rounded-lg border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden">
         <div className="p-6 space-y-4">
           <div>
             <FieldLabel required>{t('templates:wizard.blockName')}</FieldLabel>

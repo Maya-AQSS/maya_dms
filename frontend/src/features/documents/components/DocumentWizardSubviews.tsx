@@ -63,7 +63,7 @@ export function DocumentBlockDescriptionView({ description }: { description: unk
 export function DocSummaryRow({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex flex-col py-1.5 border-b border-ui-border dark:border-ui-dark-border/30 last:border-0">
-      <dt className="text-xs font-bold uppercase tracking-wider text-text-secondary dark:text-text-dark-secondary">
+      <dt className="text-xs font-semibold text-text-secondary dark:text-text-dark-secondary">
         {label}
       </dt>
       <dd className="mt-0.5 text-xs font-medium text-text-primary dark:text-text-dark-primary">

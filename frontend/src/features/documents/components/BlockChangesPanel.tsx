@@ -28,7 +28,7 @@ type Props = {
  * Reutiliza {@link DocumentDiffPanel} y {@link DocumentBlockHistoryPanel} en modo embebido.
  *
  * NOTA G1-Tabs: NO migrado a `Tabs` de shared-ui-react a propósito — la
- * tipografía local (`text-2xs font-black uppercase tracking-[0.12em]`, activo
+ * tipografía local (`text-2xs font-semibold`, activo
  * `text-odoo-purple`) difiere del Trigger shared (`text-sm font-medium`, activo
  * `text-text-primary`), y el botón de cierre vive dentro de la fila del
  * tablist. Sustituir cambiaría el estilo visual (prohibido en esta fase).
@@ -62,7 +62,7 @@ export function BlockChangesPanel({
         type="button"
         onClick={() => setTab(key)}
         className={[
-          'px-3 py-2 text-2xs font-black uppercase tracking-[0.12em] border-b-2 transition-colors cursor-pointer',
+          'px-3 py-2 text-2xs font-semibold border-b-2 transition-colors cursor-pointer',
           activeTab === key
             ? 'border-odoo-purple text-odoo-purple'
             : 'border-transparent text-text-muted hover:text-text-primary dark:hover:text-text-dark-primary',
