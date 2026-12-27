@@ -83,14 +83,14 @@ export function DocumentBlockHistoryPanel({ blockId, blockNumber, history, embed
         {embedded ? (
           <span className="flex-1" />
         ) : (
-          <span className="text-2xs font-black uppercase tracking-[0.15em] text-text-primary dark:text-text-dark-primary flex-1">
+          <span className="text-2xs font-semibold text-text-primary dark:text-text-dark-primary flex-1">
             {t('history.panelHeader', { n: blockNumber })}
           </span>
         )}
         <button
           type="button"
           onClick={() => setAscending((v) => !v)}
-          className="flex items-center gap-1 text-2xs font-black uppercase tracking-widest text-text-muted hover:text-odoo-teal transition-colors cursor-pointer"
+          className="flex items-center gap-1 text-2xs font-semibold text-text-muted hover:text-odoo-teal transition-colors cursor-pointer"
           title={ascending ? t('history.sortAscendingTitle') : t('history.sortDescendingTitle')}
         >
           <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>

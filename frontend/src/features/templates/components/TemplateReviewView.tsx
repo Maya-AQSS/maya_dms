@@ -138,13 +138,13 @@ function TemplateBlockHistoryPanel({ blockId, blockNumber, history, hasDescripti
     <div className="flex flex-col h-full overflow-hidden">
       {/* Header */}
       <div className="flex items-center shrink-0 border-b border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card px-4 py-3 gap-2">
-        <span className="text-2xs font-black uppercase tracking-[0.15em] text-text-primary dark:text-text-dark-primary flex-1">
+        <span className="text-2xs font-semibold text-text-primary dark:text-text-dark-primary flex-1">
           {t('history.panelHeader', { n: blockNumber })}
         </span>
         <button
           type="button"
           onClick={() => setAscending((v) => !v)}
-          className="flex items-center gap-1 text-2xs font-black uppercase tracking-widest text-text-muted hover:text-odoo-teal transition-colors cursor-pointer"
+          className="flex items-center gap-1 text-2xs font-semibold text-text-muted hover:text-odoo-teal transition-colors cursor-pointer"
           title={ascending ? t('history.sortAscendingTitle') : t('history.sortDescendingTitle')}
         >
           <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -176,7 +176,7 @@ function TemplateBlockHistoryPanel({ blockId, blockNumber, history, hasDescripti
               onClick={() => !isDisabled && setTab(tabKey)}
               title={isDisabled ? t('history.noDescription') : undefined}
               className={[
-                'flex-1 py-2 text-2xs font-black uppercase tracking-widest transition-colors',
+                'flex-1 py-2 text-2xs font-semibold transition-colors',
                 isDisabled
                   ? 'opacity-40 cursor-not-allowed text-text-muted dark:text-text-dark-muted'
                   : tab === tabKey
@@ -410,7 +410,7 @@ export function TemplateReviewView({ template }: Props) {
       onBack={() => goBack()}
       backLabel={t('common:navigation.backToTemplates')}
       metaInfo={
-        <div className="flex flex-wrap gap-4 text-xs font-bold uppercase tracking-widest text-text-muted justify-center">
+        <div className="flex flex-wrap gap-4 text-xs font-semibold text-text-muted justify-center">
           <span>{visibilityLabel(template.visibility_level, t)}</span>
           {template.study_id && <span>• {String(template.study_id)}</span>}
           {template.module_id && <span>• {String(template.module_id)}</span>}
@@ -426,36 +426,36 @@ export function TemplateReviewView({ template }: Props) {
             <>
               <Button variant="outlineWarning" size="sm" onClick={handleRejectClick}
                 disabled={actionLoading} loading={actionLoading}
-                className="text-xs font-black uppercase tracking-wider hover:text-warning">
+                className="text-xs font-semibold hover:text-warning">
                 Rechazar validación
               </Button>
               <Button variant="primary" size="sm" onClick={handleApprove}
                 disabled={actionLoading} loading={actionLoading}
-                className="text-xs font-black uppercase tracking-wider px-6">
+                className="text-xs font-semibold px-6">
                 Validar y Aprobar
               </Button>
             </>
           ) : previousStagesPending ? (
             <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-ui-body dark:bg-ui-dark-border border border-ui-border dark:border-ui-dark-border">
-              <span className="text-text-muted dark:text-text-dark-muted text-xs font-black uppercase tracking-widest">
+              <span className="text-text-muted dark:text-text-dark-muted text-xs font-semibold">
                 Esperando etapas anteriores
               </span>
             </div>
           ) : myReview?.status === 'approved' ? (
             <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-success/10 border border-success/20">
-              <span className="text-success-dark text-xs font-black uppercase tracking-widest">
+              <span className="text-success-dark text-xs font-semibold">
                 ✓ Aprobaste esta plantilla
               </span>
             </div>
           ) : myReview?.status === 'rejected' ? (
             <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-warning/10 border border-warning/20">
-              <span className="text-warning-dark dark:text-warning-light text-xs font-black uppercase tracking-widest">
+              <span className="text-warning-dark dark:text-warning-light text-xs font-semibold">
                 ✗ Rechazaste esta plantilla
               </span>
             </div>
           ) : (
             <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-ui-body dark:bg-ui-dark-border border border-ui-border dark:border-ui-dark-border">
-              <span className="text-text-muted dark:text-text-dark-muted text-xs font-black uppercase tracking-widest">
+              <span className="text-text-muted dark:text-text-dark-muted text-xs font-semibold">
                 Vista de seguimiento
               </span>
             </div>
@@ -498,7 +498,7 @@ export function TemplateReviewView({ template }: Props) {
                   onMarkAllBlockAsRead={handleMarkAllBlockCommentsAsRead}
                 />
               ) : (
-                <div className="bg-ui-card dark:bg-ui-dark-card shadow-xl rounded-xl flex flex-col overflow-hidden h-full animate-in fade-in slide-in-from-right-4 duration-300">
+                <div className="bg-ui-card dark:bg-ui-dark-card shadow-card-md rounded-lg flex flex-col overflow-hidden h-full animate-in fade-in slide-in-from-right-4 duration-300">
                   <ViewCardHeader
                     blockSortOrder={(blocks.findIndex((b) => b.id === selectedBlock.id) + 1) || '?'}
                     title={t('review.blockDescriptionTitle')}
@@ -527,7 +527,7 @@ export function TemplateReviewView({ template }: Props) {
       {/* Blocks list (article content) */}
       <div className="space-y-12">
         {blocks.length === 0 ? (
-          <div className="py-20 text-center border-2 border-dashed border-ui-border dark:border-ui-dark-border rounded-xl">
+          <div className="py-20 text-center border-2 border-dashed border-ui-border dark:border-ui-dark-border rounded-lg">
             <p className="text-sm text-text-muted italic">{t('review.noBlocks')}</p>
           </div>
         ) : (
@@ -551,7 +551,7 @@ export function TemplateReviewView({ template }: Props) {
                 onClick={() => openView(block.id, 'comments')}
               >
                 <div className="flex flex-wrap items-start gap-x-3 gap-y-2 mb-4">
-                  <h4 className="flex-1 min-w-[140px] text-sm font-black uppercase tracking-widest text-text-secondary dark:text-text-dark-secondary">
+                  <h4 className="flex-1 min-w-[140px] text-sm font-semibold text-text-secondary dark:text-text-dark-secondary">
                     Bloque {(blocks.findIndex((b) => b.id === block.id) + 1)}: {block.title || 'Sin título'}
                   </h4>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -563,7 +563,7 @@ export function TemplateReviewView({ template }: Props) {
                           openView(block.id, 'info');
                         }}
                         className={[
-                          'shrink-0 px-3 py-1.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-black uppercase tracking-wider',
+                          'shrink-0 px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-semibold',
                           isSelected && activeView?.mode === 'info'
                             ? 'border-odoo-purple text-odoo-purple bg-odoo-purple/10 shadow-sm'
                             : 'border-ui-border dark:border-ui-dark-border text-text-muted bg-ui-body/30 hover:text-odoo-purple hover:border-odoo-purple/50 hover:bg-odoo-purple/5',
@@ -587,7 +587,7 @@ export function TemplateReviewView({ template }: Props) {
                         }
                       }}
                       className={[
-                        'shrink-0 px-3 py-1.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-black uppercase tracking-wider',
+                        'shrink-0 px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-semibold',
                         isSelected && activeView?.mode === 'comments'
                           ? 'border-odoo-purple text-odoo-purple bg-odoo-purple/10 shadow-sm'
                           : 'border-ui-border dark:border-ui-dark-border text-text bg-ui-body/30 hover:text-odoo-purple hover:border-odoo-purple/50 hover:bg-odoo-purple/5',
@@ -612,7 +612,7 @@ export function TemplateReviewView({ template }: Props) {
                           setDiffBlockId((prev) => (prev === block.id ? null : block.id));
                         }}
                         className={[
-                          'shrink-0 px-3 py-1.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-black uppercase tracking-wider',
+                          'shrink-0 px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-semibold',
                           diffBlockId === block.id
                             ? 'border-odoo-teal text-odoo-teal bg-odoo-teal/10 shadow-sm'
                             : 'border-ui-border dark:border-ui-dark-border text-text bg-ui-body/30 hover:text-odoo-teal hover:border-odoo-teal/50 hover:bg-odoo-teal/5',

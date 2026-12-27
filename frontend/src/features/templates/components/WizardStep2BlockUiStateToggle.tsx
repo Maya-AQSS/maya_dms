@@ -18,7 +18,7 @@ export function BlockUiStateToggle({
           disabled={disabled}
           onClick={() => onChange(s)}
           className={[
-            'px-2.5 py-1 rounded text-xs font-bold uppercase tracking-widest transition-all border',
+            'px-2.5 py-1 rounded text-xs font-semibold transition-all border',
             value === s
               ? 'border-odoo-purple bg-odoo-purple text-text-inverse'
               : 'border-ui-border dark:border-ui-dark-border text-text-secondary hover:border-odoo-purple/50',

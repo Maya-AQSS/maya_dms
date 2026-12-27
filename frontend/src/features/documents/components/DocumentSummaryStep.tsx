@@ -69,10 +69,10 @@ export function DocumentSummaryStep({
         <SubmissionChangelogReadonly text={detail.submission_changelog.trim()} />
       ) : null}
 
-      <div className="shrink-0 bg-white dark:bg-ui-dark-card rounded-xl border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden grid grid-cols-2 animate-in fade-in slide-in-from-top-1 w-full">
+      <div className="shrink-0 bg-white dark:bg-ui-dark-card rounded-lg border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden grid grid-cols-2 animate-in fade-in slide-in-from-top-1 w-full">
         {/* Columna izquierda — Propiedades */}
         <div className="px-5 py-4 border-r border-ui-border dark:border-ui-dark-border">
-          <p className="text-xs font-bold uppercase tracking-widest text-text-secondary mb-3">
+          <p className="text-xs font-semibold text-text-secondary mb-3">
             {t('common:properties')}
           </p>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-0">
@@ -105,7 +105,7 @@ export function DocumentSummaryStep({
 
         {/* Columna derecha — Revisores / validadores */}
         <div className="px-5 py-4 space-y-3">
-          <p className="text-xs font-bold uppercase tracking-widest text-text-secondary">
+          <p className="text-xs font-semibold text-text-secondary">
             {reviewerListKind === 'document'
               ? 'Validadores del documento'
               : reviewerListKind === 'template_fallback'
@@ -140,9 +140,9 @@ export function DocumentSummaryStep({
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-ui-dark-card rounded-xl border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden animate-in fade-in slide-in-from-top-1 w-full">
+      <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-ui-dark-card rounded-lg border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden animate-in fade-in slide-in-from-top-1 w-full">
         <div className="shrink-0 px-5 py-3 border-b border-ui-border dark:border-ui-dark-border flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-widest text-text-secondary">
+          <span className="text-xs font-semibold text-text-secondary">
             Contenido — {sortedBlocks.length} bloque{sortedBlocks.length !== 1 ? 's' : ''}
           </span>
           <Button type="button" variant="outline" size="sm" onClick={onPreview}>
@@ -183,7 +183,7 @@ export function DocumentSummaryStep({
                         {block.title || 'Sin nombre'}
                       </span>
                       <span
-                        className={`shrink-0 px-1.5 py-0.5 rounded text-xs font-bold uppercase ${cfg.badgeCls}`}
+                        className={`shrink-0 px-1.5 py-0.5 rounded text-xs font-semibold ${cfg.badgeCls}`}
                       >
                         {cfg.label}
                       </span>

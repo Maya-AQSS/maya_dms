@@ -95,12 +95,12 @@ export function PaperBlocksArticle({
                     </h4>
                   )}
                   {block.mandatory && (
-                    <span className="text-xs font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-success-light text-success-dark dark:bg-success-dark/30 dark:text-success-light">
+                    <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-success-light text-success-dark dark:bg-success-dark/30 dark:text-success-light">
                       Obligatorio
                     </span>
                   )}
                   {block.isLocked && (
-                    <span className="text-xs font-medium uppercase tracking-wide px-1.5 py-0.5 rounded bg-ui-border/60 dark:bg-ui-dark-border text-text-muted dark:text-text-dark-muted">
+                    <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-ui-border/60 dark:bg-ui-dark-border text-text-muted dark:text-text-dark-muted">
                       Bloqueado
                     </span>
                   )}

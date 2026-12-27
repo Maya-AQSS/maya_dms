@@ -451,7 +451,7 @@ export function TemplatePreviewPage() {
         onClick={() => setViewMode(prev => (prev === 'edit' ? 'themed' : 'edit'))}
         className={[
           'rounded-full px-2.5 py-1 font-medium transition-colors',
-          viewMode === 'edit' ? 'bg-white dark:opacity-60 shadow-sm text-text-primary duration-900 group-hover:translate-x-2 group-hover:animate-slide group-hover:pl-0 group-hover:pr-5 group-hover:opacity-100 dark:bg-dark' : 'text-text-muted dark:text-text-dark-muted',
+          viewMode === 'edit' ? 'bg-white dark:bg-ui-dark-border shadow-sm text-text-primary dark:text-text-dark-primary' : 'text-text-muted dark:text-text-dark-muted',
         ].join(' ')}
         aria-pressed={viewMode === 'edit'}
       >
@@ -462,7 +462,7 @@ export function TemplatePreviewPage() {
         onClick={() => setViewMode(prev => (prev === 'themed' ? 'edit' : 'themed'))}
         className={[
           'rounded-full px-2.5 py-1 font-medium transition-colors',
-          viewMode === 'themed' ? 'bg-white dark:opacity-60 shadow-sm text-text-primary duration-900 group-hover:-translate-x-2 group-hover:animate-slide group-hover:pr-0 group-hover:pl-5 group-hover:opacity-100 dark:bg-dark ' : 'text-text-muted dark:text-text-dark-muted',
+          viewMode === 'themed' ? 'bg-white dark:bg-ui-dark-border shadow-sm text-text-primary dark:text-text-dark-primary' : 'text-text-muted dark:text-text-dark-muted',
         ].join(' ')}
         aria-pressed={viewMode === 'themed'}
       >
@@ -476,7 +476,7 @@ export function TemplatePreviewPage() {
       {viewToggle}
       {viewingPublishedSnapshot ? (
         <>
-          <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-primary/15 text-primary-dark dark:text-primary-light border border-primary/25">
+          <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-odoo-purple/15 text-odoo-purple-d dark:text-odoo-dark-purple border border-odoo-purple/25">
             Versión publicada v{snapshotVersionNumber}
           </span>
           <Button
@@ -667,7 +667,7 @@ export function TemplatePreviewPage() {
             );
           }
           return (
-            <div className="bg-ui-card dark:bg-ui-dark-card shadow-xl rounded-xl flex flex-col overflow-hidden h-full animate-in fade-in slide-in-from-right-4 duration-300">
+            <div className="bg-ui-card dark:bg-ui-dark-card shadow-card-md rounded-lg flex flex-col overflow-hidden h-full animate-in fade-in slide-in-from-right-4 duration-300">
               <ViewCardHeader
                 blockSortOrder={(blocks.findIndex((b) => b.id === block.id) + 1) || '?'}
                 title={t('review.blockDescriptionTitle')}
@@ -733,7 +733,7 @@ export function TemplatePreviewPage() {
                       onClick={(e) => { e.stopPropagation(); if (!isPublished) setActiveView({ blockId: block.id, mode: 'comments' }); }}
                     >
                       <div className="flex items-center gap-3 mb-4">
-                        <h4 className="flex-1 min-w-0 text-xs font-black uppercase tracking-widest text-text-secondary dark:text-text-dark-secondary opacity-60 truncate">
+                        <h4 className="flex-1 min-w-0 text-xs font-semibold text-text-secondary dark:text-text-dark-secondary opacity-60 truncate">
                           Bloque {(blocks.findIndex((b) => b.id === block.id) + 1)}: {block.title ?? 'Sin título'}
                         </h4>
                         <div className="flex items-center gap-2">
@@ -742,7 +742,7 @@ export function TemplatePreviewPage() {
                               type="button"
                               onClick={(e) => { e.stopPropagation(); setActiveView({ blockId: block.id, mode: 'info' }); }}
                               className={[
-                                'shrink-0 px-3 py-1.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-black uppercase tracking-wider',
+                                'shrink-0 px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-semibold',
                                 infoActive ? 'border-odoo-purple text-odoo-purple bg-odoo-purple/10 shadow-sm' : 'border-ui-border dark:border-ui-dark-border text-text-muted dark:text-text-dark-muted bg-ui-body/30 hover:text-odoo-purple dark:hover:text-odoo-dark-purple hover:border-odoo-purple/50 dark:hover:border-odoo-dark-purple/50 hover:bg-odoo-purple/5 dark:hover:bg-odoo-dark-purple/5'
                               ].join(' ')}
                               title={t('review.viewDescription')}
@@ -758,7 +758,7 @@ export function TemplatePreviewPage() {
                               type="button"
                               onClick={(e) => { e.stopPropagation(); setActiveView({ blockId: block.id, mode: 'comments' }); }}
                               className={[
-                                'shrink-0 px-3 py-1.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-black uppercase tracking-wider',
+                                'shrink-0 px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-semibold',
                                 isSelected && activeView?.mode === 'comments'
                                   ? 'border-odoo-purple text-odoo-purple bg-odoo-purple/10 shadow-sm'
                                   : 'border-ui-border dark:border-ui-dark-border text-text-muted dark:text-text-dark-muted bg-ui-body/30 hover:text-odoo-purple dark:hover:text-odoo-dark-purple hover:border-odoo-purple/50 dark:hover:border-odoo-dark-purple/50 hover:bg-odoo-purple/5 dark:hover:bg-odoo-dark-purple/5',

@@ -31,10 +31,10 @@ export function SubmissionChangelogReadonly({ text }: { text: string }) {
 
   return (
     <section
-      className="mb-6 rounded-xl border border-ui-border dark:border-ui-dark-border bg-ui-body/40 dark:bg-ui-dark-bg/40 px-4 py-3"
+      className="mb-6 rounded-lg border border-ui-border dark:border-ui-dark-border bg-ui-body/40 dark:bg-ui-dark-bg/40 px-4 py-3"
       aria-label={t('versionChangelog.readOnlyTitle', { defaultValue: 'Cambios enviados por el autor' })}
     >
-      <h2 className="text-2xs font-black uppercase tracking-widest text-text-secondary dark:text-text-dark-secondary mb-2">
+      <h2 className="text-2xs font-semibold text-text-secondary dark:text-text-dark-secondary mb-2">
         {t('versionChangelog.readOnlyTitle', { defaultValue: 'Cambios enviados por el autor' })}
       </h2>
       <ChangelogHtmlContent html={trimmed} variant="default" />
@@ -103,7 +103,7 @@ export function VersionChangelogModal({
             })}
           </p>
           <div className="block">
-            <span className="text-2xs font-black uppercase tracking-widest text-text-secondary dark:text-text-dark-secondary">
+            <span className="text-2xs font-semibold text-text-secondary dark:text-text-dark-secondary">
               {t('versionChangelog.label', { defaultValue: 'Cambios en esta versión' })}
             </span>
             <div className="mt-1.5 min-h-28 rounded-md border border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-bg overflow-hidden">

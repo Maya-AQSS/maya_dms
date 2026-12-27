@@ -155,7 +155,7 @@ function SortableOutlineItem({
           {block.title || 'Bloque sin nombre'}
         </span>
         <span
-          className={`shrink-0 px-1.5 py-0.5 rounded text-xs font-bold uppercase tracking-tight ${cfg.badgeCls}`}
+          className={`shrink-0 px-1.5 py-0.5 rounded text-xs font-semibold ${cfg.badgeCls}`}
         >
           {cfg.label}
         </span>
@@ -350,7 +350,7 @@ export function TemplateEditor({ template }: Props) {
     if (rightMode === 'create' || !activeBlock) {
       return (
         <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-ui-body dark:bg-ui-dark-bg border border-ui-border dark:border-ui-dark-border flex items-center justify-center mb-4 text-text-muted">
+          <div className="w-16 h-16 rounded-lg bg-ui-body dark:bg-ui-dark-bg border border-ui-border dark:border-ui-dark-border flex items-center justify-center mb-4 text-text-muted">
             <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4v16m8-8H4" />
             </svg>
@@ -390,7 +390,7 @@ export function TemplateEditor({ template }: Props) {
           </span>
           {activeUiCfg && (
             <span
-              className={`shrink-0 px-2 py-0.5 rounded text-xs font-bold uppercase tracking-tight ${activeUiCfg.badgeCls}`}
+              className={`shrink-0 px-2 py-0.5 rounded text-xs font-semibold ${activeUiCfg.badgeCls}`}
             >
               {activeUiCfg.label}
             </span>
@@ -505,7 +505,7 @@ export function TemplateEditor({ template }: Props) {
         <div className="w-72 shrink-0 flex flex-col border-r border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card overflow-hidden">
           {/* left-header */}
           <div className="shrink-0 px-4 py-3 border-b border-ui-border dark:border-ui-dark-border flex items-center justify-between">
-            <span className="text-xs font-black uppercase tracking-widest text-text-secondary dark:text-text-dark-secondary">
+            <span className="text-xs font-semibold text-text-secondary dark:text-text-dark-secondary">
               Bloques ({blocks.length})
             </span>
             <Button
@@ -571,7 +571,7 @@ export function TemplateEditor({ template }: Props) {
             loading={saveStatus === 'saving'}
             disabled={!isDirty}
             onClick={() => void saveRef.current()}
-            className="text-xs font-black uppercase tracking-widest rounded-full"
+            className="text-xs font-semibold rounded-full"
           >
             Guardar ahora
           </Button>

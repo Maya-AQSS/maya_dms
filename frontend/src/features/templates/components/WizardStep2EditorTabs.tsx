@@ -67,7 +67,7 @@ export function WizardStep2EditorTabs({
             {!formName.trim() ? (
               <div className="flex-1 flex flex-col items-center justify-center p-12 text-center opacity-60">
                 <div className="text-4xl mb-4">🖼</div>
-                <p className="text-sm font-bold uppercase tracking-widest text-text-secondary dark:text-text-dark-secondary">
+                <p className="text-sm font-semibold text-text-secondary dark:text-text-dark-secondary">
                   Asigna un nombre al bloque en "Propiedades" para diseñar la portada.
                 </p>
               </div>
@@ -91,7 +91,7 @@ export function WizardStep2EditorTabs({
             {!formName.trim() ? (
               <div className="flex-1 flex flex-col items-center justify-center p-12 text-center opacity-60">
                 <div className="text-4xl mb-4">📑</div>
-                <p className="text-sm font-bold uppercase tracking-widest text-text-secondary dark:text-text-dark-secondary">
+                <p className="text-sm font-semibold text-text-secondary dark:text-text-dark-secondary">
                   Asigna un nombre al bloque en "Propiedades" para configurar el índice.
                 </p>
               </div>
@@ -112,7 +112,7 @@ export function WizardStep2EditorTabs({
       {activeTab === 'content' && formBlockType === 'blank' && (
         <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-12 text-center opacity-70">
           <div className="text-4xl mb-4">📄</div>
-          <p className="text-sm font-bold uppercase tracking-widest text-text-secondary dark:text-text-dark-secondary">
+          <p className="text-sm font-semibold text-text-secondary dark:text-text-dark-secondary">
             Hoja en blanco
           </p>
           <p className="mt-2 text-xs text-text-muted max-w-sm">
@@ -128,9 +128,9 @@ export function WizardStep2EditorTabs({
           <ErrorBoundaryWrapper>
             <div className="flex-1 min-h-0 p-6 flex flex-col">
               {!formName.trim() ? (
-                <div className="flex-1 flex flex-col items-center justify-center p-12 text-center bg-white dark:bg-ui-dark-card rounded-xl border border-dashed border-ui-border dark:border-ui-dark-border opacity-60">
+                <div className="flex-1 flex flex-col items-center justify-center p-12 text-center bg-white dark:bg-ui-dark-card rounded-lg border border-dashed border-ui-border dark:border-ui-dark-border opacity-60">
                   <div className="text-4xl mb-4">📝</div>
-                  <p className="text-sm font-bold uppercase tracking-widest text-text-secondary dark:text-text-dark-secondary">
+                  <p className="text-sm font-semibold text-text-secondary dark:text-text-dark-secondary">
                     Asigna un nombre al bloque en "Propiedades" para habilitar el editor de
                     contenido.
                   </p>
@@ -155,7 +155,7 @@ export function WizardStep2EditorTabs({
                       Se recomienda añadir contenido predeterminado para los bloques editables.
                     </p>
                   )}
-                  <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-ui-dark-card rounded-xl border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden">
+                  <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-ui-dark-card rounded-lg border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden">
                     {isSaving && (
                       <div className="p-4 flex items-center justify-center min-h-[100px]">
                         <div className="flex items-center gap-2">
@@ -204,15 +204,15 @@ export function WizardStep2EditorTabs({
         <ErrorBoundaryWrapper>
           <div className="flex-1 min-h-0 p-6 flex flex-col">
             {!formName.trim() ? (
-              <div className="flex-1 flex flex-col items-center justify-center p-12 text-center bg-white dark:bg-ui-dark-card rounded-xl border border-dashed border-ui-border dark:border-ui-dark-border opacity-60">
+              <div className="flex-1 flex flex-col items-center justify-center p-12 text-center bg-white dark:bg-ui-dark-card rounded-lg border border-dashed border-ui-border dark:border-ui-dark-border opacity-60">
                 <div className="text-4xl mb-4">📝</div>
-                <p className="text-sm font-bold uppercase tracking-widest text-text-secondary dark:text-text-dark-secondary">
+                <p className="text-sm font-semibold text-text-secondary dark:text-text-dark-secondary">
                   Asigna un nombre al bloque en "Propiedades" para habilitar el editor de
                   descripción.
                 </p>
               </div>
             ) : (
-              <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-ui-dark-card rounded-xl border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden">
+              <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-ui-dark-card rounded-lg border border-ui-border dark:border-ui-dark-border shadow-sm overflow-hidden">
                 <Suspense
                   fallback={
                     <div className="p-4 flex justify-center">

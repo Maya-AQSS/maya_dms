@@ -233,7 +233,7 @@ export function ProcessShowPage() {
   // ─── Loading / not found ───────────────────────────────────────────────────
   if (!isCreate && isError && !isLoading) {
     return (
-      <div className="px-4 py-6 sm:px-6 lg:px-8">
+      <div>
         <PageTitle title={t('processes:detail.title')} onBack={() => goBack()} backLabel={t('navigation.backToProcesses')} />
         <div className="mt-4 rounded-lg border border-dashed border-ui-border bg-ui-card p-6 text-center text-sm text-text-muted dark:border-ui-dark-border dark:bg-ui-dark-card dark:text-text-dark-muted">
           {formatError(error)}
@@ -252,7 +252,7 @@ export function ProcessShowPage() {
   const iconColorStyle = heroColor ? { color: heroColor } : undefined;
 
   return (
-    <div className="px-4 py-6 sm:px-6 lg:px-8">
+    <div>
       <PageTitle
         title={isCreate ? t('processes:form.newTitle') : (data?.name ?? t('processes:detail.title'))}
         subtitle={isCreate ? undefined : (data ? `${data.code} · ${t('processes:detail.subtitleSuffix')}` : undefined)}
@@ -319,7 +319,7 @@ export function ProcessShowPage() {
             </span>
             <div className="min-w-0">
               {heroCode && (
-                <p className="font-mono text-xs uppercase tracking-widest text-text-muted dark:text-text-dark-muted">
+                <p className="font-mono text-xs text-text-muted dark:text-text-dark-muted">
                   {heroCode}
                 </p>
               )}

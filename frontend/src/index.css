@@ -1,5 +1,4 @@
-/* Tailwind v4 + fuentes resueltos desde el `node_modules` local de la app. */
-@import url('https://fonts.googleapis.com/css2?family=Lato:wght@300;400;500;700;900&family=Manrope:wght@500;600;700;800&display=swap');
+/* Tailwind v4 resuelto desde el `node_modules` local de la app. */
 @import "tailwindcss";
 /* Scan shared @ceedcv-maya packages so their utility classes
    (used in Button.tsx, DataTable.tsx, etc.) land in the bundle. */
@@ -15,3 +14,5 @@
 /* Tokens, custom utilities, animations and base reset.
    Source: ceedcv-maya/maya_platform/packages/js/shared-styles. */
 @import "@ceedcv-maya/shared-styles";
+/* Reglas propias del DMS (pantalla completa del editor y de la vista continua). */
+@import "./App.css";

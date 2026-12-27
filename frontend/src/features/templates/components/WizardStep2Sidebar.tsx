@@ -59,7 +59,7 @@ export function WizardStep2Sidebar({
         {!isSidebarCollapsed && (
           <div className="flex flex-col h-full overflow-hidden animate-in fade-in duration-300">
             <div className="px-4 py-3 border-b border-ui-border dark:border-ui-dark-border flex items-center justify-between shrink-0">
-              <span className="text-xs font-black uppercase text-text-secondary tracking-widest truncate">
+              <span className="text-xs font-semibold text-text-secondary truncate">
                 Bloques ({blocks.length})
               </span>
               <Button

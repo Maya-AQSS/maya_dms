@@ -35,16 +35,16 @@ export default function PendingValidationsWidget() {
   }
 
   return (
-    <div className="w-full h-full rounded-xl bg-card-tinted-accent p-4">
+    <div className="w-full h-full p-2">
       <div className="flex items-baseline gap-2">
-        <span className="text-xs uppercase tracking-wider font-semibold text-text-secondary dark:text-text-dark-secondary">
+        <span className="text-base font-semibold text-text-primary dark:text-text-dark-primary">
           {t('dashboard.widgets.pendingValidations')}
         </span>
         <button
           type="button"
           onClick={() => emitFilter('all')}
           disabled={loading}
-          className="text-4xl font-bold tabular-nums text-gradient-primary leading-none enabled:cursor-pointer disabled:opacity-70"
+          className="text-3xl font-bold tabular-nums text-text-primary dark:text-text-dark-primary leading-none enabled:cursor-pointer disabled:opacity-70"
           aria-label={t('dashboard.widgets.showAllPendingAria')}
           title={t('dashboard.widgets.showAllTitle')}
         >
@@ -56,7 +56,7 @@ export default function PendingValidationsWidget() {
           {t('dashboard.widgets.dataUnavailable')}
         </span>
       ) : (
-        <div className="mt-2 flex flex-col gap-1.5 text-xs">
+        <div className="mt-2 flex flex-col gap-1.5 text-sm">
           <button
             type="button"
             onClick={() => emitFilter('template')}
