@@ -6,37 +6,33 @@ namespace App\Models;
 
 use App\Observers\EntityVersionObserver;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 #[ObservedBy(EntityVersionObserver::class)]
+#[Table('entity_versions', keyType: 'string', incrementing: false)]
+#[Fillable([
+    'versionable_type',
+    'versionable_id',
+    'version_number',
+    'base_version_id',
+    'change_set',
+    'status',
+    'created_by',
+    'published_by',
+    'published_at',
+    'changelog',
+    'snapshot_data',
+    'is_snapshot_immutable',
+])]
 class EntityVersion extends Model
 {
     use HasUuids;
-
-    protected $table = 'entity_versions';
-
-    protected $keyType = 'string';
-
-    public $incrementing = false;
-
-    protected $fillable = [
-        'versionable_type',
-        'versionable_id',
-        'version_number',
-        'base_version_id',
-        'change_set',
-        'status',
-        'created_by',
-        'published_by',
-        'published_at',
-        'changelog',
-        'snapshot_data',
-        'is_snapshot_immutable',
-    ];
 
     protected function casts(): array
     {

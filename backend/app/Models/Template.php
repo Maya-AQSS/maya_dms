@@ -12,7 +12,9 @@ use App\Models\Concerns\HasPresentationAttributes;
 use App\Observers\TemplateObserver;
 use App\Policies\TemplatePolicy;
 use App\Support\TemplateHeadSnapshot;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +29,12 @@ use Illuminate\Support\Facades\DB;
  * Ancla en proceso; metadatos de nombre, visibilidad, revisión, etc. en la versión cabezal ({@see EntityVersion}, número 0).
  */
 #[ObservedBy(TemplateObserver::class)]
+#[Table(keyType: 'string', incrementing: false)]
+#[Fillable([
+    'process_id',
+    'head_entity_version_id',
+    'theme_id',
+])]
 class Template extends Model
 {
     use HasAcademicOverlapScope, HasCommentingStatus, HasEntityVersionHead, HasPresentationAttributes, HasUuids, SoftDeletes;
@@ -234,16 +242,6 @@ class Template extends Model
             });
         });
     }
-
-    protected $keyType = 'string';
-
-    public $incrementing = false;
-
-    protected $fillable = [
-        'process_id',
-        'head_entity_version_id',
-        'theme_id',
-    ];
 
     public function getAttribute($key): mixed
     {

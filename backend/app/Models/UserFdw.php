@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -11,22 +13,8 @@ use Illuminate\Database\Eloquent\Model;
  * la foreign table `users_fdw` (postgres_fdw → BD corporativa).
  *
  * Toda consulta debe ir filtrada por usuario (p. ej. vía UserProfileRepository).
+ * No admite escritura vía Eloquent; `Guarded(['*'])` deja constancia de ello.
  */
-class UserFdw extends Model
-{
-    protected $table = 'users';
-
-    protected $keyType = 'string';
-
-    public $incrementing = false;
-
-    public $timestamps = false;
-
-    /**
-     * Vista FDW de solo lectura: se protege todo el modelo contra mass-assignment
-     * para dejar constancia de que no admite escritura vía Eloquent.
-     *
-     * @var array<int, string>
-     */
-    protected $guarded = ['*'];
-}
+#[Table('users', keyType: 'string', incrementing: false, timestamps: false)]
+#[Guarded(['*'])]
+class UserFdw extends Model {}

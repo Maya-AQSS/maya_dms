@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -19,19 +21,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * pivote sin identidad propia → la auditoría relevante se cubre con el
  * observer de Template (que orquesta los reviewers via TemplateService).
  */
+#[Table(keyType: 'string', incrementing: false)]
+#[Fillable([
+    'template_id',
+    'user_id',
+    'stage',
+])]
 class TemplateDocumentReviewer extends Model
 {
-    public $incrementing = false;
-
     protected $primaryKey = ['template_id', 'user_id'];
-
-    protected $keyType = 'string';
-
-    protected $fillable = [
-        'template_id',
-        'user_id',
-        'stage',
-    ];
 
     protected function casts(): array
     {

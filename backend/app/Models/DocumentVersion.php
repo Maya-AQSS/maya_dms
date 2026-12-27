@@ -6,36 +6,32 @@ namespace App\Models;
 
 use App\Observers\DocumentVersionObserver;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[ObservedBy(DocumentVersionObserver::class)]
+#[Table(keyType: 'string', incrementing: false, timestamps: false)]
+#[Fillable([
+    'document_id',
+    'entity_version_id',
+    'version_number',
+    'trigger_event',
+    'triggered_by',
+    'snapshot_data',
+    'notes',
+    'is_immutable',
+    'created_at',
+])]
 class DocumentVersion extends Model
 {
     /**
      * Snapshot inmutable del documento completo (append-only).
      * Solo tiene created_at — nunca se actualiza un registro existente.
      */
-    public $timestamps = false;
-
     const UPDATED_AT = null;
-
-    protected $keyType = 'string';
-
-    public $incrementing = false;
-
-    protected $fillable = [
-        'document_id',
-        'entity_version_id',
-        'version_number',
-        'trigger_event',
-        'triggered_by',
-        'snapshot_data',
-        'notes',
-        'is_immutable',
-        'created_at',
-    ];
 
     protected function casts(): array
     {

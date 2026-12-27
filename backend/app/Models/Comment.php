@@ -6,6 +6,8 @@ namespace App\Models;
 
 use App\Support\DocumentHeadSnapshot;
 use App\Support\TemplateHeadSnapshot;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +18,17 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+#[Table(keyType: 'string', incrementing: false)]
+#[Fillable([
+    'commentable_type',
+    'commentable_id',
+    'commentable_version',
+    'blockable_type',
+    'blockable_id',
+    'parent_id',
+    'author_id',
+    'body',
+])]
 class Comment extends Model
 {
     use HasUuids, SoftDeletes;
@@ -108,24 +121,9 @@ class Comment extends Model
         });
     }
 
-    protected $keyType = 'string';
-
-    public $incrementing = false;
-
     public const ALLOWED_COMMENTABLE_TYPES = [
         Document::class,
         Template::class,
-    ];
-
-    protected $fillable = [
-        'commentable_type',
-        'commentable_id',
-        'commentable_version',
-        'blockable_type',
-        'blockable_id',
-        'parent_id',
-        'author_id',
-        'body',
     ];
 
     protected function casts(): array

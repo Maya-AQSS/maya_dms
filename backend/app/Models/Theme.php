@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -29,27 +31,23 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property array{language: string, title: ?string, subject: ?string, author: string} $accessibility
  * @property string|null $cloned_from_id
  */
+#[Table(keyType: 'string', incrementing: false)]
+#[Fillable([
+    'name',
+    'description',
+    'status',
+    'is_system',
+    'created_by',
+    'team_id',
+    'palette',
+    'typography',
+    'layout',
+    'accessibility',
+    'cloned_from_id',
+])]
 class Theme extends Model
 {
     use HasUuids, SoftDeletes;
-
-    protected $keyType = 'string';
-
-    public $incrementing = false;
-
-    protected $fillable = [
-        'name',
-        'description',
-        'status',
-        'is_system',
-        'created_by',
-        'team_id',
-        'palette',
-        'typography',
-        'layout',
-        'accessibility',
-        'cloned_from_id',
-    ];
 
     protected function casts(): array
     {

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -12,23 +14,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Catálogo lógico de equipos (tabla o vista `teams`).
+ */
+#[Table('teams', keyType: 'string', incrementing: false)]
+#[Fillable([
+    'name',
+    'description',
+    'owner_id',
+    'is_department',
+])]
 class Team extends Model
 {
     use HasUuids, SoftDeletes;
-
-    /** @var string Catálogo lógico de equipos (tabla o vista {@see teams}). */
-    protected $table = 'teams';
-
-    protected $keyType = 'string';
-
-    public $incrementing = false;
-
-    protected $fillable = [
-        'name',
-        'description',
-        'owner_id',
-        'is_department',
-    ];
 
     protected function casts(): array
     {

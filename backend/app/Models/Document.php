@@ -12,7 +12,9 @@ use App\Observers\DocumentObserver;
 use App\Policies\DocumentPolicy;
 use App\Support\DocumentHeadSnapshot;
 use App\Support\TemplateHeadSnapshot;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -30,6 +32,13 @@ use Illuminate\Support\Facades\DB;
  * Ancla en proceso/plantilla; metadatos de título, ámbito, titularidad y estado del ciclo en la versión cabezal ({@see EntityVersion}, número 0).
  */
 #[ObservedBy(DocumentObserver::class)]
+#[Table(keyType: 'string', incrementing: false)]
+#[Fillable([
+    'template_id',
+    'template_version_id',
+    'process_id',
+    'head_entity_version_id',
+])]
 class Document extends Model
 {
     use HasAcademicOverlapScope, HasCommentingStatus, HasEntityVersionHead, HasPresentationAttributes, HasUuids, SoftDeletes;
@@ -320,17 +329,6 @@ class Document extends Model
             });
         });
     }
-
-    protected $keyType = 'string';
-
-    public $incrementing = false;
-
-    protected $fillable = [
-        'template_id',
-        'template_version_id',
-        'process_id',
-        'head_entity_version_id',
-    ];
 
     public function getAttribute($key): mixed
     {
