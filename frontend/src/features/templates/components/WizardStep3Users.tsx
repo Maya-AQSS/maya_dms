@@ -86,13 +86,13 @@ function SortableValidatorItem({
           {index + 1}
         </span>
       )}
-      <span className="shrink-0 flex items-center justify-center w-7 h-7 rounded-full bg-odoo-purple/10 text-odoo-purple text-xs font-black border border-odoo-purple/20">
+      <span className="shrink-0 flex items-center justify-center w-7 h-7 rounded-full bg-odoo-purple/10 text-odoo-purple text-xs font-semibold border border-odoo-purple/20">
         {initials}
       </span>
       <div className="flex-1 min-w-0">
         <p className="text-xs font-bold text-text-primary dark:text-text-dark-primary truncate">{entry.name}</p>
         {entry.role && (
-          <p className="text-xs text-text-secondary dark:text-text-dark-secondary uppercase tracking-wider">{entry.role}</p>
+          <p className="text-xs text-text-secondary dark:text-text-dark-secondary">{entry.role}</p>
         )}
       </div>
       {!readOnly && (
@@ -156,7 +156,7 @@ function ValidatorSection({
   return (
     <div className="flex-1 min-h-0 flex flex-col border-b border-ui-border dark:border-ui-dark-border last:border-b-0 overflow-hidden">
       <div className="px-4 py-2 flex items-center gap-2 shrink-0 bg-ui-card/50 dark:bg-ui-dark-card/50">
-        <span className="text-xs font-bold uppercase tracking-widest text-text-secondary flex-1 min-w-0">
+        <span className="text-xs font-semibold text-text-secondary flex-1 min-w-0">
           {title} ({validators.length})
         </span>
         {!readOnly && validationType && onValidationTypeChange && (
@@ -263,7 +263,7 @@ function UserAddPanel({
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
       <div className="px-4 py-2 border-b border-ui-border dark:border-ui-dark-border shrink-0 space-y-1.5">
-        <span className="block text-xs font-bold uppercase tracking-widest text-text-secondary">{title}</span>
+        <span className="block text-xs font-semibold text-text-secondary">{title}</span>
         {!searchEnabled && (
           <p className="text-xs text-text-muted dark:text-text-dark-muted">
             {assignDisabled
@@ -317,9 +317,9 @@ function UserAddPanel({
               </span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-text-primary dark:text-text-dark-primary truncate">{u.name}</p>
-                {u.role && <p className="text-xs text-text-secondary dark:text-text-dark-secondary uppercase tracking-wider">{u.role}</p>}
+                {u.role && <p className="text-xs text-text-secondary dark:text-text-dark-secondary">{u.role}</p>}
               </div>
-              <span className="shrink-0 w-5 h-5 flex items-center justify-center rounded-full text-odoo-purple text-sm font-bold opacity-0 group-hover:opacity-100 transition-opacity">+</span>
+              <span className="shrink-0 w-5 h-5 flex items-center justify-center rounded-full text-odoo-purple text-sm font-bold opacity-0 transition-opacity">+</span>
             </button>
           );
         })}

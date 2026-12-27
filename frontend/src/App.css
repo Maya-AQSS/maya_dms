@@ -2,7 +2,7 @@
 
 @theme {
   /* Fondo del área de previsualización de documentos (canvas de documento) */
-  --color-ui-preview-bg: #ddd9d3;
+  --color-ui-preview-bg: #E2E8F0;
 }
 
 /* ─── Project-specific utilities ────────────────────────── */
@@ -24,9 +24,12 @@
 
 /* ─── Editor fullscreen mode ────────────────────────────── */
 /* Triggered by html.editor-fullscreen set via JS when BlockNoteEditorPanel enters
-   fullscreen. Hides the AppLayout fixed sidebar and removes its left-margin offset
+   fullscreen. Hides the AppLayout fixed sidebar and top bar and removes their offsets
    so the content area expands to the full viewport width. */
-html.editor-fullscreen aside.fixed {
+html.editor-fullscreen {
+  --topbar-h: 0px;
+}
+html.editor-fullscreen :is(aside, header).fixed {
   display: none !important;
 }
 html.editor-fullscreen div:has(> main#main-content) {
@@ -36,10 +39,13 @@ html.editor-fullscreen div:has(> main#main-content) {
 
 /* Same treatment for the continuous-view page fullscreen ("Pantalla completa").
    A separate class (not editor-fullscreen) so the two fullscreen sources never
-   clobber each other's state. Hides the fixed sidebar and drops the content
-   margin so the document overlay truly covers the viewport and never sits
+   clobber each other's state. Hides the fixed sidebar and top bar and drops the content
+   offsets so the document overlay truly covers the viewport and never sits
    behind the sidebar. */
-html.continuous-fullscreen aside.fixed {
+html.continuous-fullscreen {
+  --topbar-h: 0px;
+}
+html.continuous-fullscreen :is(aside, header).fixed {
   display: none !important;
 }
 html.continuous-fullscreen div:has(> main#main-content) {

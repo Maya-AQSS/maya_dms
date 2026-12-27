@@ -48,13 +48,13 @@ export function MigrationBlockItem({
           : null;
 
   return (
-    <div className="rounded-xl border border-ui-border dark:border-ui-dark-border overflow-hidden">
+    <div className="rounded-lg border border-ui-border dark:border-ui-dark-border overflow-hidden">
       <div className="flex items-center gap-2 px-4 py-2.5 border-b border-ui-border dark:border-ui-dark-border bg-ui-body dark:bg-ui-dark-bg">
         <span className="text-sm font-semibold text-text-secondary dark:text-text-dark-secondary truncate">
           {block.title ?? t('migration.untitled')}
         </span>
         {badge && (
-          <span className={`ml-auto shrink-0 text-[10px] font-black uppercase tracking-widest border rounded-full px-2 py-0.5 ${badge.cls}`}>
+          <span className={`ml-auto shrink-0 text-2xs font-semibold border rounded-full px-2 py-0.5 ${badge.cls}`}>
             {badge.label}
           </span>
         )}
@@ -63,7 +63,7 @@ export function MigrationBlockItem({
       <div className="p-4 space-y-4">
         {!block.new_block && block.old_content != null && (
           <div>
-            <p className="text-xs font-black uppercase tracking-widest text-danger mb-2">
+            <p className="text-xs font-semibold text-danger mb-2">
               {t('migration.oldContent')}
             </p>
             <div className="bg-danger/5 border border-danger/20 dark:bg-danger/10 dark:border-danger/30 rounded-lg p-4 min-h-[48px]">
@@ -74,7 +74,7 @@ export function MigrationBlockItem({
 
         {!block.removed_block && (
           <div>
-            <p className="text-xs font-black uppercase tracking-widest text-success-dark dark:text-success mb-2">
+            <p className="text-xs font-semibold text-success-dark dark:text-success mb-2">
               {t('migration.newContent')}
             </p>
             <div className="bg-success/5 border border-success/20 dark:bg-success/10 dark:border-success/30 rounded-lg p-4 min-h-[48px]">
@@ -113,7 +113,7 @@ export function MigrationBlockItem({
               {t('migration.append')}
             </Button>
             {choice && (
-              <span className="ml-1 text-[11px] font-semibold text-success-dark dark:text-success">
+              <span className="ml-1 text-2xs font-semibold text-success-dark dark:text-success">
                 ✓ {choice === 'replace' ? t('migration.replace') : t('migration.append')}
               </span>
             )}
@@ -140,7 +140,7 @@ export function MigrationBlockItem({
               {t('migration.delete')}
             </Button>
             {removedChoice && (
-              <span className="ml-1 text-[11px] font-semibold text-success-dark dark:text-success">
+              <span className="ml-1 text-2xs font-semibold text-success-dark dark:text-success">
                 ✓ {removedChoice === 'keep' ? t('migration.keep') : t('migration.delete')}
               </span>
             )}

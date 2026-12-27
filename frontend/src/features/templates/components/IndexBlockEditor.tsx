@@ -90,10 +90,10 @@ export function IndexBlockEditor({ blocks, currentBlockId, value, onChange }: In
 
   return (
     <div className="flex-1 overflow-y-auto p-6">
-      <div className="mx-auto w-full max-w-2xl space-y-4 rounded-xl border border-ui-border bg-white p-6 shadow-sm dark:border-ui-dark-border dark:bg-ui-dark-card">
+      <div className="mx-auto w-full max-w-2xl space-y-4 rounded-lg border border-ui-border bg-white p-6 shadow-sm dark:border-ui-dark-border dark:bg-ui-dark-card">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold uppercase tracking-widest text-text-secondary">{t('index.autoTitle')}</h3>
+            <h3 className="text-sm font-semibold text-text-secondary">{t('index.autoTitle')}</h3>
             <p className="mt-1 text-xs text-text-muted">
               {t('index.help')}
             </p>

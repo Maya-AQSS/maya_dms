@@ -131,7 +131,7 @@ export function DocumentContinuousView({
                         // biome-ignore lint/a11y/useAriaPropsSupportedByRole: count badge intentionally carries an accessible label; the rule's role inference is too strict for a numeric badge.
                         <span
                           aria-label={`${blockCommentsCount} comentarios`}
-                          className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-odoo-purple text-white text-[10px] font-bold leading-none"
+                          className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-odoo-purple text-white text-2xs font-bold leading-none"
                         >
                           {blockCommentsCount > 99 ? '99+' : blockCommentsCount}
                         </span>
@@ -142,7 +142,7 @@ export function DocumentContinuousView({
             </div>
           )}
           <article
-            className="w-full bg-white dark:bg-ui-dark-card shadow-xl preview-content"
+            className="w-full bg-white dark:bg-ui-dark-card shadow-card-md preview-content"
             style={{ minHeight: 'calc(100vh - 14rem)', padding: '56px 72px' }}
           >
             <Suspense
@@ -216,12 +216,12 @@ export function DocumentContinuousView({
               className="hidden lg:block flex-1 min-w-0 sticky top-4 self-start z-30"
               style={{ minWidth: '320px', maxWidth: '420px', height: 'calc(100vh - 12rem)' }}
             >
-              <div className="h-full flex flex-col bg-white dark:bg-ui-dark-card shadow-xl rounded-xl overflow-hidden border border-ui-border dark:border-ui-dark-border">
+              <div className="h-full flex flex-col bg-white dark:bg-ui-dark-card shadow-card-md rounded-lg overflow-hidden border border-ui-border dark:border-ui-dark-border">
                 {showDescriptionSidebar && descriptionBlock ? (
                   <>
                     <div className="shrink-0 px-5 py-3 border-b border-ui-border dark:border-ui-dark-border flex items-center justify-between bg-ui-body/50 dark:bg-ui-dark-bg">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-xs font-black uppercase tracking-widest text-text-secondary">
+                        <span className="text-xs font-semibold text-text-secondary">
                           Descripción · #{descriptionBlock.sort_order ?? '?'}
                         </span>
                         <span className="text-xs font-medium text-text-muted truncate">

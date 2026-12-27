@@ -289,7 +289,7 @@ function CoverImageEditor({
             const f = e.currentTarget.files?.[0];
             if (f) void handleFile(f);
           }}
-          className="block w-full text-xs file:mr-2 file:cursor-pointer file:rounded file:border-0 file:bg-primary file:px-2 file:py-1 file:text-xs file:text-white disabled:opacity-50"
+          className="block w-full text-xs file:mr-2 file:cursor-pointer file:rounded file:border-0 file:bg-odoo-purple file:px-2 file:py-1 file:text-xs file:text-white disabled:opacity-50"
         />
       </Labeled>
       {uploading && <p className="text-xs text-text-muted">{t('common:uploading')}</p>}

@@ -79,7 +79,7 @@ function IconCalendar() {
 
 function VersionBadge({ version }: { version: number }) {
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary-dark dark:text-primary-light border border-primary/20">
+    <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-odoo-purple/10 text-odoo-purple-d dark:text-odoo-dark-purple border border-odoo-purple/20">
       v{version}
     </span>
   );
@@ -87,7 +87,7 @@ function VersionBadge({ version }: { version: number }) {
 
 function MetaRow({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
-    <div className="flex items-start gap-1.5 text-[11px] text-text-muted dark:text-text-dark-muted">
+    <div className="flex items-start gap-1.5 text-2xs text-text-muted dark:text-text-dark-muted">
       <span className="mt-px text-text-secondary/60 dark:text-text-dark-secondary/60">{icon}</span>
       <span>
         <span className="font-semibold text-text-secondary dark:text-text-dark-secondary">{label}: </span>
@@ -198,7 +198,7 @@ export function VersionHistoryPanel({
   return (
     <div className="fixed inset-0 z-[300] flex justify-end" role="presentation">
       <div
-        className="absolute inset-0 bg-black/30 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/30"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -206,7 +206,7 @@ export function VersionHistoryPanel({
         role="dialog"
         aria-modal="true"
         aria-label={t('versionHistory.title')}
-        className="relative w-full max-w-md h-full bg-ui-card dark:bg-ui-dark-card border-l border-ui-border dark:border-ui-dark-border shadow-2xl flex flex-col animate-in slide-in-from-right-4"
+        className="relative w-full max-w-md h-full bg-ui-card dark:bg-ui-dark-card border-l border-ui-border dark:border-ui-dark-border shadow-dropdown flex flex-col animate-in slide-in-from-right-4"
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-ui-border dark:border-ui-dark-border shrink-0 gap-3">
           <div className="min-w-0">
@@ -214,7 +214,7 @@ export function VersionHistoryPanel({
               {t('versionHistory.title')}
             </h2>
             {!loading && !error && (
-              <p className="text-[11px] text-text-muted dark:text-text-dark-muted mt-0.5">
+              <p className="text-2xs text-text-muted dark:text-text-dark-muted mt-0.5">
                 {entityType === 'template' ? templateRows.length : documentRows.length} versión{(entityType === 'template' ? templateRows.length : documentRows.length) !== 1 ? 'es' : ''} publicada{(entityType === 'template' ? templateRows.length : documentRows.length) !== 1 ? 's' : ''}
               </p>
             )}
@@ -295,7 +295,7 @@ export function VersionHistoryPanel({
                 <li key={row.id}>
                   <button
                     type="button"
-                    className="w-full text-left rounded-xl border border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card/80 px-4 py-3.5 hover:border-primary/40 hover:bg-primary/[0.03] dark:hover:bg-primary/5 hover:shadow-sm transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group"
+                    className="w-full text-left rounded-lg border border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card/80 px-4 py-3.5 hover:border-odoo-purple/40 hover:bg-odoo-purple/[0.03] dark:hover:bg-odoo-purple/5 hover:shadow-sm transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-odoo-purple/40 group"
                     onClick={() => {
                       navigate(`/templates/${encodeURIComponent(entityId)}?templateVersionId=${encodeURIComponent(row.id)}`);
                       onClose();
@@ -304,7 +304,7 @@ export function VersionHistoryPanel({
                   >
                     <div className="flex items-center justify-between gap-2 mb-2.5">
                       <VersionBadge version={row.version_number} />
-                      <span className="flex items-center gap-1 text-[11px] text-text-muted dark:text-text-dark-muted">
+                      <span className="flex items-center gap-1 text-2xs text-text-muted dark:text-text-dark-muted">
                         <IconCalendar />
                         {formatWhen(row.published_at, i18n.language)}
                       </span>
@@ -312,7 +312,7 @@ export function VersionHistoryPanel({
 
                     {row.changelog?.trim() ? (
                       <div className="mb-2.5 pb-2.5 border-b border-ui-border/50 dark:border-ui-dark-border/50">
-                        <p className="text-2xs font-black uppercase tracking-widest text-text-muted dark:text-text-dark-muted mb-1">
+                        <p className="text-2xs font-semibold text-text-muted dark:text-text-dark-muted mb-1">
                           {t('versionChangelog.label')}
                         </p>
                         <ChangelogHtmlContent html={row.changelog} variant="compact" />
@@ -345,7 +345,7 @@ export function VersionHistoryPanel({
                         onClick={(e) => handleDownloadTemplateVersionPdf(e, row)}
                         disabled={downloadingVersionId === row.id}
                         aria-label={`Descargar PDF versión ${row.version_number}`}
-                        className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded border border-ui-border dark:border-ui-dark-border text-text-muted dark:text-text-dark-muted hover:border-primary/40 hover:text-primary dark:hover:text-primary-light transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="inline-flex items-center gap-1 text-2xs font-semibold px-2 py-1 rounded border border-ui-border dark:border-ui-dark-border text-text-muted dark:text-text-dark-muted hover:border-odoo-purple/40 hover:text-odoo-purple dark:hover:text-odoo-dark-purple transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {downloadingVersionId === row.id ? (
                           <>
@@ -364,7 +364,7 @@ export function VersionHistoryPanel({
                           </>
                         )}
                       </button>
-                      <span className="text-[10px] font-semibold text-primary/40 dark:text-primary-light/40 group-hover:text-primary dark:group-hover:text-primary-light transition-colors uppercase tracking-wider">
+                      <span className="text-2xs font-semibold text-odoo-purple/40 dark:text-odoo-dark-purple/40 group-hover:text-odoo-purple dark:group-hover:text-odoo-dark-purple transition-colors">
                         Ver versión →
                       </span>
                     </div>
@@ -380,7 +380,7 @@ export function VersionHistoryPanel({
                 <li key={row.id}>
                   <button
                     type="button"
-                    className="w-full text-left rounded-xl border border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card/80 px-4 py-3.5 hover:border-primary/40 hover:bg-primary/[0.03] dark:hover:bg-primary/5 hover:shadow-sm transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group"
+                    className="w-full text-left rounded-lg border border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card/80 px-4 py-3.5 hover:border-odoo-purple/40 hover:bg-odoo-purple/[0.03] dark:hover:bg-odoo-purple/5 hover:shadow-sm transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-odoo-purple/40 group"
                     onClick={() => {
                       navigate(
                         `/documents/${encodeURIComponent(entityId)}?documentVersionId=${encodeURIComponent(row.id)}`,
@@ -391,21 +391,21 @@ export function VersionHistoryPanel({
                   >
                     <div className="flex items-center justify-between gap-2 mb-2.5">
                       <VersionBadge version={row.version_number} />
-                      <span className="flex items-center gap-1 text-[11px] text-text-muted dark:text-text-dark-muted">
+                      <span className="flex items-center gap-1 text-2xs text-text-muted dark:text-text-dark-muted">
                         <IconCalendar />
                         {formatWhen(row.created_at, i18n.language)}
                       </span>
                     </div>
 
                     {row.trigger_event ? (
-                      <p className="text-[11px] text-text-muted dark:text-text-dark-muted mb-2 italic">
+                      <p className="text-2xs text-text-muted dark:text-text-dark-muted mb-2 italic">
                         {formatTriggerEvent(row.trigger_event)}
                       </p>
                     ) : null}
 
                     {(row.notes ?? row.changelog)?.trim() ? (
                       <div className="mb-2.5 pb-2.5 border-b border-ui-border/50 dark:border-ui-dark-border/50">
-                        <p className="text-2xs font-black uppercase tracking-widest text-text-muted dark:text-text-dark-muted mb-1">
+                        <p className="text-2xs font-semibold text-text-muted dark:text-text-dark-muted mb-1">
                           {t('versionChangelog.label')}
                         </p>
                         <ChangelogHtmlContent html={row.notes ?? row.changelog ?? ''} variant="compact" />
@@ -433,7 +433,7 @@ export function VersionHistoryPanel({
                     </div>
 
                     <div className="mt-2.5 flex justify-end">
-                      <span className="text-[10px] font-semibold text-primary/40 dark:text-primary-light/40 group-hover:text-primary dark:group-hover:text-primary-light transition-colors uppercase tracking-wider">
+                      <span className="text-2xs font-semibold text-odoo-purple/40 dark:text-odoo-dark-purple/40 group-hover:text-odoo-purple dark:group-hover:text-odoo-dark-purple transition-colors">
                         Ver versión →
                       </span>
                     </div>
