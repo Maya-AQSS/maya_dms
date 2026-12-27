@@ -22,6 +22,7 @@ use App\Support\TemplateHeadSnapshot;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -343,13 +344,12 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
 
     public function reviewersWithPendingReviewsAbove(int $threshold): array
     {
-        return DocumentReview::query()
-            ->selectRaw('reviewer_id, COUNT(*) AS pending_count')
-            ->where('status', 'pending')
-            ->groupBy('reviewer_id')
+        return $this->actionableDocumentReviewsQuery()
+            ->selectRaw('dr.reviewer_id, COUNT(*) AS pending_count')
+            ->groupBy('dr.reviewer_id')
             ->havingRaw('COUNT(*) > ?', [$threshold])
             ->get()
-            ->map(static fn ($row): PendingReviewerLoadDto => new PendingReviewerLoadDto(
+            ->map(static fn (object $row): PendingReviewerLoadDto => new PendingReviewerLoadDto(
                 reviewerId: (string) $row->reviewer_id,
                 pendingCount: (int) $row->pending_count,
             ))
@@ -555,7 +555,7 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
     }
 
     /**
-     * @param  \Illuminate\Database\Eloquent\Builder<Document>|\Illuminate\Database\Query\Builder  $query
+     * @param  \Illuminate\Database\Eloquent\Builder<Document>|QueryBuilder  $query
      * @param  list<string>  $ids
      */
     private function applyAcademicDimensionAnd($query, string $field, array $ids): void
@@ -576,7 +576,7 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
     }
 
     /**
-     * @param  \Illuminate\Database\Eloquent\Builder<Document>|\Illuminate\Database\Query\Builder  $query
+     * @param  \Illuminate\Database\Eloquent\Builder<Document>|QueryBuilder  $query
      * @param  list<string>  $ids
      */
     private function applyAcademicDimensionOr($query, string $field, array $ids): void
@@ -659,13 +659,14 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
     }
 
     /**
-     * Bandeja de validación de documentos pendiente para un revisor (documento en revisión y fila
-     * `document_reviews` pending). En modo secuencial de la plantilla solo entran revisiones cuya
-     * etapa coincide con la menor etapa aún pendiente del documento.
+     * Revisiones sobre las que su revisor puede actuar ahora: documento no borrado y en revisión,
+     * fila `document_reviews` (alias `dr`) pending y, en modo secuencial, solo la menor etapa aún
+     * pendiente del documento.
      *
-     * @return Collection<int, array<string, mixed>>
+     * Criterio único de la bandeja de validación y del recuento del aviso de pendientes, para que
+     * ambos den el mismo número.
      */
-    public function listPendingDocumentReviewInboxForUser(string $userId): Collection
+    private function actionableDocumentReviewsQuery(): QueryBuilder
     {
         $minPendingByDocument = DB::table('document_reviews')
             ->select('document_id')
@@ -673,20 +674,15 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
             ->where('status', 'pending')
             ->groupBy('document_id');
 
-        $query = DB::table('document_reviews as dr')
+        return DB::table('document_reviews as dr')
             ->join('documents as d', 'd.id', '=', 'dr.document_id')
             ->join('entity_versions as document_head_ev', 'document_head_ev.id', '=', 'd.head_entity_version_id')
             ->join('templates as t', 't.id', '=', 'd.template_id')
             ->join('entity_versions as template_head_ev', 'template_head_ev.id', '=', 't.head_entity_version_id')
-            ->leftJoin('users as owner_user', function ($join) {
-                $join->whereRaw(
-                    'owner_user.id = '.DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'owner_id')
-                );
-            })
             ->leftJoinSub($minPendingByDocument, 'ps', function ($join) {
                 $join->on('ps.document_id', '=', 'd.id');
             })
-            ->where('dr.reviewer_id', $userId)
+            ->whereNull('d.deleted_at')
             ->where('dr.status', 'pending')
             ->whereRaw(DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'status').' = ?', ['in_review'])
             ->where(function ($q) {
@@ -697,8 +693,23 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
                             ->whereColumn('dr.stage', 'ps.min_stage');
                     });
             });
+    }
 
-        $rows = $query
+    /**
+     * Bandeja de validación de documentos pendiente para un revisor, según
+     * {@see actionableDocumentReviewsQuery}.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function listPendingDocumentReviewInboxForUser(string $userId): Collection
+    {
+        $rows = $this->actionableDocumentReviewsQuery()
+            ->leftJoin('users as owner_user', function ($join) {
+                $join->whereRaw(
+                    'owner_user.id = '.DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'owner_id')
+                );
+            })
+            ->where('dr.reviewer_id', $userId)
             ->orderByRaw(
                 'CASE WHEN '.DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'delivery_deadline').' IS NULL THEN 1 ELSE 0 END ASC'
             )
