@@ -152,4 +152,20 @@ final class AuditTrailTest extends TestCase
 
         $this->assertSame([], $this->audited('template', 'sod_violation'));
     }
+
+    public function test_the_life_of_a_theme(): void
+    {
+        $author = $this->seedUser(['theme.index', 'theme.show', 'theme.create', 'theme.update', 'theme.publish', 'theme.delete']);
+        $this->recordAudit();
+
+        $theme = (string) $this->actingAsUser($author)->postJson('/api/v1/themes', ['name' => 'Tema'])->assertCreated()->json('data.id');
+        $this->patchJson("/api/v1/themes/{$theme}", ['name' => 'Otro'])->assertOk();
+        $this->postJson("/api/v1/themes/{$theme}/publish")->assertOk();
+        $this->deleteJson("/api/v1/themes/{$theme}")->assertNoContent();
+
+        $trail = array_values(array_filter($this->audited, fn (array $a): bool => $a['type'] === 'theme'));
+        $this->assertSame(['created', 'updated', 'updated', 'deleted'], array_column($trail, 'action'));
+        $this->assertSame([[$theme], [$author]], [array_unique(array_column($trail, 'id')), array_unique(array_column($trail, 'user'))]);
+        $this->assertSame(['Otro', 'published'], [$trail[1]['new']['name'], $trail[2]['new']['status']]);
+    }
 }

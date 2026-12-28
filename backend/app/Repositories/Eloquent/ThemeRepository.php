@@ -144,7 +144,7 @@ class ThemeRepository implements ThemeRepositoryInterface
 
     public function delete(string $id): void
     {
-        Theme::query()->where('id', $id)->delete();
+        Theme::query()->find($id)?->delete(); // Por modelo: el observer deja constancia.
     }
 
     public function isInUse(string $id): bool
