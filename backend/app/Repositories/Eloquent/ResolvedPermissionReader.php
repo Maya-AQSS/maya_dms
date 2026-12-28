@@ -71,6 +71,7 @@ class ResolvedPermissionReader implements ResolvedPermissionReaderInterface
             Log::warning('user_resolved_permissions read failed; returning empty', [
                 'user_id' => $userId,
                 'error' => $e->getMessage(),
+                'exception' => $e,
             ]);
 
             return [];

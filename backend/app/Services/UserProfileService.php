@@ -87,6 +87,7 @@ class UserProfileService implements UserProfileServiceInterface
             Log::warning('FDW query failed, using JWT fallback', [
                 'user_id' => $userId,
                 'error' => $e->getMessage(),
+                'exception' => $e,
             ]);
 
             return $this->buildFallbackProfile($userId, $jwtProfile);
