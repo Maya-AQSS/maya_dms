@@ -6,6 +6,7 @@ namespace App\Services\Concerns;
 
 use App\Constants\DocumentConstants;
 use App\Repositories\Contracts\ThemeRepositoryInterface;
+use App\Support\MediaBaseUrls;
 use Maya\Editor\Renderers\TiptapHtmlRenderer;
 
 /**
@@ -137,9 +138,9 @@ trait BlockRenderSupport
     protected function renderTiptapContent(array $content): string
     {
         if (array_is_list($content)) {
-            return TiptapHtmlRenderer::renderNodes($content);
+            return TiptapHtmlRenderer::renderNodes($content, MediaBaseUrls::all());
         }
 
-        return TiptapHtmlRenderer::renderDoc($content);
+        return TiptapHtmlRenderer::renderDoc($content, MediaBaseUrls::all());
     }
 }

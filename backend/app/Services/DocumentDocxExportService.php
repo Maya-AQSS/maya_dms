@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Services\Contracts\DocumentExportServiceInterface;
+use App\Support\MediaBaseUrls;
 use Maya\Editor\Renderers\TiptapHtmlRenderer;
 use Maya\Editor\Support\DocxExporter;
 
@@ -53,8 +54,8 @@ class DocumentDocxExportService
             // lista pelada (los bloques editados desaparecían del DOCX), así que
             // derivamos a `renderNodes()` cuando el payload es una lista.
             $htmlParts[] = array_is_list($doc)
-                ? TiptapHtmlRenderer::renderNodes($doc)
-                : TiptapHtmlRenderer::renderDoc($doc);
+                ? TiptapHtmlRenderer::renderNodes($doc, MediaBaseUrls::all())
+                : TiptapHtmlRenderer::renderDoc($doc, MediaBaseUrls::all());
         }
 
         return [
