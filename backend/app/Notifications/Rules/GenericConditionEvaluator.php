@@ -5,26 +5,28 @@ declare(strict_types=1);
 namespace App\Notifications\Rules;
 
 use Illuminate\Support\Facades\Log;
-use InvalidArgumentException;
 use Maya\Messaging\Publishers\NotificationPublisher;
 
 /**
  * Generic scheduled rule evaluator driven entirely by the `conditions` JSONB
  * payload — no per-rule PHP code required.
  *
- * Recipient resolution (via `params.recipient_column`):
- *   - If the rule's `params` contain `recipient_column: "<col>"`, the evaluator
- *     reads that column from each matched row and sends one per-user notification.
- *   - If not set, it sends a single dashboard-scoped aggregate notification with
- *     `count` as the only param.
+ * Recipients:
+ *   - With `params.recipient_column` (see ConditionCatalog), one notification per matched row
+ *     to the user in that column. Rows of users outside the rule's audience do not count.
+ *   - Without it, the match count goes to the shared dashboard channel or, when the
+ *     rule is limited to a group, to each of its members.
  *
- * Row cap: defaults to 500; override via `params.max_rows`.
+ * Row cap: `params.max_rows`, 500 by default and never above MAX_ROWS.
  */
 final class GenericConditionEvaluator implements ScheduledNotificationRule
 {
     private const NOTIFICATION_TYPE = 'dms.generic_condition';
 
     private const DEFAULT_MAX_ROWS = 500;
+
+    /** El mismo que admite el dashboard al guardar la regla. */
+    private const MAX_ROWS = 1000;
 
     public function __construct(
         private readonly ConditionCompiler $compiler,
@@ -34,73 +36,55 @@ final class GenericConditionEvaluator implements ScheduledNotificationRule
         NotificationPublisher $publisher,
         array $params,
         string $severity,
+        RuleAudience $audience,
         ?array $conditions = null,
     ): int {
-        $query = $this->compiler->compile(RuleConditions::fromArray($conditions));
+        $ruleConditions = RuleConditions::fromArray($conditions);
+        $query = $this->compiler->compile($ruleConditions);
+        $members = $audience->members();
 
-        $maxRows = max(1, (int) ($params['max_rows'] ?? self::DEFAULT_MAX_ROWS));
-        $recipientCol = isset($params['recipient_column']) ? (string) $params['recipient_column'] : null;
+        $recipientCol = isset($params['recipient_column'])
+            ? $this->compiler->recipientColumn($ruleConditions, $params['recipient_column'])
+            : null;
 
-        $rows = $query->limit($maxRows)->get();
+        if ($recipientCol !== null && $members !== null) {
+            $query->whereIn($recipientCol, $members);
+        }
 
-        if ($rows->isEmpty()) {
+        $matches = $query
+            ->limit(min(max(1, (int) ($params['max_rows'] ?? self::DEFAULT_MAX_ROWS)), self::MAX_ROWS))
+            ->pluck($recipientCol ?? $ruleConditions->items[0]->field);
+
+        if ($matches->isEmpty()) {
             return 0;
         }
 
-        if ($recipientCol !== null && ! property_exists($rows->first(), $recipientCol)) {
-            throw new InvalidArgumentException("recipient_column '{$recipientCol}' no existe en la tabla de la regla.");
-        }
+        // '' es el canal común del dashboard.
+        $recipients = $recipientCol !== null
+            ? $matches->filter(static fn (mixed $id): bool => is_string($id) && $id !== '')
+            : $members ?? [''];
 
         $count = 0;
         $failure = null;
 
-        if ($recipientCol !== null) {
-            foreach ($rows as $row) {
-                $recipientId = $row->{$recipientCol} ?? null;
-                if (! is_string($recipientId) || $recipientId === '') {
-                    continue;
-                }
-
-                try {
-                    $publisher->send(
-                        type: self::NOTIFICATION_TYPE,
-                        recipientId: $recipientId,
-                        severity: $severity,
-                        titleKey: 'notifications.'.self::NOTIFICATION_TYPE.'.title',
-                        bodyKey: 'notifications.'.self::NOTIFICATION_TYPE.'.body',
-                        params: ['count' => $rows->count()],
-                        scope: 'user',
-                        channels: ['app'],
-                        app: 'dms',
-                    );
-                    $count++;
-                } catch (\Throwable $e) {
-                    $failure = $e;
-                    Log::warning('notifications.generic_condition.publish_failed', [
-                        'recipient_id' => $recipientId,
-                        'error' => strtok($e->getMessage(), "\n"),
-                        'exception' => $e,
-                    ]);
-                }
-            }
-        } else {
-            // Aggregate: single dashboard-scoped notification with the match count.
+        foreach ($recipients as $recipientId) {
             try {
                 $publisher->send(
                     type: self::NOTIFICATION_TYPE,
-                    recipientId: '',
+                    recipientId: $recipientId,
                     severity: $severity,
                     titleKey: 'notifications.'.self::NOTIFICATION_TYPE.'.title',
                     bodyKey: 'notifications.'.self::NOTIFICATION_TYPE.'.body',
-                    params: ['count' => $rows->count()],
-                    scope: 'dashboard',
+                    params: ['count' => $matches->count()],
+                    scope: $recipientId === '' ? 'dashboard' : 'user',
                     channels: ['app'],
                     app: 'dms',
                 );
-                $count = 1;
+                $count++;
             } catch (\Throwable $e) {
                 $failure = $e;
-                Log::error('notifications.generic_condition.publish_aggregate_failed', [
+                Log::warning('notifications.generic_condition.publish_failed', [
+                    'recipient_id' => $recipientId,
                     'error' => strtok($e->getMessage(), "\n"),
                     'exception' => $e,
                 ]);

@@ -448,6 +448,9 @@ PRESERVADAS (con veredicto definitivo):
   - Vistas previas: 60 por minuto y usuario; después, 429.
   - Auditoría: se añaden las bajas de compartidos, los cambios de validadores, las descargas en Word, la vida de
     los temas y los rechazos al publicar, ceder o enviar a validación lo que es de otra persona.
+  - `notifications:evaluate-rules`: una condición solo puede mirar los campos de `ConditionCatalog`, los que ofrece
+    el dashboard; con otro, la regla falla y queda en el log. `max_rows` no pasa de 1000. Se aplica la audiencia
+    de la regla: fuera de ella no se avisa a nadie.
 - **Endpoint(s) afectado(s)**: los citados, bajo `/api/v1`.
 - **Impacto en cliente**: ninguno en el frontend, que ya crea con la última versión y no edita la visibilidad de
   una plantilla publicada.

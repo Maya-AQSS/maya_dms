@@ -11,42 +11,19 @@ use InvalidArgumentException;
 
 /**
  * Translates a RuleConditions value object into a Laravel query builder scoped
- * to a single whitelisted FDW table.
+ * to a single table.
  *
  * Security model:
- *  - `table` must be in ALLOWED_TABLES whitelist (prevents cross-table injection).
- *  - `field` must match /^[a-z_][a-z0-9_]*$/ (prevents column name injection).
+ *  - `table`, `field` and the recipient column must be in ConditionCatalog.
  *  - Only `value` is bound as a parameterized query binding.
  */
 final class ConditionCompiler
 {
     /**
-     * FDW tables the generic evaluator is allowed to query.
-     * Add tables here as needed; never accept caller-supplied identifiers directly.
-     */
-    public const ALLOWED_TABLES = [
-        'entity_versions',
-        'documents',
-        'templates',
-        'document_reviews',
-        'document_blocks',
-        'template_reviewers',
-        'template_document_reviewers',
-        'comments',
-        'anchored_comments',
-        'comment_reads',
-        'document_shares',
-        'document_versions',
-        'themes',
-    ];
-
-    private const FIELD_PATTERN = '/^[a-z_][a-z0-9_]*$/';
-
-    /**
      * Build a query builder for `$table` filtered by `$conditions`.
      * All items must target the same table (v1 restriction).
      *
-     * @throws InvalidArgumentException when table or field fails whitelisting.
+     * @throws InvalidArgumentException when a table or field is not in the catalog.
      */
     public function compile(RuleConditions $conditions): Builder
     {
@@ -69,6 +46,22 @@ final class ConditionCompiler
     }
 
     /**
+     * Column of the matched rows with the user to notify.
+     *
+     * @throws InvalidArgumentException when it is not a recipient column of the rule's table.
+     */
+    public function recipientColumn(RuleConditions $conditions, mixed $column): string
+    {
+        $table = $this->resolveTable($conditions);
+
+        if (! in_array($column, ConditionCatalog::TABLES[$table]['recipients'], true)) {
+            throw new InvalidArgumentException("recipient_column no admitida en la tabla '{$table}'.");
+        }
+
+        return $column;
+    }
+
+    /**
      * V1: all items must share the same table; returns that table name.
      *
      * @throws InvalidArgumentException
@@ -83,33 +76,21 @@ final class ConditionCompiler
             );
         }
 
-        return $this->validateTable($tables[0]);
-    }
-
-    /** @throws InvalidArgumentException */
-    private function validateTable(string $table): string
-    {
-        if (! in_array($table, self::ALLOWED_TABLES, true)) {
-            throw new InvalidArgumentException("Table '{$table}' is not allowed in condition rules.");
+        if (! isset(ConditionCatalog::TABLES[$tables[0]])) {
+            throw new InvalidArgumentException("Table '{$tables[0]}' is not allowed in condition rules.");
         }
 
-        return $table;
-    }
-
-    /** @throws InvalidArgumentException */
-    private function validateField(string $field): string
-    {
-        if (! preg_match(self::FIELD_PATTERN, $field)) {
-            throw new InvalidArgumentException("Field '{$field}' contains invalid characters.");
-        }
-
-        return $field;
+        return $tables[0];
     }
 
     private function applyItem(Builder $query, ConditionItem $item, string $boolean): Builder
     {
-        $field = $this->validateField($item->field);
+        $field = $item->field;
         $op = $item->op;
+
+        if (! in_array($field, ConditionCatalog::TABLES[$item->table]['fields'], true)) {
+            throw new InvalidArgumentException("Field '{$item->table}.{$field}' is not allowed in condition rules.");
+        }
 
         return match (true) {
             $op === 'eq' => $query->where($field, '=', $item->value, $boolean),

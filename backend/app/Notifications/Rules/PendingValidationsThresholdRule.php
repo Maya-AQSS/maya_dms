@@ -18,7 +18,7 @@ final class PendingValidationsThresholdRule implements ScheduledNotificationRule
         private readonly DocumentRepositoryInterface $documentRepository,
     ) {}
 
-    public function evaluate(NotificationPublisher $publisher, array $params, string $severity, ?array $conditions = null): int
+    public function evaluate(NotificationPublisher $publisher, array $params, string $severity, RuleAudience $audience, ?array $conditions = null): int
     {
         $count = 0;
         $failure = null;
@@ -27,6 +27,10 @@ final class PendingValidationsThresholdRule implements ScheduledNotificationRule
         $reviewers = $this->documentRepository->reviewersWithPendingReviewsAbove($threshold);
 
         foreach ($reviewers as $reviewer) {
+            if (! $audience->includes($reviewer->reviewerId)) {
+                continue;
+            }
+
             try {
                 $publisher->send(
                     type: 'dms.pending_validations_threshold',

@@ -20,7 +20,7 @@ final class ValidationDeadlineApproachingRule implements ScheduledNotificationRu
         private readonly DocumentRepositoryInterface $documentRepository,
     ) {}
 
-    public function evaluate(NotificationPublisher $publisher, array $params, string $severity, ?array $conditions = null): int
+    public function evaluate(NotificationPublisher $publisher, array $params, string $severity, RuleAudience $audience, ?array $conditions = null): int
     {
         $count = 0;
         $failure = null;
@@ -29,6 +29,10 @@ final class ValidationDeadlineApproachingRule implements ScheduledNotificationRu
         $documents = $this->documentRepository->findApproachingDeadline($days);
 
         foreach ($documents as $doc) {
+            if (! $audience->includes($doc->ownerId)) {
+                continue;
+            }
+
             try {
                 $publisher->send(
                     type: 'dms.validation_deadline_approaching',

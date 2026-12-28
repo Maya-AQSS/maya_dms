@@ -18,8 +18,9 @@ interface ScheduledNotificationRule
      *
      * @param  array<string, mixed>  $params  Parámetros de la regla (umbral, días, ...)
      * @param  string  $severity  Severidad configurada para la regla
+     * @param  RuleAudience  $audience  A quién puede llegar: fuera de ella no se avisa a nadie
      * @param  array<string, mixed>|null  $conditions  Payload del motor de condiciones (nullable; solo GenericConditionEvaluator lo usa)
      * @return int Número de notificaciones publicadas
      */
-    public function evaluate(NotificationPublisher $publisher, array $params, string $severity, ?array $conditions = null): int;
+    public function evaluate(NotificationPublisher $publisher, array $params, string $severity, RuleAudience $audience, ?array $conditions = null): int;
 }
