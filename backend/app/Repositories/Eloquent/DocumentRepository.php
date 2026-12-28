@@ -1088,20 +1088,6 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
     }
 
     /**
-     * Busca los bloques de un documento ordenados por sort_order, con solo columnas de contenido.
-     * Para uso en exportación/renderizado.
-     *
-     * @return Collection<int, DocumentBlock>
-     */
-    public function findBlocksForExport(string $documentId): Collection
-    {
-        return DocumentBlock::query()
-            ->where('document_id', $documentId)
-            ->orderBy('sort_order')
-            ->get(['content', 'sort_order']);
-    }
-
-    /**
      * Fetch document blocks as DTOs, ordered by sort_order.
      * Encapsulates model access; exposes only needed data as DTO.
      *

@@ -324,14 +324,6 @@ interface DocumentRepositoryInterface
     public function findByIdWithAccessControl(string $id): Document;
 
     /**
-     * Busca los bloques de un documento ordenados por sort_order, con solo columnas de contenido.
-     * Para uso en exportación/renderizado.
-     *
-     * @return Collection<int, DocumentBlock>
-     */
-    public function findBlocksForExport(string $documentId): Collection;
-
-    /**
      * Obtiene los bloques del documento como DTOs, ordenados por sort_order.
      * Encapsula el acceso al modelo y expone solo los datos necesarios.
      *

@@ -143,7 +143,10 @@ trait SeedsWorkingRevisions
         return $versionId;
     }
 
-    /** Todo lo que recibe el usuario por esa ruta; si es un PDF, también el HTML que se convierte. */
+    /**
+     * Todo lo que recibe el usuario por esa ruta: de un PDF, el HTML que se convierte; de un
+     * DOCX, el texto del documento.
+     */
     protected function bodyFor(string $userId, string $uri): string
     {
         $pdfHtml = '';
@@ -154,10 +157,28 @@ trait SeedsWorkingRevisions
         });
         $response = $this->actingAsUser($userId)->get('/api/v1/'.$uri, ['Accept' => 'application/json'])->assertOk();
 
+        if (str_ends_with($uri, '.docx')) {
+            return $response->headers->get('Content-Disposition').$this->docxEntry((string) $response->getContent(), 'word/document.xml');
+        }
+
         // Sin escapes: el texto con tildes se busca tal cual.
         $json = json_decode((string) $response->getContent(), true);
 
         return $response->headers->get('Content-Disposition').$pdfHtml
             .($json === null ? $response->getContent() : json_encode($json, JSON_UNESCAPED_UNICODE));
+    }
+
+    protected function docxEntry(string $docx, string $entry): string
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'docx');
+        file_put_contents($path, $docx);
+        try {
+            $zip = new \ZipArchive;
+            $zip->open($path);
+
+            return (string) $zip->getFromName($entry);
+        } finally {
+            unlink($path);
+        }
     }
 }

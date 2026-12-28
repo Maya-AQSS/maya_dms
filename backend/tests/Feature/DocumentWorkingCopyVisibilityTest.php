@@ -27,7 +27,7 @@ final class DocumentWorkingCopyVisibilityTest extends TestCase
     private const READER = ['document.index', 'document.show', 'document.create', 'block.index', 'document.history.view'];
 
     /** Salidas con contenido: todas llevan el texto de la copia que se sirve. */
-    private const CONTENT_OUTPUTS = ['', '/blocks', '/preview', '/pdf', '/migration-payload'];
+    private const CONTENT_OUTPUTS = ['', '/blocks', '/preview', '/pdf', '/export.docx', '/migration-payload'];
 
     /**
      * Documento con todo lo que puede delatar la copia de trabajo: texto, título, envíos a
