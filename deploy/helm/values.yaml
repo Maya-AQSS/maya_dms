@@ -120,7 +120,7 @@ frontend:
     MAYA_PUBLIC_DASHBOARD_REVERB_PORT: '443'
     MAYA_PUBLIC_DASHBOARD_REVERB_SCHEME: https
     MAYA_PUBLIC_DASHBOARD_REVERB_APP_KEY: CHANGE-ME
-    MAYA_CSP: 'default-src ''self''; script-src ''self''; style-src ''self'' ''unsafe-inline''; img-src ''self'' data: blob:;
+    MAYA_CSP: 'default-src ''self''; script-src ''self''; style-src ''self'' ''unsafe-inline''; img-src ''self'' data: blob: https://api.dms.ceedcv;
       font-src ''self'' data:; connect-src ''self'' https://api.dms.ceedcv https://api.dashboard.ceedcv https://keycloak.ceedcv
       wss://api.dms.ceedcv wss://api.dashboard.ceedcv; frame-src blob: https://keycloak.ceedcv; frame-ancestors ''none''; base-uri ''self''; form-action
       ''self'''
