@@ -107,6 +107,7 @@ function makeTransferableTemplate(array $overrides = []): string
 
 it('clears academic scope when a personal template ownership is transferred', function () {
     $newOwner = (string) Str::uuid();
+    DB::table('users')->insert(['id' => $newOwner, 'name' => 'Nueva titular', 'email' => $newOwner.'@test.local', 'is_active' => true]);
     $templateId = makeTransferableTemplate([
         'visibility_level' => 'personal',
         'study_type_id' => '2',
@@ -129,6 +130,7 @@ it('clears academic scope when a personal template ownership is transferred', fu
 
 it('preserves template academic scope when a scoped template ownership is transferred', function () {
     $newOwner = (string) Str::uuid();
+    DB::table('users')->insert(['id' => $newOwner, 'name' => 'Nueva titular', 'email' => $newOwner.'@test.local', 'is_active' => true]);
     $templateId = makeTransferableTemplate();
 
     $this->patchJson("/api/v1/templates/{$templateId}", [

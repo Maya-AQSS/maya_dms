@@ -145,7 +145,9 @@ class Document extends Model
                     $subQuery->select(DB::raw(1))
                         ->from('document_shares')
                         ->whereColumn('document_shares.document_id', 'documents.id')
-                        ->where('user_id', $userId);
+                        ->where('user_id', $userId)
+                        // Un compartido de solo lectura no da pie a escribir.
+                        ->where('permission', 'edit');
                 })
                 ->orWhere(function ($q) use ($userId) {
                     // Any assigned reviewer (any status) can see the document while in_review.

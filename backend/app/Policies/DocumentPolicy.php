@@ -27,7 +27,8 @@ use Illuminate\Support\Facades\DB;
  * - `document.create`: crear programaciones (y anclar a plantilla visible).
  * - `document.update`: editar ajenos con slug; creador, titular o share `edit` sin slug.
  * - `document.delete`: borrar ajenos con slug; creador/titular el suyo sin slug.
- *   `update`/`delete` con slug exigen además {@see self::view()} (contexto académico).
+ *   `update`/`delete` con slug exigen además {@see self::viewScoped()} (contexto académico):
+ *   un compartido `read` deja ver el documento, pero no cuenta como ese contexto.
  *
  * Compartición ({@see self::share}): solo el titular actual gestiona filas en
  * `document_shares`.
@@ -156,7 +157,7 @@ class DocumentPolicy
             return false;
         }
 
-        // Escritura: compartidos y publicados con solapamiento académico. Reaplica el filtro
+        // Escritura: compartidos para editar y publicados con solapamiento académico. Reaplica el filtro
         // acotado con el scope global desactivado para que el bypass de admin-lectura no
         // amplíe la visibilidad de mutación.
         return Document::query()

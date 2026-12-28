@@ -104,7 +104,7 @@ class UpdateTemplateRequest extends FormRequest
             'review_mode' => ['sometimes', 'string', 'in:sequential,parallel'],
             'document_review_mode' => ['sometimes', 'string', 'in:sequential,parallel'],
             'theme_id' => ['sometimes', 'nullable', 'uuid', 'exists:themes,id'],
-            'created_by' => ['sometimes', 'string', 'uuid'],
+            'created_by' => ['sometimes', 'string', 'uuid', 'exists:users,id'],
         ];
     }
 
