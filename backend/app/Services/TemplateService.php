@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\DTOs\TemplateBlocks\TemplateBlockPayloadDto;
 use App\DTOs\Templates\CreateTemplateDto;
 use App\DTOs\Templates\FilterTemplatesDto;
 use App\DTOs\Templates\SyncUsersDto;
@@ -756,6 +757,8 @@ class TemplateService implements TemplateServiceInterface
                 'created_by' => isset($publishedTemplate['created_by']) && is_string($publishedTemplate['created_by'])
                     ? $publishedTemplate['created_by']
                     : $currentCreatorId,
+                // Columna de la plantilla, no del cabezal. Las versiones antiguas no la guardaron.
+                ...array_intersect_key($publishedTemplate, ['theme_id' => true]),
             ]);
 
             $this->templateRepository->loadReviewers($template, withDocumentReviewers: true);
@@ -788,26 +791,10 @@ class TemplateService implements TemplateServiceInterface
             $blockId = $snapshotId ?? (string) Str::uuid();
             $publishedBlockIds[] = $blockId;
 
-            $rawTitle = $block['title'] ?? null;
-            $title = match (true) {
-                $rawTitle === null => null,
-                is_string($rawTitle) => $rawTitle,
-                is_scalar($rawTitle) => (string) $rawTitle,
-                default => null,
-            };
-
-            $values = [
+            $this->templateBlockRepository->upsertByIdForTemplate($blockId, [
                 'template_id' => $templateId,
-                'title' => $title,
-                'description' => array_key_exists('description', $block) ? $block['description'] : null,
-                'default_content' => array_key_exists('default_content', $block) ? $block['default_content'] : null,
-                'block_state' => isset($block['block_state']) && is_string($block['block_state'])
-                    ? $block['block_state']
-                    : 'editable',
-                'sort_order' => isset($block['sort_order']) ? (int) $block['sort_order'] : (int) $index,
-            ];
-
-            $this->templateBlockRepository->upsertByIdForTemplate($blockId, $values);
+                ...TemplateBlockPayloadDto::columnsFromSnapshot($block, (int) $index),
+            ]);
         }
 
         $blockIdsInUseByDocuments = $this->documentBlockRepository
@@ -909,6 +896,7 @@ class TemplateService implements TemplateServiceInterface
                 'review_stages' => $this->cloneTemplateReviewStages($kind, $templateMeta, $source),
                 'review_mode' => $this->cloneTemplateReviewMode($kind, $templateMeta, $source),
                 'document_review_mode' => $this->cloneTemplateDocumentReviewMode($kind, $templateMeta, $source),
+                'theme_id' => $this->cloneTemplateNullableFk($kind, $templateMeta, $source, 'theme_id'),
             ]);
 
             $this->templateRepository->insertBlocksFromPublishedSnapshot((string) $target->getKey(), $published['blocks']);
@@ -980,6 +968,7 @@ class TemplateService implements TemplateServiceInterface
                 'review_stages' => $source->review_stages,
                 'review_mode' => $source->review_mode,
                 'document_review_mode' => $this->resolveStoredDocumentReviewModeForClone($source),
+                'theme_id' => $source->theme_id,
             ]);
 
             $this->templateRepository->replicateBlocks($source, $target);

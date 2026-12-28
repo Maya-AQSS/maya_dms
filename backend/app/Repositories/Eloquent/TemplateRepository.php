@@ -616,30 +616,10 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
                     continue;
                 }
 
-                $rawTitle = $block['title'] ?? null;
-                $title = match (true) {
-                    $rawTitle === null => null,
-                    is_string($rawTitle) => $rawTitle,
-                    is_scalar($rawTitle) => (string) $rawTitle,
-                    default => null,
-                };
-
                 TemplateBlock::query()->forceCreate([
                     'id' => (string) Str::uuid(),
                     'template_id' => $templateId,
-                    'title' => $title,
-                    'description' => array_key_exists('description', $block) ? $block['description'] : null,
-                    'default_content' => array_key_exists('default_content', $block) ? $block['default_content'] : null,
-                    'block_state' => isset($block['block_state']) && is_string($block['block_state'])
-                        ? $block['block_state']
-                        : 'editable',
-                    'sort_order' => isset($block['sort_order']) ? (int) $block['sort_order'] : 0,
-                    'block_type' => isset($block['block_type']) && is_string($block['block_type'])
-                        ? $block['block_type']
-                        : 'content',
-                    'page_break_after' => (bool) ($block['page_break_after'] ?? false),
-                    'theme_id' => isset($block['theme_id']) && is_string($block['theme_id']) ? $block['theme_id'] : null,
-                    'apply_theme' => (bool) ($block['apply_theme'] ?? true),
+                    ...TemplateBlockPayloadDto::columnsFromSnapshot($block),
                 ]);
             }
         });

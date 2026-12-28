@@ -80,7 +80,8 @@ class TemplateBlockRepository implements TemplateBlockRepositoryInterface
 
     public function upsertByIdForTemplate(string $blockId, array $values): void
     {
-        $updated = TemplateBlock::query()->whereKey($blockId)->update($values);
+        // El bloque puede estar borrado en el borrador que se descarta: se recupera, no se duplica.
+        $updated = TemplateBlock::withTrashed()->whereKey($blockId)->update(['deleted_at' => null, ...$values]);
         if ($updated === 0) {
             TemplateBlock::query()->forceCreate([
                 'id' => $blockId,
