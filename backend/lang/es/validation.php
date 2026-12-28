@@ -158,6 +158,8 @@ return [
         'no_blocks' => 'La versión de plantilla no contiene bloques.',
         'select_required' => 'Debe seleccionar una plantilla cuando existen varias opciones.',
         'delete_published' => 'No se puede eliminar una plantilla publicada sin versión de trabajo activa.',
+        'edit_state' => 'Solo se puede editar una plantilla en borrador, rechazada o publicada.',
+        'blocks_state' => 'Los bloques solo se cambian con la plantilla en borrador o rechazada: abre una versión nueva.',
         'new_version_state' => 'Solo una plantilla publicada puede pasar a borrador para una nueva versión.',
         'name_required' => 'El nombre de la plantilla es obligatorio.',
         'deadline_required' => 'La fecha de entrega de la plantilla es obligatoria.',
@@ -258,6 +260,7 @@ return [
     ],
 
     'reviewers' => [
+        'state' => 'Los validadores solo se cambian con la plantilla en borrador o rechazada.',
         'duplicate_ids' => 'La lista de revisores contiene IDs de usuario duplicados.',
         'duplicate_document_ids' => 'La lista de validadores de documento contiene IDs de usuario duplicados.',
         'sequential_max' => 'La plantilla en modo secuencial admite un máximo de :max revisor(es).',

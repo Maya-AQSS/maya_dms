@@ -6,6 +6,7 @@ namespace Tests\Feature\Api;
 
 use App\Services\Contracts\TemplateServiceInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Maya\Messaging\Publishers\NotificationPublisher;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -116,5 +117,27 @@ final class TemplatePublishingRulesTest extends TestCase
             [$teacher, ['template_id' => $template, 'template_name' => 'Plantilla', 'version' => 2]],
             $sent['template.version.affects_my_document'],
         );
+    }
+
+    /** Los bloques publicados son los validados: solo se cambian abriendo una versión nueva. */
+    public function test_the_content_of_a_published_template_does_not_change(): void
+    {
+        [$owner, $editor] = [$this->member(), $this->member()];
+        $template = $this->publishedTemplate($owner, blocks: [[], []]);
+        $blocks = DB::table('template_blocks')->where('template_id', $template)->orderBy('sort_order')->pluck('id')->all();
+        $change = fn (string $user): array => [
+            $this->actingAsUser($user)->postJson("/api/v1/templates/{$template}/blocks", ['title' => 'Nuevo'])->status(),
+            $this->putJson("/api/v1/blocks/{$blocks[0]}", ['default_content' => $this->paragraph('Sin validar')])->status(),
+            $this->putJson('/api/v1/blocks/bulk', ['ids' => $blocks, 'block_state' => 'locked'])->status(),
+            $this->patchJson("/api/v1/templates/{$template}/blocks/reorder", ['block_ids' => array_reverse($blocks)])->status(),
+            $this->deleteJson("/api/v1/blocks/{$blocks[1]}")->status(),
+        ];
+
+        $this->assertSame([403, 403, 403, 403, 403], $change($owner));
+        $this->assertSame([403, 403, 403, 403, 403], $change($editor));
+        $this->actingAsUser($owner)->patchJson("/api/v1/templates/{$template}", ['name' => 'Otro nombre'])->assertOk();
+
+        $this->postJson("/api/v1/templates/{$template}/new-version")->assertOk();
+        $this->assertSame([201, 200, 200], array_slice($change($owner), 0, 3));
     }
 }

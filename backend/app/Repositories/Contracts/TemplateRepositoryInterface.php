@@ -27,7 +27,12 @@ interface TemplateRepositoryInterface
     public function findOrFailByVersionId(string $entityVersionId): Template;
 
     /**
-     * Localiza una plantilla por su ID con lock FOR UPDATE o lanza excepción.
+     * Bloquea la plantilla hasta el final de la transacción. Lo primero de toda escritura.
+     */
+    public function lock(string $entityId): void;
+
+    /**
+     * Como {@see self::findOrFail}, con la plantilla bloqueada.
      */
     public function findOrFailForUpdate(string $id): Template;
 

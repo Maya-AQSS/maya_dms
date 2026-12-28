@@ -158,6 +158,8 @@ return [
         'no_blocks' => 'La versió de plantilla no conté blocs.',
         'select_required' => 'Has de seleccionar una plantilla quan hi ha diverses opcions.',
         'delete_published' => 'No es pot eliminar una plantilla publicada sense versió de treball activa.',
+        'edit_state' => 'Només es pot editar una plantilla en esborrany, rebutjada o publicada.',
+        'blocks_state' => 'Els blocs només es canvien amb la plantilla en esborrany o rebutjada: obri una versió nova.',
         'new_version_state' => 'Només una plantilla publicada pot passar a esborrany per a una nova versió.',
         'name_required' => 'El nom de la plantilla és obligatori.',
         'deadline_required' => 'La data d\'entrega de la plantilla és obligatòria.',
@@ -258,6 +260,7 @@ return [
     ],
 
     'reviewers' => [
+        'state' => 'Els validadors només es canvien amb la plantilla en esborrany o rebutjada.',
         'duplicate_ids' => 'La llista de revisors conté IDs d\'usuari duplicats.',
         'duplicate_document_ids' => 'La llista de validadors de document conté IDs d\'usuari duplicats.',
         'sequential_max' => 'La plantilla en mode seqüencial admet un màxim de :max revisor(s).',

@@ -42,6 +42,11 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
         return 'template_id';
     }
 
+    protected function entityClass(): string
+    {
+        return Template::class;
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
     /**
      * Localiza una plantilla por su ID o lanza una excepción.
@@ -77,11 +82,13 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
     }
 
     /**
-     * Localiza una plantilla por su ID con lock FOR UPDATE o lanza excepción.
+     * Como {@see self::findOrFail}, con la plantilla bloqueada ({@see self::lock}).
      */
     public function findOrFailForUpdate(string $id): Template
     {
-        return Template::query()->with('headVersion')->whereKey($id)->lockForUpdate()->firstOrFail();
+        $this->lock($id);
+
+        return $this->findOrFail($id);
     }
 
     /**
@@ -513,25 +520,27 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
         $headUpdates = array_intersect_key($attributes, $delegated);
         $rest = array_diff_key($attributes, $delegated);
 
-        if ($headUpdates !== []) {
-            $template->loadMissing('headVersion');
-            $ev = $template->headVersion;
-            if ($ev === null) {
-                throw new RuntimeException('Plantilla sin versión cabezal en entity_versions.');
+        DB::transaction(function () use ($template, $headUpdates, $rest): void {
+            $this->lock((string) $template->getKey());
+
+            if ($headUpdates !== []) {
+                // El JSON se reescribe entero: hay que mezclar sobre lo que haya ahora, no
+                // sobre lo que se leyó al empezar la petición.
+                $ev = $this->findHead((string) $template->getKey()) ?? throw new RuntimeException('Plantilla sin versión cabezal en entity_versions.');
+
+                $normalized = $this->normalizeHeadSnapshotUpdates($headUpdates);
+                $ev->snapshot_data = TemplateHeadSnapshot::mergeTemplateKey($ev->snapshot_data ?? [], $normalized);
+                if (array_key_exists('status', $headUpdates)) {
+                    $ev->status = (string) $headUpdates['status'];
+                }
+                $ev->save();
             }
 
-            $normalized = $this->normalizeHeadSnapshotUpdates($headUpdates);
-            $ev->snapshot_data = TemplateHeadSnapshot::mergeTemplateKey($ev->snapshot_data ?? [], $normalized);
-            if (array_key_exists('status', $headUpdates)) {
-                $ev->status = (string) $headUpdates['status'];
+            if ($rest !== []) {
+                $template->fill($rest);
+                $template->save();
             }
-            $ev->save();
-        }
-
-        if ($rest !== []) {
-            $template->fill($rest);
-            $template->save();
-        }
+        });
 
         return $template->fresh(['headVersion']);
     }
@@ -863,10 +872,7 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
      */
     public function appendHeadVersionSubmissionCycle(string $templateId, string $actorId, array $blocksSnapshot): void
     {
-        $template = $this->findOrFail($templateId);
-        $template->loadMissing('headVersion');
-
-        $ev = $template->headVersion;
+        $ev = $this->findHead($templateId);
         if ($ev !== null) {
             $ev->change_set = VersionSubmissionCycles::append($ev->change_set, $actorId, $blocksSnapshot);
             $ev->save();
@@ -881,10 +887,7 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
      */
     public function recordHeadVersionBlocksAtSubmission(string $templateId, array $blocksSnapshot): void
     {
-        $template = $this->findOrFail($templateId);
-        $template->loadMissing('headVersion');
-
-        $ev = $template->headVersion;
+        $ev = $this->findHead($templateId);
         if ($ev === null) {
             return;
         }
@@ -908,11 +911,8 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
      */
     public function cleanHeadVersionSubmissionData(string $templateId): void
     {
-        $template = $this->findOrFail($templateId);
-        $template->loadMissing('headVersion');
-
-        if ($template->headVersion !== null) {
-            $ev = $template->headVersion;
+        $ev = $this->findHead($templateId);
+        if ($ev !== null) {
             $headData = is_array($ev->snapshot_data) ? $ev->snapshot_data : [];
             unset($headData['blocks_at_submission'], $headData['blocks_at_previous_submission'], $headData['blocks_submission_history']);
             $ev->snapshot_data = $headData ?: null;

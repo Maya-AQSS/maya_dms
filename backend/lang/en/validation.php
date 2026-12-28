@@ -158,6 +158,8 @@ return [
         'no_blocks' => 'The template version contains no blocks.',
         'select_required' => 'You must select a template when several options exist.',
         'delete_published' => 'A published template cannot be deleted without an active working version.',
+        'edit_state' => 'Only a draft, rejected or published template can be edited.',
+        'blocks_state' => 'Blocks can only be changed while the template is a draft or rejected: start a new version.',
         'new_version_state' => 'Only a published template can move to draft for a new version.',
         'name_required' => 'The template name is required.',
         'deadline_required' => 'The template deadline is required.',
@@ -258,6 +260,7 @@ return [
     ],
 
     'reviewers' => [
+        'state' => 'Reviewers can only be changed while the template is a draft or rejected.',
         'duplicate_ids' => 'The reviewer list contains duplicate user IDs.',
         'duplicate_document_ids' => 'The document reviewer list contains duplicate user IDs.',
         'sequential_max' => 'A template in sequential mode allows a maximum of :max reviewer(s).',

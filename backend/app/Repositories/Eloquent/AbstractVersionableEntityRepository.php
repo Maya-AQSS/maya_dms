@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Eloquent;
 
+use App\Models\EntityVersion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -45,6 +46,9 @@ abstract class AbstractVersionableEntityRepository
      */
     abstract protected function pendingReviewForeignKey(): string;
 
+    /** @return class-string<Model> */
+    abstract protected function entityClass(): string;
+
     // ─── Unified implementations ──────────────────────────────────────────────
 
     /**
@@ -56,19 +60,25 @@ abstract class AbstractVersionableEntityRepository
     }
 
     /**
+     * Bloquea la entidad hasta el final de la transacción.
+     *
+     * Quien vaya a escribir en ella, en su cabezal, sus bloques, sus revisiones o sus
+     * compartidos la bloquea ANTES de leer: el estado que compruebe ya no lo cambia otra
+     * petición. Bloquear siempre esta fila, y la primera, evita además los interbloqueos.
+     */
+    public function lock(string $entityId): void
+    {
+        DB::table((new ($this->entityClass()))->getTable())->where('id', $entityId)->lockForUpdate()->value('id');
+    }
+
+    /**
      * Persiste el changelog de envío a validación en la versión de trabajo (head).
      */
     public function updateHeadVersionChangelog(string $entityId, string $changelog): void
     {
-        $entity = $this->findOrFail($entityId);
-        $entity->loadMissing('headVersion');
-
-        if ($entity->headVersion === null) {
-            throw new RuntimeException('Entidad sin versión cabezal en entity_versions.');
-        }
-
-        $entity->headVersion->changelog = $changelog;
-        $entity->headVersion->save();
+        $head = $this->findHead($entityId) ?? throw new RuntimeException('Entidad sin versión cabezal en entity_versions.');
+        $head->changelog = $changelog;
+        $head->save();
     }
 
     /**
@@ -76,15 +86,20 @@ abstract class AbstractVersionableEntityRepository
      */
     public function clearHeadVersionChangelog(string $entityId): void
     {
-        $entity = $this->findOrFail($entityId);
-        $entity->loadMissing('headVersion');
+        $this->findHead($entityId)?->fill(['changelog' => null])->save();
+    }
 
-        if ($entity->headVersion === null) {
-            return;
-        }
-
-        $entity->headVersion->changelog = null;
-        $entity->headVersion->save();
+    /**
+     * Versión cabezal recién leída, sin el filtro de visibilidad del usuario: al publicar, el
+     * validador puede haber dejado de ver la entidad que acaba de aprobar.
+     */
+    protected function findHead(string $entityId): ?EntityVersion
+    {
+        return EntityVersion::query()
+            ->where('versionable_type', $this->entityClass())
+            ->where('versionable_id', $entityId)
+            ->where('version_number', 0)
+            ->first();
     }
 
     /**

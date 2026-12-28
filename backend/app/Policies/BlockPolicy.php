@@ -14,7 +14,7 @@ use App\Models\Template;
  * - `block.index` / `block.show`: compañero global (cualquier mutación plantilla o documento).
  * - `block.create` / `block.update` / `block.delete` en plantilla: slug `block.*` +
  *   {@see TemplatePolicy::update} sobre el padre (p. ej. creador en borrador personal sin
- *   `template.create`/`template.update`).
+ *   `template.create`/`template.update`), y solo en borrador o rechazada.
  * - Listado/detalle en plantilla: slug `block.index`/`block.show` +
  *   {@see TemplatePolicy::view} sobre el padre (sin compañero global de catálogo).
  * - `block.update` / `block.delete` en documento: compañero de documento +
@@ -85,7 +85,7 @@ class BlockPolicy
             return false;
         }
 
-        return app(TemplatePolicy::class)->update($user, $template);
+        return $this->mayChangeContent($user, $template);
     }
 
     /**
@@ -97,7 +97,7 @@ class BlockPolicy
             return false;
         }
 
-        return app(TemplatePolicy::class)->update($user, $template);
+        return $this->mayChangeContent($user, $template);
     }
 
     /**
@@ -109,7 +109,7 @@ class BlockPolicy
             return false;
         }
 
-        return app(TemplatePolicy::class)->update($user, $template);
+        return $this->mayChangeContent($user, $template);
     }
 
     /**
@@ -136,6 +136,17 @@ class BlockPolicy
         }
 
         return app(DocumentPolicy::class)->update($user, $document);
+    }
+
+    /**
+     * El contenido solo cambia en borrador o rechazada. {@see TemplatePolicy::update} deja editar
+     * los datos de una publicada, pero sus bloques son los que se validaron: se cambian abriendo
+     * una versión nueva.
+     */
+    private function mayChangeContent(JwtUser $user, Template $template): bool
+    {
+        return in_array($template->status, ['draft', 'rejected'], true)
+            && app(TemplatePolicy::class)->update($user, $template);
     }
 
     private function hasCompanionMutationSlug(JwtUser $user): bool

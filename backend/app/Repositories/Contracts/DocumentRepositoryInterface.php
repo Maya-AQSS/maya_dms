@@ -25,6 +25,16 @@ interface DocumentRepositoryInterface
     public function findOrFail(string $id): Document;
 
     /**
+     * Bloquea el documento hasta el final de la transacción. Lo primero de toda escritura.
+     */
+    public function lock(string $entityId): void;
+
+    /**
+     * Como {@see self::findOrFail}, con el documento bloqueado.
+     */
+    public function findOrFailForUpdate(string $id): Document;
+
+    /**
      * Localiza un documento con sus bloques cargados, sin el scope de acceso.
      * Lanza NotFoundHttpException si no existe.
      */

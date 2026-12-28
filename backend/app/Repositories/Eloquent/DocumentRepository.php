@@ -44,6 +44,11 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
         return 'document_id';
     }
 
+    protected function entityClass(): string
+    {
+        return Document::class;
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
     /**
      * Busca un documento por su ID aplicando el scope `user_access`, o lanza ModelNotFoundException.
@@ -58,6 +63,16 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
             ->withExists(['reviews as has_review_comments' => fn ($q) => $q->where('status', 'rejected')])
             ->whereKey($id)
             ->firstOrFail();
+    }
+
+    /**
+     * Como {@see self::findOrFail}, con el documento bloqueado ({@see self::lock}).
+     */
+    public function findOrFailForUpdate(string $id): Document
+    {
+        $this->lock($id);
+
+        return $this->findOrFail($id);
     }
 
     public function findOrFailForRefreshAfterMutation(string $id): Document
@@ -129,18 +144,19 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
             return $document->fresh(['headVersion']);
         }
 
-        $document->loadMissing('headVersion');
-        $ev = $document->headVersion;
-        if ($ev === null) {
-            throw new RuntimeException('Documento sin versión cabezal en entity_versions.');
-        }
+        // El JSON se reescribe entero: hay que mezclar sobre lo que haya ahora, no sobre lo que
+        // se leyó al empezar la petición.
+        DB::transaction(function () use ($document, $headUpdates): void {
+            $this->lock((string) $document->getKey());
+            $ev = $this->findHead((string) $document->getKey()) ?? throw new RuntimeException('Documento sin versión cabezal en entity_versions.');
 
-        $normalized = $this->normalizeHeadSnapshotUpdates($headUpdates);
-        $ev->snapshot_data = DocumentHeadSnapshot::mergeDocumentKey($ev->snapshot_data ?? [], $normalized);
-        if (array_key_exists('status', $headUpdates)) {
-            $ev->status = (string) $headUpdates['status'];
-        }
-        $ev->save();
+            $normalized = $this->normalizeHeadSnapshotUpdates($headUpdates);
+            $ev->snapshot_data = DocumentHeadSnapshot::mergeDocumentKey($ev->snapshot_data ?? [], $normalized);
+            if (array_key_exists('status', $headUpdates)) {
+                $ev->status = (string) $headUpdates['status'];
+            }
+            $ev->save();
+        });
 
         return $document->fresh(['headVersion']);
     }
