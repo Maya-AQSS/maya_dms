@@ -86,7 +86,7 @@ final class TemplateReviewerAssignmentServiceTest extends TestCase
         $tmplRepo->shouldReceive('findOrFailForUpdate')->once()->with('tmpl-uuid')->andReturn($template);
 
         $permRepo = Mockery::mock(ResolvedPermissionReaderInterface::class);
-        $permRepo->shouldNotReceive('findPermissionSlugsByUserId');
+        $permRepo->shouldNotReceive('findPermissionSlugsOrFail');
 
         $service = $this->makeService($tmplRepo, $permRepo);
 
@@ -108,7 +108,7 @@ final class TemplateReviewerAssignmentServiceTest extends TestCase
         $tmplRepo->shouldReceive('findOrFailForUpdate')->once()->with('tmpl-uuid')->andReturn($template);
 
         $permRepo = Mockery::mock(ResolvedPermissionReaderInterface::class);
-        $permRepo->shouldNotReceive('findPermissionSlugsByUserId');
+        $permRepo->shouldNotReceive('findPermissionSlugsOrFail');
 
         $service = $this->makeService($tmplRepo, $permRepo);
 
@@ -130,7 +130,7 @@ final class TemplateReviewerAssignmentServiceTest extends TestCase
         $tmplRepo->shouldReceive('findOrFailForUpdate')->once()->with('tmpl-uuid')->andReturn($template);
 
         $permRepo = Mockery::mock(ResolvedPermissionReaderInterface::class);
-        $permRepo->shouldReceive('findPermissionSlugsByUserId')
+        $permRepo->shouldReceive('findPermissionSlugsOrFail')
             ->once()
             ->with('user-a')
             ->andReturn(['template.show']); // no templates.review
@@ -153,7 +153,7 @@ final class TemplateReviewerAssignmentServiceTest extends TestCase
         $tmplRepo->shouldReceive('findOrFailForUpdate')->once()->with('tmpl-uuid')->andReturn($template);
 
         $permRepo = Mockery::mock(ResolvedPermissionReaderInterface::class);
-        $permRepo->shouldNotReceive('findPermissionSlugsByUserId');
+        $permRepo->shouldNotReceive('findPermissionSlugsOrFail');
 
         $service = $this->makeService($tmplRepo, $permRepo);
         $dto = new SyncUsersDto(userIds: ['user-a', 'user-a']);
@@ -173,7 +173,7 @@ final class TemplateReviewerAssignmentServiceTest extends TestCase
         $tmplRepo->shouldReceive('findOrFailForUpdate')->once()->with('tmpl-uuid')->andReturn($template);
 
         $permRepo = Mockery::mock(ResolvedPermissionReaderInterface::class);
-        $permRepo->shouldReceive('findPermissionSlugsByUserId')
+        $permRepo->shouldReceive('findPermissionSlugsOrFail')
             ->once()
             ->with('user-a')
             ->andReturn(['document.show']); // no documents.review

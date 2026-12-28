@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repositories\Contracts;
 
+use App\Exceptions\PermissionsUnavailableException;
+
 interface ResolvedPermissionReaderInterface
 {
     /**
@@ -13,9 +15,20 @@ interface ResolvedPermissionReaderInterface
      * (`v_portal_user_permissions`, común a todas las apps), que expande la
      * jerarquía de roles + overrides con la columna `permission_slug`.
      *
+     * Si no se pueden leer devuelve una lista vacía: se deniega, sin error.
+     *
      * @return list<string>
      */
     public function findPermissionSlugsByUserId(string $userId): array;
+
+    /**
+     * Los mismos, para quien necesita distinguir «no tiene» de «no se sabe».
+     *
+     * @return list<string>
+     *
+     * @throws PermissionsUnavailableException
+     */
+    public function findPermissionSlugsOrFail(string $userId): array;
 
     /**
      * Invalida la caché de slugs de permiso para un usuario.

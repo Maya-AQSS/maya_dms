@@ -149,7 +149,7 @@ class TemplateReviewerAssignmentService
     {
         $missingPermission = [];
         foreach ($userIds as $userId) {
-            $slugs = $this->resolvedPermissions->findPermissionSlugsByUserId($userId);
+            $slugs = $this->resolvedPermissions->findPermissionSlugsOrFail($userId);
             if (! in_array($requiredPermission, $slugs, true)) {
                 $missingPermission[] = $userId;
             }

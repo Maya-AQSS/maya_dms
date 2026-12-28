@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Eloquent;
 
+use App\Exceptions\PermissionsUnavailableException;
 use App\Repositories\Contracts\ResolvedPermissionReaderInterface;
 use App\Support\StatementTimeout;
 use Illuminate\Support\Facades\Cache;
@@ -36,9 +37,21 @@ class ResolvedPermissionReader implements ResolvedPermissionReaderInterface
     private const STATEMENT_TIMEOUT_MS = 2000;
 
     /**
+     * FDW puede fallar (auth DB inaccesible, mapping mal configurado, …): permisos vacíos en
+     * lugar de un error en /me. El fallo ya queda registrado.
+     *
      * @return list<string>
      */
     public function findPermissionSlugsByUserId(string $userId): array
+    {
+        try {
+            return $this->findPermissionSlugsOrFail($userId);
+        } catch (PermissionsUnavailableException) {
+            return [];
+        }
+    }
+
+    public function findPermissionSlugsOrFail(string $userId): array
     {
         $cacheKey = self::CACHE_PREFIX.$userId;
 
@@ -54,11 +67,11 @@ class ResolvedPermissionReader implements ResolvedPermissionReaderInterface
         }
 
         if (! $this->catalogIsReadable()) {
-            return [];
+            Log::error('user_resolved_permissions is missing', ['user_id' => $userId]);
+
+            throw new PermissionsUnavailableException;
         }
 
-        // FDW puede fallar (auth DB inaccesible, mapping mal configurado, …).
-        // Degradación silenciosa: log + permisos vacíos en lugar de 500 en /me.
         try {
             $slugs = StatementTimeout::run(self::STATEMENT_TIMEOUT_MS, static fn () => DB::table(self::VIEW_NAME)
                 ->where('user_id', '=', $userId)
@@ -68,13 +81,13 @@ class ResolvedPermissionReader implements ResolvedPermissionReaderInterface
                 ->values()
                 ->all();
         } catch (Throwable $e) {
-            Log::warning('user_resolved_permissions read failed; returning empty', [
+            Log::warning('user_resolved_permissions read failed', [
                 'user_id' => $userId,
                 'error' => strtok($e->getMessage(), "\n"),
                 'exception' => $e,
             ]);
 
-            return [];
+            throw new PermissionsUnavailableException($e);
         }
 
         if ($slugs !== []) {
