@@ -13,16 +13,14 @@ rm -f /var/www/html/bootstrap/cache/services.php
 # contra la BD pgsql cacheada.
 rm -f /var/www/html/bootstrap/cache/config.php
 
-# Install dependencies if vendor is missing OR if path packages are not linked
-# (handles fresh anonymous volumes AND the case where autoload.php exists but
-# path packages like ceedcv-maya/shared-auth-laravel were dropped from the volume)
-if [ ! -f /var/www/html/vendor/autoload.php ] || [ ! -d /var/www/html/vendor/ceedcv-maya/shared-auth-laravel ]; then
-    # Sync only ceedcv-maya/* path packages in lock (handles stale lock when a new shared package is added)
+# Con los paquetes compartidos en disco (composer.local.json, MAYA_PKG_MODE=local) hay que ponerlos al
+# día en el lock. Si no, manda el composer.lock versionado y no se toca.
+if [ -f composer.local.json ]; then
     composer update "ceedcv-maya/*" --no-install --no-interaction --ignore-platform-reqs --no-scripts \
-        || aviso "composer update de ceedcv-maya/* ha fallado; se instala con el composer.lock que hay"
-    echo "[entrypoint] vendor incomplete. Running composer install..."
-    composer install --optimize-autoloader --no-interaction --ignore-platform-reqs --no-scripts
+        || aviso "no se han podido poner al día los paquetes ceedcv-maya; se instala con el composer.lock que hay"
 fi
+# Siempre, para que llegue también un composer.lock nuevo: sin cambios tarda un par de segundos.
+composer install --optimize-autoloader --no-interaction --ignore-platform-reqs --no-scripts
 
 # Ensure storage directories exist (may be missing on fresh clone)
 mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs
