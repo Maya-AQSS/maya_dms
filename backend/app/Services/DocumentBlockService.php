@@ -290,51 +290,6 @@ class DocumentBlockService
     }
 
     /**
-     * Valida que todos los bloques modificables tengan contenido diferente al predeterminado de la plantilla.
-     * Debe llamarse después de {@see assertMandatoryBlocksAreFilled} (los bloques vacíos ya se detectaron allí).
-     */
-    public function assertModifiableBlocksAreModified(string $documentId): void
-    {
-        $document = $this->documentRepository->findOrFail($documentId);
-        $definitions = collect($this->blockDefinitionsForDocument($document))
-            ->filter(fn (array $def): bool => ($def['block_state'] ?? '') === 'modifiable');
-
-        if ($definitions->isEmpty()) {
-            return;
-        }
-
-        $blocksByTemplateBlockId = $this->documentBlockRepository->findBlocksForDocumentWithRelations($documentId);
-        $unmodified = [];
-
-        foreach ($definitions as $def) {
-            $templateBlockId = (string) ($def['id'] ?? '');
-            if ($templateBlockId === '') {
-                continue;
-            }
-
-            $block = $blocksByTemplateBlockId->get($templateBlockId);
-            if ($block === null) {
-                continue;
-            }
-
-            if ($this->documentBlockContentEquals($block->content, $def['default_content'] ?? null)) {
-                $unmodified[] = [
-                    'id' => $templateBlockId,
-                    'title' => (string) ($def['title'] ?? ''),
-                ];
-            }
-        }
-
-        if ($unmodified !== []) {
-            throw ValidationException::withMessages([
-                'blocks' => [__('validation.blocks.edit_modifiable')],
-                'unmodified_modifiable_block_ids' => array_column($unmodified, 'id'),
-                'unmodified_modifiable_block_titles' => array_column($unmodified, 'title'),
-            ]);
-        }
-    }
-
-    /**
      * @param  array<string, mixed>|null  $snapshotData
      * @return list<array<string, mixed>>
      */

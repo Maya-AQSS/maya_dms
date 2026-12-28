@@ -20,7 +20,6 @@ use App\Events\OwnershipTransferred;
 use App\Models\EntityVersion;
 use App\Models\JwtUser;
 use App\Models\Template;
-use App\Repositories\Contracts\AcademicHierarchyRepositoryInterface;
 use App\Repositories\Contracts\DocumentBlockRepositoryInterface;
 use App\Repositories\Contracts\EntityVersionRepositoryInterface;
 use App\Repositories\Contracts\TemplateBlockRepositoryInterface;
@@ -30,8 +29,6 @@ use App\Repositories\Contracts\TemplateVersionRepositoryInterface;
 use App\Repositories\Contracts\UserDirectoryRepositoryInterface;
 use App\Services\Concerns\NotifiesOwner;
 use App\Services\Contracts\TemplateServiceInterface;
-use App\Support\AcademicScopeContext;
-use App\Support\AcademicScopeNormalizer;
 use App\Support\TemplateHeadSnapshot;
 use App\Support\TemplateVersionSnapshotParser;
 use App\Support\WorkingRevisionConflictResolver;
@@ -59,7 +56,6 @@ class TemplateService implements TemplateServiceInterface
         private readonly TemplateReviewService $templateReviewService,
         private readonly TemplateReviewerAssignmentService $templateReviewerAssignmentService,
         private readonly DocumentBlockRepositoryInterface $documentBlockRepository,
-        private readonly AcademicHierarchyRepositoryInterface $academicHierarchyRepository,
         private readonly UserDirectoryRepositoryInterface $userDirectoryRepository,
         private readonly EntityVersionDestroyService $entityVersionDestroyService,
         private readonly TemplateVersionBlockLayerResolver $templateVersionBlockLayerResolver,
@@ -1286,38 +1282,6 @@ class TemplateService implements TemplateServiceInterface
                 'visibility_level' => [__('validation.template.visibility_required')],
             ]);
         }
-    }
-
-    /**
-     * Normaliza los atributos de actualización contra el scope de la plantilla.
-     *
-     * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
-     */
-    private function normalizeUpdateAttributesAgainstTemplateScope(Template $template, array $attributes): array
-    {
-        $visibilityValue = $this->normalizeTemplateVisibilityLevelValue($template->visibility_level);
-        $visibilityLevel = TemplateVisibilityLevel::from($visibilityValue);
-
-        $ctx = new AcademicScopeContext(
-            visibilityLevel: $visibilityLevel,
-            templateStudyTypeId: is_string($template->study_type_id) && $template->study_type_id !== '' ? $template->study_type_id : null,
-            templateStudyId: is_string($template->study_id) && $template->study_id !== '' ? $template->study_id : null,
-            templateModuleId: is_string($template->module_id) && $template->module_id !== '' ? $template->module_id : null,
-            entityStudyTypeId: is_string($template->study_type_id) && $template->study_type_id !== '' ? $template->study_type_id : null,
-            entityStudyId: is_string($template->study_id) && $template->study_id !== '' ? $template->study_id : null,
-            entityModuleId: is_string($template->module_id) && $template->module_id !== '' ? $template->module_id : null,
-            onModuleConflict: 'La plantilla debe mantenerse en el mismo módulo.',
-            onStudyConflict: 'La plantilla debe mantenerse en el mismo estudio.',
-            onModuleStudyMismatch: 'El módulo debe pertenecer al mismo estudio de la plantilla.',
-            onModuleTypeMismatch: 'El módulo debe pertenecer a un estudio del mismo tipo que la plantilla.',
-            onStudyTypeMismatch: 'El estudio debe pertenecer al mismo tipo de estudio de la plantilla.',
-            onModuleNotFound: 'El módulo seleccionado no existe.',
-            onStudyModuleMismatch: 'El estudio indicado no corresponde con el módulo seleccionado.',
-            strictTemplateIds: true,
-        );
-
-        return AcademicScopeNormalizer::normalize($this->academicHierarchyRepository, $ctx, $attributes);
     }
 
     /**
