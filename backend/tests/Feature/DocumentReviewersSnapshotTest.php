@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\Document;
+use App\Models\Template;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\SeedsWorkingRevisions;
+use Tests\TestCase;
+
+/**
+ * Qué pasa al enviar un documento según los validadores guardados en la versión de su plantilla.
+ */
+final class DocumentReviewersSnapshotTest extends TestCase
+{
+    use RefreshDatabase;
+    use SeedsWorkingRevisions;
+
+    /**
+     * @param  array<string, mixed>  $reviewers
+     */
+    private function submitWith(array $reviewers): string
+    {
+        $owner = $this->seedUser(['document.show']);
+        $doc = $this->seedDocument($owner, 'draft', published: false);
+        $templateId = $doc['template']['template'];
+        $versionId = $this->seedPublishedVersion(Template::class, $templateId, $owner, [
+            'template' => ['name' => 'Plantilla', 'status' => 'published'],
+            'blocks' => [['id' => $doc['template']['block'], 'block_type' => 'content', 'block_state' => 'editable', 'sort_order' => 1]],
+            'reviewers' => $reviewers,
+        ], 2);
+        Document::query()->withoutGlobalScopes()->findOrFail($doc['document'])->update(['template_version_id' => $versionId]);
+        DB::table('template_document_reviewers')->insert(['template_id' => $templateId, 'user_id' => $this->seedUser(), 'stage' => 1]);
+
+        return (string) $this->actingAsUser($owner)
+            ->postJson("/api/v1/documents/{$doc['document']}/submit", ['changelog' => 'envío'])
+            ->assertOk()->json('data.status');
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function unreadableReviewers(): array
+    {
+        return [
+            'falta la lista' => [['template_reviewers' => []]],
+            'filas sin usuario' => [['document_reviewers' => [['stage' => 1]]]],
+            'no es una lista' => [['document_reviewers' => 'x']],
+        ];
+    }
+
+    /** @param array<string, mixed> $reviewers */
+    #[DataProvider('unreadableReviewers')]
+    public function test_unreadable_reviewers_do_not_publish_without_review(array $reviewers): void
+    {
+        Log::spy();
+
+        $this->assertSame('in_review', $this->submitWith($reviewers));
+
+        Log::shouldHaveReceived('error')->withArgs(fn (string $message): bool => $message === 'document.reviewers_snapshot_unreadable');
+    }
+
+    public function test_an_empty_list_means_no_reviewers(): void
+    {
+        $this->assertSame('published', $this->submitWith(['document_reviewers' => []]));
+    }
+}

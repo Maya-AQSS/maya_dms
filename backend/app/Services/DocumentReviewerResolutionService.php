@@ -12,6 +12,7 @@ use App\Repositories\Contracts\EntityVersionRepositoryInterface;
 use App\Repositories\Contracts\TemplateRepositoryInterface;
 use App\Repositories\Contracts\UserDirectoryRepositoryInterface;
 use App\Support\DocumentReviewModeResolver;
+use Illuminate\Support\Facades\Log;
 
 /**
  * DMS-B07 (cluster A): resolución de candidatos/validadores de revisión de un
@@ -54,17 +55,25 @@ class DocumentReviewerResolutionService
             return $this->resolveReviewCandidatesFromTemplateLiveConfig($document);
         }
 
-        $documentReviewers = $reviewersPayload['document_reviewers'] ?? [];
-        if (! is_array($documentReviewers) || $documentReviewers === []) {
-            return [];
+        // Solo una lista vacía significa «sin validadores», y entonces el documento se publica
+        // sin revisión. Si falta o tiene filas ilegibles, es un dato dañado.
+        $documentReviewers = $reviewersPayload['document_reviewers'] ?? null;
+        $isReadable = is_array($documentReviewers) && array_all(
+            $documentReviewers,
+            static fn (mixed $row): bool => is_array($row) && is_string($row['user_id'] ?? null) && $row['user_id'] !== '',
+        );
+        if (! $isReadable) {
+            Log::error('document.reviewers_snapshot_unreadable', [
+                'document_id' => (string) $document->id,
+                'template_version_id' => $versionId,
+            ]);
+
+            return $this->resolveReviewCandidatesFromTemplateLiveConfig($document);
         }
 
         $candidates = [];
         $fallbackStage = 1;
         foreach ($documentReviewers as $row) {
-            if (! is_array($row) || ! isset($row['user_id']) || ! is_string($row['user_id']) || $row['user_id'] === '') {
-                continue;
-            }
             $resolvedStage = $this->resolveDocumentReviewerStage($row['stage'] ?? null, $fallbackStage);
             $candidates[] = [
                 'reviewer_id' => $row['user_id'],
