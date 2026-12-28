@@ -70,7 +70,7 @@ class ResolvedPermissionReader implements ResolvedPermissionReaderInterface
         } catch (Throwable $e) {
             Log::warning('user_resolved_permissions read failed; returning empty', [
                 'user_id' => $userId,
-                'error' => $e->getMessage(),
+                'error' => strtok($e->getMessage(), "\n"),
                 'exception' => $e,
             ]);
 

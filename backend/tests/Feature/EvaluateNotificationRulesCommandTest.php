@@ -144,7 +144,7 @@ it('notifies reviewers whose pending reviews exceed the threshold', function () 
 
 it('records a rule that fails, exits with an error and still runs the others', function (string $evaluator, string $class, string $method) {
     $this->app->when($class)->needs(DocumentRepositoryInterface::class)->give(
-        fn () => Mockery::mock(DocumentRepositoryInterface::class, fn ($mock) => $mock->shouldReceive($method)->andThrow(new RuntimeException('sin base de datos'))),
+        fn () => Mockery::mock(DocumentRepositoryInterface::class, fn ($mock) => $mock->shouldReceive($method)->andThrow(new RuntimeException("sin base de datos\nDETAIL:  Key (email)=(ana@example.org) already exists."))),
     );
     activateNotificationRule(1, $evaluator, [], 'high');
     TemplateReviewer::query()->forceCreate([
@@ -158,7 +158,7 @@ it('records a rule that fails, exits with an error and still runs the others', f
     $this->artisan('notifications:evaluate-rules')->assertFailed();
 
     Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context) => $message === 'notifications.rule_execution_failed'
-        && $context['rule_id'] === 1 && $context['exception'] instanceof RuntimeException);
+        && $context['rule_id'] === 1 && $context['exception'] instanceof RuntimeException && $context['error'] === 'sin base de datos');
     expect(NotificationRuleRun::query()->pluck('rule_id')->all())->toBe([2])
         ->and(array_column($this->transport->payloads, 'recipient_keycloak_id'))->toBe(['revisor']);
 })->with([

@@ -82,7 +82,7 @@ final class EvaluateNotificationRulesCommand extends Command
                 Log::error('notifications.rule_execution_failed', [
                     'rule_id' => $rule->id ?? null,
                     'evaluator_key' => $rule->evaluator_key ?? null,
-                    'error' => $e->getMessage(),
+                    'error' => strtok($e->getMessage(), "\n"),
                     'exception' => $e,
                 ]);
             }

@@ -65,7 +65,7 @@ trait NotifiesOwner
                 );
             } catch (\Throwable $e) {
                 Log::warning('broadcast.dispatch_failed', [
-                    'error' => $e->getMessage(),
+                    'error' => strtok($e->getMessage(), "\n"),
                     'exception' => $e,
                     'type' => $type,
                     'recipient_id' => $recipientId,
@@ -87,7 +87,7 @@ trait NotifiesOwner
                 $this->notificationPublisher->send(...['type' => $type, 'recipientId' => $recipientId, 'channels' => ['app']] + $message);
             } catch (\Throwable $e) {
                 Log::warning('notification.publish_failed', [
-                    'error' => $e->getMessage(),
+                    'error' => strtok($e->getMessage(), "\n"),
                     'exception' => $e,
                     'type' => $type,
                     'recipient_id' => $recipientId,

@@ -76,7 +76,7 @@ final class GenericConditionEvaluator implements ScheduledNotificationRule
                 } catch (\Throwable $e) {
                     Log::warning('notifications.generic_condition.publish_failed', [
                         'recipient_id' => $recipientId,
-                        'error' => $e->getMessage(),
+                        'error' => strtok($e->getMessage(), "\n"),
                         'exception' => $e,
                     ]);
                 }
@@ -98,7 +98,7 @@ final class GenericConditionEvaluator implements ScheduledNotificationRule
                 $count = 1;
             } catch (\Throwable $e) {
                 Log::error('notifications.generic_condition.publish_aggregate_failed', [
-                    'error' => $e->getMessage(),
+                    'error' => strtok($e->getMessage(), "\n"),
                     'exception' => $e,
                 ]);
             }

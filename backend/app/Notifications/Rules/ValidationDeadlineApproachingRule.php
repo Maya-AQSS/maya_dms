@@ -49,7 +49,7 @@ final class ValidationDeadlineApproachingRule implements ScheduledNotificationRu
             } catch (\Throwable $e) {
                 Log::warning('notifications.validation_deadline.document_processing_failed', [
                     'document_id' => $doc->documentId,
-                    'error' => $e->getMessage(),
+                    'error' => strtok($e->getMessage(), "\n"),
                     'exception' => $e,
                 ]);
             }

@@ -45,7 +45,7 @@ final class ReviewValidationNotifier
                 try {
                     $this->notificationPublisher->send(...$buildArgs($recipientId));
                 } catch (\Throwable $e) {
-                    Log::warning('notification.publish_failed', $row + ['error' => $e->getMessage(), 'exception' => $e]);
+                    Log::warning('notification.publish_failed', $row + ['error' => strtok($e->getMessage(), "\n"), 'exception' => $e]);
                 }
             });
         }

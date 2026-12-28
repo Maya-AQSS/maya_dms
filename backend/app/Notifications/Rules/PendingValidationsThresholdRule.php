@@ -45,7 +45,7 @@ final class PendingValidationsThresholdRule implements ScheduledNotificationRule
             } catch (\Throwable $e) {
                 Log::warning('notifications.pending_validations.reviewer_processing_failed', [
                     'reviewer_id' => $reviewer->reviewerId,
-                    'error' => $e->getMessage(),
+                    'error' => strtok($e->getMessage(), "\n"),
                     'exception' => $e,
                 ]);
             }
