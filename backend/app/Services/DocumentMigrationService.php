@@ -74,7 +74,7 @@ class DocumentMigrationService
     public function applyTemplateMigration(ApplyTemplateMigrationDto $dto): Document
     {
         return $this->documentRepository->transaction(function () use ($dto): Document {
-            $document = $this->documentRepository->findOrFail($dto->documentId);
+            $document = $this->documentRepository->findOrFailForUpdate($dto->documentId);
 
             if ($document->status !== 'draft') {
                 throw ValidationException::withMessages([

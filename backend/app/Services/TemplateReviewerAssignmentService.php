@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\DTOs\Templates\SyncUsersDto;
+use App\Models\Template;
 use App\Repositories\Contracts\ResolvedPermissionReaderInterface;
 use App\Repositories\Contracts\TemplateRepositoryInterface;
 use Illuminate\Validation\ValidationException;
@@ -35,7 +36,7 @@ class TemplateReviewerAssignmentService
     public function syncReviewers(string $templateId, SyncUsersDto $dto): void
     {
         $this->templateRepository->transaction(function () use ($templateId, $dto): void {
-            $template = $this->templateRepository->findOrFail($templateId);
+            $template = $this->lockForReviewersChange($templateId);
 
             $uniqueUserIds = array_values(array_unique($dto->userIds));
 
@@ -77,7 +78,7 @@ class TemplateReviewerAssignmentService
     public function syncDocumentReviewers(string $templateId, SyncUsersDto $dto): void
     {
         $this->templateRepository->transaction(function () use ($templateId, $dto): void {
-            $this->templateRepository->findOrFail($templateId);
+            $this->lockForReviewersChange($templateId);
 
             $uniqueUserIds = array_values(array_unique($dto->userIds));
 
@@ -98,6 +99,25 @@ class TemplateReviewerAssignmentService
             );
             $this->templateRepository->syncDocumentReviewers($templateId, $reviewerData);
         });
+    }
+
+    /**
+     * Bloquea la plantilla y comprueba que no se está validando: si se pudieran cambiar los
+     * validadores a la vez que se envía, la revisión empezaría con otros.
+     *
+     * @throws ValidationException
+     */
+    private function lockForReviewersChange(string $templateId): Template
+    {
+        $template = $this->templateRepository->findOrFailForUpdate($templateId);
+
+        if (! in_array($template->status, ['draft', 'rejected'], true)) {
+            throw ValidationException::withMessages([
+                'status' => [__('validation.reviewers.state')],
+            ]);
+        }
+
+        return $template;
     }
 
     /**

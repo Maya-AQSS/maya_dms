@@ -433,26 +433,27 @@ class DocumentService implements DocumentServiceInterface
      */
     public function update(string $documentId, array $attributes, ?callable $beforeMap = null): DocumentDto
     {
-        $document = $this->documentRepository->findOrFail($documentId);
-
-        if (! in_array($document->status, ['draft', 'rejected'], true)) {
-            throw ValidationException::withMessages([
-                'status' => [__('validation.document.edit_state')],
-            ]);
-        }
-
         unset($attributes['delivery_deadline']);
 
-        $merged = $this->normalizeUpdateAttributesAgainstDocumentAndTemplate($document, $attributes);
-        $this->assertDocumentMetadataInvariantsForMutation(
-            is_string($merged['title'] ?? null) ? $merged['title'] : (string) $document->title,
-            $merged['delivery_deadline'] ?? $document->delivery_deadline,
-        );
+        $updated = $this->documentRepository->transaction(function () use ($documentId, $attributes): Document {
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
 
-        return $this->toDto(
-            $this->documentRepository->updateDocumentMetadata($document, $merged),
-            $beforeMap,
-        );
+            if (! in_array($document->status, ['draft', 'rejected'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => [__('validation.document.edit_state')],
+                ]);
+            }
+
+            $merged = $this->normalizeUpdateAttributesAgainstDocumentAndTemplate($document, $attributes);
+            $this->assertDocumentMetadataInvariantsForMutation(
+                is_string($merged['title'] ?? null) ? $merged['title'] : (string) $document->title,
+                $merged['delivery_deadline'] ?? $document->delivery_deadline,
+            );
+
+            return $this->documentRepository->updateDocumentMetadata($document, $merged);
+        });
+
+        return $this->toDto($updated, $beforeMap);
     }
 
     /**
@@ -462,26 +463,28 @@ class DocumentService implements DocumentServiceInterface
      */
     public function delete(string $documentId, string $actorId): void
     {
-        $document = $this->documentRepository->findOrFail($documentId);
+        $this->documentRepository->transaction(function () use ($documentId, $actorId): void {
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
 
-        $latestPublished = $this->entityVersionRepository->findLatestPublishedForEntity(Document::class, $documentId);
-        if ($latestPublished !== null) {
-            $this->documentRepository->loadHeadVersion($document);
-            $head = $document->headVersion;
+            $latestPublished = $this->entityVersionRepository->findLatestPublishedForEntity(Document::class, $documentId);
+            if ($latestPublished !== null) {
+                $this->documentRepository->loadHeadVersion($document);
+                $head = $document->headVersion;
 
-            if ($head !== null && (int) $head->version_number === 0 && in_array((string) $head->status, ['draft', 'in_review'], true)) {
-                // Published version exists + working draft → discard draft, restore published.
-                $this->destroyVersion($documentId, (string) $head->id, $actorId);
+                if ($head !== null && (int) $head->version_number === 0 && in_array((string) $head->status, ['draft', 'in_review', 'rejected'], true)) {
+                    // Published version exists + working draft → discard draft, restore published.
+                    $this->destroyVersion($documentId, (string) $head->id, $actorId);
 
-                return;
+                    return;
+                }
+
+                throw ValidationException::withMessages([
+                    'document' => [__('validation.document.delete_published')],
+                ]);
             }
 
-            throw ValidationException::withMessages([
-                'document' => [__('validation.document.delete_published')],
-            ]);
-        }
-
-        $this->documentRepository->delete($document);
+            $this->documentRepository->delete($document);
+        });
     }
 
     /**
@@ -746,20 +749,24 @@ class DocumentService implements DocumentServiceInterface
      */
     public function startNewRevisionCycle(string $documentId, string $actorId, ?callable $beforeMap = null): DocumentDto
     {
-        $document = $this->documentRepository->findOrFail($documentId);
+        $draft = $this->documentRepository->transaction(function () use ($documentId, $actorId): Document {
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
 
-        if ($document->status !== 'published') {
-            throw ValidationException::withMessages([
-                'status' => [__('validation.document.new_version_state')],
+            if ($document->status !== 'published') {
+                throw ValidationException::withMessages([
+                    'status' => [__('validation.document.new_version_state')],
+                ]);
+            }
+
+            return $this->documentStateService->transition($documentId, 'draft', $actorId, [
+                // Igual que en plantillas: quien abre la nueva versión pasa a ser el
+                // editor titular del ciclo en curso, evitando dobles editores en borrador.
+                'owner_id' => $actorId,
+                'created_by' => $actorId,
             ]);
-        }
+        });
 
-        return $this->toDto($this->documentStateService->transition($documentId, 'draft', $actorId, [
-            // Igual que en plantillas: quien abre la nueva versión pasa a ser el
-            // editor titular del ciclo en curso, evitando dobles editores en borrador.
-            'owner_id' => $actorId,
-            'created_by' => $actorId,
-        ]), $beforeMap);
+        return $this->toDto($draft, $beforeMap);
     }
 
     /**
@@ -916,7 +923,7 @@ class DocumentService implements DocumentServiceInterface
     public function destroyVersion(string $documentId, string $versionId, string $actorId): Document
     {
         return $this->documentRepository->transaction(function () use ($documentId, $versionId) {
-            $document = $this->documentRepository->findOrFail($documentId);
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
             $this->documentRepository->loadHeadVersion($document);
             $head = $document->headVersion;
 
@@ -1014,17 +1021,18 @@ class DocumentService implements DocumentServiceInterface
     public function submitToReview(string $documentId, string $actorId, string $changelog, ?callable $beforeMap = null): DocumentDto
     {
         $normalizedChangelog = VersionSubmissionChangelog::normalize($changelog);
-        $document = $this->documentRepository->findOrFail($documentId);
 
-        if (! in_array($document->status, ['draft', 'rejected'], true)) {
-            throw ValidationException::withMessages([
-                'status' => [__('validation.document.submit_state')],
-            ]);
-        }
+        $model = $this->documentRepository->transaction(function () use ($documentId, $actorId, $normalizedChangelog): Document {
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
 
-        $this->documentBlockService->assertMandatoryBlocksAreFilled($documentId);
+            if (! in_array($document->status, ['draft', 'rejected'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => [__('validation.document.submit_state')],
+                ]);
+            }
 
-        $model = $this->documentRepository->transaction(function () use ($documentId, $actorId, $document, $normalizedChangelog): Document {
+            $this->documentBlockService->assertMandatoryBlocksAreFilled($documentId);
+
             $this->documentRepository->deleteReviewsForDocument($documentId);
             $this->documentRepository->updateHeadVersionChangelog($documentId, $normalizedChangelog);
 
@@ -1168,33 +1176,32 @@ class DocumentService implements DocumentServiceInterface
      */
     public function publishDocument(string $documentId, string $actorId, ?string $changelog, ?callable $beforeMap = null): DocumentDto
     {
-        $document = $this->documentRepository->findOrFail($documentId);
+        $published = $this->documentRepository->transaction(function () use ($documentId, $actorId, $changelog) {
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
 
-        if (! in_array($document->status, ['draft', 'in_review'], true)) {
-            throw ValidationException::withMessages([
-                'status' => [__('validation.document.publish_state')],
-            ]);
-        }
-
-        if ($document->status === 'draft') {
-            $candidates = $this->reviewerResolution->resolveReviewCandidatesFromTemplateVersion($document);
-            if ($candidates !== []) {
+            if (! in_array($document->status, ['draft', 'in_review'], true)) {
                 throw ValidationException::withMessages([
-                    'reviews' => [__('validation.document.reviews_pending')],
+                    'status' => [__('validation.document.publish_state')],
                 ]);
             }
 
-            $this->documentBlockService->assertMandatoryBlocksAreFilled((string) $document->id);
-        }
+            if ($document->status === 'draft') {
+                $candidates = $this->reviewerResolution->resolveReviewCandidatesFromTemplateVersion($document);
+                if ($candidates !== []) {
+                    throw ValidationException::withMessages([
+                        'reviews' => [__('validation.document.reviews_pending')],
+                    ]);
+                }
 
-        if ($document->status === 'in_review' && $this->documentRepository->countPendingReviewsForDocument($documentId) > 0) {
-            throw ValidationException::withMessages([
-                'reviews' => ['Quedan revisiones pendientes.'],
-            ]);
-        }
+                $this->documentBlockService->assertMandatoryBlocksAreFilled((string) $document->id);
+            }
 
-        $published = $this->documentRepository->transaction(function () use ($documentId, $actorId, $changelog) {
-            $document = $this->documentRepository->findOrFail($documentId);
+            if ($document->status === 'in_review' && $this->documentRepository->countPendingReviewsForDocument($documentId) > 0) {
+                throw ValidationException::withMessages([
+                    'reviews' => ['Quedan revisiones pendientes.'],
+                ]);
+            }
+
             $this->documentRepository->loadHeadVersion($document);
             $resolvedChangelog = VersionSubmissionChangelog::requireNonEmpty(
                 $changelog,
@@ -1229,20 +1236,21 @@ class DocumentService implements DocumentServiceInterface
      */
     public function delegateOwner(string $documentId, string $newOwnerId, string $actorId, ?callable $beforeMap = null): DocumentDto
     {
-        $document = $this->documentRepository->findOrFail($documentId);
+        [$updated, $previousOwnerId] = $this->documentRepository->transaction(function () use ($documentId, $newOwnerId, $actorId): array {
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
 
-        if ($document->owner_id !== $actorId) {
-            throw new AuthorizationException(__('auth.document.delegate_owner_only'));
-        }
+            if ($document->owner_id !== $actorId) {
+                throw new AuthorizationException(__('auth.document.delegate_owner_only'));
+            }
 
-        if ($newOwnerId === $document->owner_id) {
-            throw ValidationException::withMessages([
-                'new_owner_id' => [__('validation.document.new_owner_distinct')],
-            ]);
-        }
+            if ($newOwnerId === $document->owner_id) {
+                throw ValidationException::withMessages([
+                    'new_owner_id' => [__('validation.document.new_owner_distinct')],
+                ]);
+            }
 
-        $previousOwnerId = (string) $document->owner_id;
-        $updated = $this->documentRepository->updateOwner($document, $newOwnerId);
+            return [$this->documentRepository->updateOwner($document, $newOwnerId), (string) $document->owner_id];
+        });
 
         $request = request();
         $actorName = $this->userDirectoryRepository->findNameById($actorId) ?? '';

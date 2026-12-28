@@ -95,6 +95,9 @@ final class TemplateServiceOwnershipTransferNotificationTest extends TestCase
         $updated->setRelation('headVersion', $updatedHead);
 
         $templateRepo = Mockery::mock(TemplateRepositoryInterface::class);
+        $templateRepo->shouldReceive('transaction')->andReturnUsing(static fn (callable $work): mixed => $work());
+        $templateRepo->shouldReceive('lock')->once();
+        $templateRepo->shouldReceive('findOrFailWithoutCatalogScope')->once()->andReturn($template);
         $templateRepo->shouldReceive('update')->once()->andReturn($updated);
 
         $userDirectory = Mockery::mock(UserDirectoryRepositoryInterface::class);

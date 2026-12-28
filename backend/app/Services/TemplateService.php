@@ -466,13 +466,11 @@ class TemplateService implements TemplateServiceInterface
 
     /**
      * Actualiza una plantilla con los atributos dados.
-     * Recibe el modelo ya resuelto para evitar una query redundante.
      *
      * @param  callable(Template): void|null  $beforeMap
      */
     public function update(Template $template, UpdateTemplateDto $dto, ?callable $beforeMap = null): TemplateDto
     {
-        $previousCreatedBy = (string) $template->created_by;
         $attributes = [];
 
         if ($dto->setName) {
@@ -518,37 +516,48 @@ class TemplateService implements TemplateServiceInterface
             $attributes['created_by'] = $dto->createdBy;
         }
 
-        $ownershipTransferred = $dto->setCreatedBy
-            && $dto->createdBy !== null
-            && (string) $dto->createdBy !== $previousCreatedBy;
+        [$updated, $previousCreatedBy] = $this->templateRepository->transaction(function () use ($template, $dto, $attributes): array {
+            $this->templateRepository->lock((string) $template->getKey());
+            $template = $this->templateRepository->findOrFailWithoutCatalogScope((string) $template->getKey());
 
-        if ($ownershipTransferred) {
-            $visibility = $attributes['visibility_level'] ?? $template->visibility_level;
-            $level = $visibility instanceof TemplateVisibilityLevel
-                ? $visibility
-                : TemplateVisibilityLevel::tryFrom((string) $visibility);
-
-            // Solo las plantillas personales pueden arrastrar contexto académico del
-            // titular anterior (restos que no aplican). El ámbito de visibilidad
-            // study_type/study/module/team es propiedad de la plantilla, no del owner.
-            if ($level === TemplateVisibilityLevel::Personal) {
-                $attributes['study_type_id'] = null;
-                $attributes['study_id'] = null;
-                $attributes['module_id'] = null;
-                $attributes['team_id'] = null;
+            // Ceder la propiedad se puede en cualquier estado.
+            if (array_diff_key($attributes, ['created_by' => true]) !== []
+                && ! in_array($template->status, ['draft', 'rejected', 'published'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => [__('validation.template.edit_state')],
+                ]);
             }
-        }
 
-        $this->assertTemplateMetadataInvariants(
-            (string) ($attributes['name'] ?? $template->name),
-            $attributes['delivery_deadline'] ?? $template->delivery_deadline,
-            $attributes['visibility_level'] ?? $template->visibility_level,
-            $attributes['document_delivery_deadline'] ?? $template->document_delivery_deadline,
-        );
+            $previousCreatedBy = (string) $template->created_by;
 
-        $updated = $this->templateRepository->update($template, $attributes);
+            if ($this->transfersOwnership($dto, $previousCreatedBy)) {
+                $visibility = $attributes['visibility_level'] ?? $template->visibility_level;
+                $level = $visibility instanceof TemplateVisibilityLevel
+                    ? $visibility
+                    : TemplateVisibilityLevel::tryFrom((string) $visibility);
 
-        if ($ownershipTransferred) {
+                // Solo las plantillas personales pueden arrastrar contexto académico del
+                // titular anterior (restos que no aplican). El ámbito de visibilidad
+                // study_type/study/module/team es propiedad de la plantilla, no del owner.
+                if ($level === TemplateVisibilityLevel::Personal) {
+                    $attributes['study_type_id'] = null;
+                    $attributes['study_id'] = null;
+                    $attributes['module_id'] = null;
+                    $attributes['team_id'] = null;
+                }
+            }
+
+            $this->assertTemplateMetadataInvariants(
+                (string) ($attributes['name'] ?? $template->name),
+                $attributes['delivery_deadline'] ?? $template->delivery_deadline,
+                $attributes['visibility_level'] ?? $template->visibility_level,
+                $attributes['document_delivery_deadline'] ?? $template->document_delivery_deadline,
+            );
+
+            return [$this->templateRepository->update($template, $attributes), $previousCreatedBy];
+        });
+
+        if ($this->transfersOwnership($dto, $previousCreatedBy)) {
             $request = request();
             $actorId = (string) (Auth::id() ?? '');
             $newOwnerId = (string) $dto->createdBy;
@@ -595,6 +604,11 @@ class TemplateService implements TemplateServiceInterface
         return $this->toDto($updated, $beforeMap);
     }
 
+    private function transfersOwnership(UpdateTemplateDto $dto, string $currentCreatorId): bool
+    {
+        return $dto->setCreatedBy && $dto->createdBy !== null && (string) $dto->createdBy !== $currentCreatorId;
+    }
+
     /**
      * Elimina una plantilla de forma recuperable.
      *
@@ -606,36 +620,38 @@ class TemplateService implements TemplateServiceInterface
      */
     public function destroy(string $templateId, string $actorId): bool
     {
-        $template = $this->templateRepository->findOrFail($templateId);
+        return $this->templateRepository->transaction(function () use ($templateId, $actorId): bool {
+            $template = $this->templateRepository->findOrFailForUpdate($templateId);
 
-        $latestPublished = $this->entityVersionRepository->findLatestPublishedForEntity(Template::class, $templateId);
-        if ($latestPublished !== null) {
-            $this->templateRepository->loadHeadVersion($template);
-            $head = $template->headVersion;
+            $latestPublished = $this->entityVersionRepository->findLatestPublishedForEntity(Template::class, $templateId);
+            if ($latestPublished !== null) {
+                $this->templateRepository->loadHeadVersion($template);
+                $head = $template->headVersion;
 
-            if ($head !== null && (int) $head->version_number === 0 && in_array((string) $head->status, ['draft', 'in_review'], true)) {
-                // Published version exists + working draft → discard draft, restore published.
-                $this->destroyVersion($templateId, (string) $head->id, $actorId);
+                if ($head !== null && (int) $head->version_number === 0 && in_array((string) $head->status, ['draft', 'in_review', 'rejected'], true)) {
+                    // Published version exists + working draft → discard draft, restore published.
+                    $this->destroyVersion($templateId, (string) $head->id, $actorId);
+
+                    return false;
+                }
+
+                throw ValidationException::withMessages([
+                    'template' => [__('validation.template.delete_published')],
+                ]);
+            }
+
+            if ($this->templateRepository->templateHasDocuments($templateId)) {
+                if ($template->status !== 'archived') {
+                    $this->templatePublishingService->transitionStatus($template, 'archived', $actorId);
+                }
 
                 return false;
             }
 
-            throw ValidationException::withMessages([
-                'template' => [__('validation.template.delete_published')],
-            ]);
-        }
+            $this->templateRepository->delete($template);
 
-        if ($this->templateRepository->templateHasDocuments($templateId)) {
-            if ($template->status !== 'archived') {
-                $this->templatePublishingService->transitionStatus($template, 'archived', $actorId);
-            }
-
-            return false;
-        }
-
-        $this->templateRepository->delete($template);
-
-        return true;
+            return true;
+        });
     }
 
     /**
@@ -682,20 +698,24 @@ class TemplateService implements TemplateServiceInterface
      */
     public function startNewRevisionCycle(string $templateId, string $actorId, ?callable $beforeMap = null): TemplateDto
     {
-        $template = $this->templateRepository->findOrFail($templateId);
+        $draft = $this->templateRepository->transaction(function () use ($templateId, $actorId): Template {
+            $template = $this->templateRepository->findOrFailForUpdate($templateId);
 
-        if ($template->status !== 'published') {
-            throw ValidationException::withMessages([
-                'status' => [__('validation.template.new_version_state')],
-            ]);
-        }
+            if ($template->status !== 'published') {
+                throw ValidationException::withMessages([
+                    'status' => [__('validation.template.new_version_state')],
+                ]);
+            }
 
-        return $this->toDto($this->templatePublishingService->transitionStatus(
-            $template,
-            'draft',
-            $actorId,
-            ['created_by' => $actorId],
-        ), $beforeMap);
+            return $this->templatePublishingService->transitionStatus(
+                $template,
+                'draft',
+                $actorId,
+                ['created_by' => $actorId],
+            );
+        });
+
+        return $this->toDto($draft, $beforeMap);
     }
 
     /**
@@ -706,7 +726,7 @@ class TemplateService implements TemplateServiceInterface
     public function destroyVersion(string $templateId, string $versionId, string $actorId, ?callable $beforeMap = null): TemplateDto
     {
         $restored = $this->templateRepository->transaction(function () use ($templateId, $versionId) {
-            $template = $this->templateRepository->findOrFail($templateId);
+            $template = $this->templateRepository->findOrFailForUpdate($templateId);
             $this->templateRepository->loadHeadVersion($template);
             $head = $template->headVersion;
 

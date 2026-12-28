@@ -71,7 +71,8 @@ class DocumentServiceOwnershipTransferTest extends TestCase
         $updatedHead->forceFill(['snapshot_data' => ['document' => ['owner_id' => $newOwnerId, 'title' => 'Documento de prueba']]]);
         $updated->setRelation('headVersion', $updatedHead);
 
-        $docRepo->shouldReceive('findOrFail')->once()->with($documentId)->andReturn($current);
+        $docRepo->shouldReceive('transaction')->andReturnUsing(static fn (callable $work): mixed => $work());
+        $docRepo->shouldReceive('findOrFailForUpdate')->once()->with($documentId)->andReturn($current);
         $docRepo->shouldReceive('updateOwner')->once()->with($current, $newOwnerId)->andReturn($updated);
 
         $userDirectory->shouldReceive('findNameById')->with($actorId)->andReturn('Titular Anterior');

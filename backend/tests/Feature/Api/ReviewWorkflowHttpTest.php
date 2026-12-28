@@ -179,4 +179,61 @@ final class ReviewWorkflowHttpTest extends TestCase
         $this->actingAsUser($second)->postJson("{$url}/approve-review")->assertOk();
         $this->assertHeadStatus('published', $template);
     }
+
+    /** Publicada una plantilla personal, o un documento basado en ella, el validador deja de verlos. */
+    public function test_the_last_approval_publishes_even_if_the_reviewer_stops_seeing_it(): void
+    {
+        [$owner, $reviewer] = [$this->member(), $this->member()];
+        $template = $this->draftTemplate($owner, ['visibility_level' => 'personal'], [$reviewer]);
+        $this->actingAsUser($owner)->postJson("/api/v1/templates/{$template}/submit-review", ['changelog' => 'Envío'])->assertOk();
+
+        $this->actingAsUser($reviewer)->postJson("/api/v1/templates/{$template}/approve-review")->assertOk();
+        $this->assertHeadStatus('published', $template);
+
+        ['document' => $document, 'reviews' => $reviews] = $this->documentInReview([$reviewer], templateAttributes: ['visibility_level' => 'personal']);
+
+        $this->actingAsUser($reviewer)->postJson("/api/v1/documents/{$document}/reviews/{$reviews[$reviewer]}/approve")->assertOk();
+        $this->assertHeadStatus('published', $document);
+        $this->assertNull(DB::table('entity_versions')->where('id', $this->headVersionId($document))->value('changelog'));
+    }
+
+    public function test_a_resubmitted_template_shows_what_was_sent_before(): void
+    {
+        [$owner, $reviewer] = [$this->member(), $this->member()];
+        $template = $this->draftTemplate($owner, [], [$reviewer], [$reviewer]);
+        $url = "/api/v1/templates/{$template}";
+        $this->actingAsUser($owner)->postJson("{$url}/submit-review", ['changelog' => 'Primer envío'])->assertOk();
+        $this->actingAsUser($reviewer)->postJson("{$url}/reject-review")->assertOk();
+        $block = (string) DB::table('template_blocks')->where('template_id', $template)->value('id');
+        $this->actingAsUser($owner)->putJson("/api/v1/blocks/{$block}", ['title' => 'Corregido'])->assertOk();
+
+        $this->postJson("{$url}/submit-review", ['changelog' => 'Segundo envío'])->assertOk();
+
+        $this->actingAsUser($reviewer)->getJson($url)->assertOk()
+            ->assertJsonPath('data.blocks_at_previous_submission.0.title', 'Bloque 0');
+    }
+
+    public function test_a_rejected_draft_with_a_published_version_can_be_discarded(): void
+    {
+        $reviewer = $this->member();
+        ['owner' => $owner, 'document' => $document, 'reviews' => $reviews] = $this->documentInReview([$reviewer]);
+        $this->actingAsUser($reviewer)->postJson("/api/v1/documents/{$document}/reviews/{$reviews[$reviewer]}/approve")->assertOk();
+        $this->actingAsUser($owner)->postJson("/api/v1/documents/{$document}/new-version")->assertOk();
+        $this->submitDocument($document, $owner);
+        $review = (string) DB::table('document_reviews')->where('document_id', $document)->value('id');
+        $this->actingAsUser($reviewer)->postJson("/api/v1/documents/{$document}/reviews/{$review}/reject", ['rejection_reason' => 'Faltan datos'])->assertOk();
+
+        $this->actingAsUser($owner)->deleteJson("/api/v1/documents/{$document}")->assertSuccessful();
+        $this->assertHeadStatus('published', $document);
+
+        $template = $this->draftTemplate($owner, [], [$reviewer], [$reviewer]);
+        foreach (['submit-review' => $owner, 'approve-review' => $reviewer, 'new-version' => $owner] as $action => $actor) {
+            $this->actingAsUser($actor)->postJson("/api/v1/templates/{$template}/{$action}", ['changelog' => 'Ciclo 1'])->assertOk();
+        }
+        $this->actingAsUser($owner)->postJson("/api/v1/templates/{$template}/submit-review", ['changelog' => 'Ciclo 2'])->assertOk();
+        $this->actingAsUser($reviewer)->postJson("/api/v1/templates/{$template}/reject-review")->assertOk();
+
+        $this->actingAsUser($owner)->deleteJson("/api/v1/templates/{$template}")->assertSuccessful();
+        $this->assertHeadStatus('published', $template);
+    }
 }

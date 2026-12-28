@@ -175,7 +175,7 @@ class DocumentBlockService
     public function updateBlock(UpdateDocumentBlockDto $dto): BlockUpdateDto
     {
         return $this->documentRepository->transaction(function () use ($dto): BlockUpdateDto {
-            $document = $this->documentRepository->findOrFail($dto->documentId);
+            $document = $this->documentRepository->findOrFailForUpdate($dto->documentId);
             if (! in_array($document->status, ['draft', 'rejected'], true)) {
                 throw new AuthorizationException(__('documents.block.edit_state_forbidden'));
             }
@@ -579,7 +579,7 @@ class DocumentBlockService
     public function deleteOptionalBlock(DeleteDocumentBlockDto $dto): void
     {
         $this->documentRepository->transaction(function () use ($dto) {
-            $document = $this->documentRepository->findOrFail($dto->documentId);
+            $document = $this->documentRepository->findOrFailForUpdate($dto->documentId);
 
             if (! in_array($document->status, ['draft', 'rejected'], true)) {
                 throw new AuthorizationException(__('documents.block.edit_state_forbidden'));

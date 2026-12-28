@@ -53,7 +53,8 @@ class DocumentServicePublishTest extends TestCase
         $doc->forceFill(['id' => 'doc-uuid']);
         $doc->setRelation('headVersion', $headEv);
 
-        $repo->shouldReceive('findOrFail')
+        $repo->shouldReceive('transaction')->andReturnUsing(static fn (callable $work): mixed => $work());
+        $repo->shouldReceive('findOrFailForUpdate')
             ->once()
             ->with('doc-uuid')
             ->andReturn($doc);
@@ -92,7 +93,8 @@ class DocumentServicePublishTest extends TestCase
         ]);
         $doc->setRelation('headVersion', $headEv);
 
-        $repo->shouldReceive('findOrFail')
+        $repo->shouldReceive('transaction')->andReturnUsing(static fn (callable $work): mixed => $work());
+        $repo->shouldReceive('findOrFailForUpdate')
             ->once()
             ->with('doc-uuid')
             ->andReturn($doc);
@@ -140,8 +142,9 @@ class DocumentServicePublishTest extends TestCase
         $doc->forceFill(['id' => 'doc-uuid', 'current_version' => 1, 'submitted_at' => null, 'published_at' => null]);
         $doc->setRelation('headVersion', $headEv);
 
-        $repo->shouldReceive('findOrFail')
-            ->twice()
+        $repo->shouldReceive('transaction')->andReturnUsing(static fn (callable $work): mixed => $work());
+        $repo->shouldReceive('findOrFailForUpdate')
+            ->once()
             ->with('doc-uuid')
             ->andReturn($doc);
 
@@ -149,9 +152,6 @@ class DocumentServicePublishTest extends TestCase
             ->once()
             ->with('doc-uuid')
             ->andReturn(0);
-
-        $repo->shouldReceive('transaction')
-            ->andReturnUsing(fn ($cb) => $cb());
 
         // La relación headVersion ya está seteada en el modelo; la carga es no-op.
         $repo->shouldReceive('loadHeadVersion')

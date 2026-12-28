@@ -45,6 +45,7 @@ final class TemplateReviewerAssignmentServiceTest extends TestCase
         $template = Mockery::mock(Template::class)->makePartial();
         $template->shouldReceive('getAttribute')->with('review_mode')->andReturn($reviewMode);
         $template->shouldReceive('getAttribute')->with('review_stages')->andReturn($reviewStages);
+        $template->shouldReceive('getAttribute')->with('status')->andReturn('draft');
         $template->shouldReceive('getAttribute')->with('id')->andReturn('tmpl-uuid');
         $template->shouldReceive('getAttribute')->with('visibility_level')->andReturn('personal');
         $template->shouldReceive('getAttribute')->with('study_type_id')->andReturn(null);
@@ -82,7 +83,7 @@ final class TemplateReviewerAssignmentServiceTest extends TestCase
         $template = $this->makeTemplate();
         $tmplRepo = Mockery::mock(TemplateRepositoryInterface::class);
         $this->fakeTransaction($tmplRepo);
-        $tmplRepo->shouldReceive('findOrFail')->once()->with('tmpl-uuid')->andReturn($template);
+        $tmplRepo->shouldReceive('findOrFailForUpdate')->once()->with('tmpl-uuid')->andReturn($template);
 
         $permRepo = Mockery::mock(ResolvedPermissionReaderInterface::class);
         $permRepo->shouldNotReceive('findPermissionSlugsByUserId');
@@ -104,7 +105,7 @@ final class TemplateReviewerAssignmentServiceTest extends TestCase
         $template = $this->makeTemplate('sequential', 1);
         $tmplRepo = Mockery::mock(TemplateRepositoryInterface::class);
         $this->fakeTransaction($tmplRepo);
-        $tmplRepo->shouldReceive('findOrFail')->once()->with('tmpl-uuid')->andReturn($template);
+        $tmplRepo->shouldReceive('findOrFailForUpdate')->once()->with('tmpl-uuid')->andReturn($template);
 
         $permRepo = Mockery::mock(ResolvedPermissionReaderInterface::class);
         $permRepo->shouldNotReceive('findPermissionSlugsByUserId');
@@ -126,7 +127,7 @@ final class TemplateReviewerAssignmentServiceTest extends TestCase
         $template = $this->makeTemplate();
         $tmplRepo = Mockery::mock(TemplateRepositoryInterface::class);
         $this->fakeTransaction($tmplRepo);
-        $tmplRepo->shouldReceive('findOrFail')->once()->with('tmpl-uuid')->andReturn($template);
+        $tmplRepo->shouldReceive('findOrFailForUpdate')->once()->with('tmpl-uuid')->andReturn($template);
 
         $permRepo = Mockery::mock(ResolvedPermissionReaderInterface::class);
         $permRepo->shouldReceive('findPermissionSlugsByUserId')
@@ -149,7 +150,7 @@ final class TemplateReviewerAssignmentServiceTest extends TestCase
         $template = $this->makeTemplate();
         $tmplRepo = Mockery::mock(TemplateRepositoryInterface::class);
         $this->fakeTransaction($tmplRepo);
-        $tmplRepo->shouldReceive('findOrFail')->once()->with('tmpl-uuid')->andReturn($template);
+        $tmplRepo->shouldReceive('findOrFailForUpdate')->once()->with('tmpl-uuid')->andReturn($template);
 
         $permRepo = Mockery::mock(ResolvedPermissionReaderInterface::class);
         $permRepo->shouldNotReceive('findPermissionSlugsByUserId');
@@ -169,7 +170,7 @@ final class TemplateReviewerAssignmentServiceTest extends TestCase
         $template = $this->makeTemplate();
         $tmplRepo = Mockery::mock(TemplateRepositoryInterface::class);
         $this->fakeTransaction($tmplRepo);
-        $tmplRepo->shouldReceive('findOrFail')->once()->with('tmpl-uuid')->andReturn($template);
+        $tmplRepo->shouldReceive('findOrFailForUpdate')->once()->with('tmpl-uuid')->andReturn($template);
 
         $permRepo = Mockery::mock(ResolvedPermissionReaderInterface::class);
         $permRepo->shouldReceive('findPermissionSlugsByUserId')

@@ -48,7 +48,7 @@ class TemplateReviewService
         $normalizedChangelog = VersionSubmissionChangelog::normalize($changelog);
 
         return $this->templateRepository->transaction(function () use ($templateId, $actorId, $normalizedChangelog, $beforeMap) {
-            $template = $this->templateRepository->findOrFail($templateId);
+            $template = $this->templateRepository->findOrFailForUpdate($templateId);
 
             if (! in_array($template->status, ['draft', 'rejected'], true)) {
                 throw ValidationException::withMessages([
