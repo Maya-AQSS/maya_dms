@@ -26,13 +26,14 @@
 
     // Dimensiones físicas de página en mm (única fuente de verdad, espejo de
     // frontend/src/features/themes/pageSizes.ts). Orientación vertical.
-    $pageSize = $theme['layout']['page']['size'] ?? 'A4';
     $pageSizesMm = [
         'A4'     => ['w' => 210.0, 'h' => 297.0],
         'Letter' => ['w' => 215.9, 'h' => 279.4],
         'A3'     => ['w' => 297.0, 'h' => 420.0],
     ];
-    $pageMm = $pageSizesMm[$pageSize] ?? $pageSizesMm['A4'];
+    $pageSize = $theme['layout']['page']['size'] ?? 'A4';
+    $pageSize = is_string($pageSize) && isset($pageSizesMm[$pageSize]) ? $pageSize : 'A4';
+    $pageMm = $pageSizesMm[$pageSize];
     $pageWidthMm  = $pageMm['w'];
     $pageHeightMm = $pageMm['h'];
     $pageWidthCm  = $pageWidthMm / 10.0;
@@ -119,8 +120,8 @@
     /**
      * Resuelve un asset del theme a una URL embebible en el HTML.
      *
-     *   - WeasyPrint (server-side): usa `file://` — lee del filesystem del
-     *     container directamente, sin overhead de base64.
+     *   - PDF: `file://`, que MediaInliner incrusta al llamar a WeasyPrint; el
+     *     proceso no puede abrir ficheros por su cuenta.
      *   - Preview en navegador (iframe vía blob URL): usa `data:` URI base64.
      *     El iframe tiene origen `blob:` y no puede resolver `file://` ni
      *     hacer fetch autenticado al backend, así que embebemos los assets
@@ -164,6 +165,7 @@
         // Permite "Georgia, serif", comillas y guiones; prohíbe ; { } : ( ) < > etc.
         return preg_match('/^[\w\s,\'"\-]{1,120}$/u', $v) === 1 ? $v : $fallback;
     };
+    $cssNumber = fn ($v, float $fallback): float => is_numeric($v) ? (float) $v : $fallback;
     // Escapa un valor para incrustarlo dentro de una CSS string ("..."): neutraliza
     // comillas, barras y saltos de línea que romperían el literal e inyectarían CSS.
     $cssString = function ($v, string $fallback = ''): string {
@@ -202,8 +204,8 @@
             --color-accent: {{ $cssColor($theme['palette']['accent'] ?? null, '#f59e0b') }};
             --font-heading: {{ $cssFont($theme['typography']['heading_font'] ?? null, 'sans-serif') }};
             --font-body: {{ $cssFont($theme['typography']['body_font'] ?? null, 'sans-serif') }};
-            --base-size: {{ $theme['typography']['base_size_pt'] ?? 11 }}pt;
-            --line-height: {{ $theme['typography']['line_height'] ?? 1.5 }};
+            --base-size: {{ $cssNumber($theme['typography']['base_size_pt'] ?? null, 11) }}pt;
+            --line-height: {{ $cssNumber($theme['typography']['line_height'] ?? null, 1.5) }};
         }
 
         @php $scopedThemes = $scoped_themes ?? []; @endphp
@@ -383,7 +385,7 @@
         }
 
         @page {
-            size: {{ $theme['layout']['page']['size'] ?? 'A4' }};
+            size: {{ $pageSize }};
             margin: {{ $cm($marginTop) }} {{ $cm($marginRight) }} {{ $cm($marginBottom) }} {{ $cm($marginLeft) }};
 
             @if (! $hasGridLayout)

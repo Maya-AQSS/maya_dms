@@ -55,8 +55,9 @@ class ThemeResource extends JsonResource
             return $layout;
         }
 
-        $cleanRegions = array_map(function (array $region) {
-            if (($region['type'] ?? null) !== 'image') {
+        $cleanRegions = array_map(function (mixed $region) {
+            // Un tema guardado con una región que no es un objeto no debe tumbar el listado.
+            if (! is_array($region) || ($region['type'] ?? null) !== 'image') {
                 return $region;
             }
             if (empty($region['props']) || ! is_array($region['props'])) {
