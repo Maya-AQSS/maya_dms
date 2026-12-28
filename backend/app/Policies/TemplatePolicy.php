@@ -48,7 +48,8 @@ use Illuminate\Support\Facades\DB;
  * REGLAS DE PUBLICACIÓN:
  * - Sin revisores: el creador publica directamente desde `draft` (vía submit-review o /publish).
  * - Con revisores: la publicación es automática al aprobar el último revisor (approveReview).
- *   El endpoint /publish también está disponible para revisores desde `in_review`.
+ *   El endpoint /publish también está disponible para revisores desde `in_review`, pero solo
+ *   publica si todos han aprobado: no sustituye a la aprobación de nadie.
  * - El rechazo devuelve la plantilla a `draft`; el resto de revisores ya no necesita actuar.
  *
  * Uso en controladores:

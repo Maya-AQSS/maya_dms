@@ -252,6 +252,8 @@ return [
         'state' => 'Només es pot publicar una plantilla en esborrany o en revisió.',
         'min_blocks' => 'La plantilla ha de tindre almenys un bloc abans de publicar-se.',
         'editable_block' => 'La plantilla ha de tindre almenys un bloc editable o modificable.',
+        'pending_reviewers' => 'Falten validadors per aprovar la plantilla.',
+        'modifiable_not_empty' => 'Els blocs modificables no poden estar buits: el contingut predeterminat és obligatori.',
         'locked_not_empty' => 'Els blocs bloquejats no poden estar buits.',
     ],
 

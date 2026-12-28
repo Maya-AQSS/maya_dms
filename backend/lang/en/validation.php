@@ -252,6 +252,8 @@ return [
         'state' => 'Only a draft or in-review template can be published.',
         'min_blocks' => 'The template must have at least one block before publishing.',
         'editable_block' => 'The template must have at least one editable or modifiable block.',
+        'pending_reviewers' => 'Some reviewers have not approved the template yet.',
+        'modifiable_not_empty' => 'Modifiable blocks cannot be empty: default content is required.',
         'locked_not_empty' => 'Locked blocks cannot be empty.',
     ],
 

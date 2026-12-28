@@ -354,25 +354,6 @@ class TemplateReviewerRepositoryTest extends TestCase
     }
 
     // -----------------------------------------------------------------------
-    // templateHasBlocks
-    // -----------------------------------------------------------------------
-
-    public function test_template_has_blocks_returns_true_when_blocks_exist(): void
-    {
-        $template = $this->makeTemplate();
-        $this->addBlock($template);
-
-        $this->assertTrue($this->repo->templateHasBlocks((string) $template->getKey()));
-    }
-
-    public function test_template_has_blocks_returns_false_when_no_blocks(): void
-    {
-        $template = $this->makeTemplate();
-
-        $this->assertFalse($this->repo->templateHasBlocks((string) $template->getKey()));
-    }
-
-    // -----------------------------------------------------------------------
     // loadBlocksForTemplate
     // -----------------------------------------------------------------------
 

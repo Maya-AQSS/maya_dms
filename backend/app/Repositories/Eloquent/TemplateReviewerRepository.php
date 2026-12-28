@@ -145,16 +145,6 @@ class TemplateReviewerRepository implements TemplateReviewerRepositoryInterface
     }
 
     /**
-     * Returns true if the template has blocks.
-     */
-    public function templateHasBlocks(string $templateId): bool
-    {
-        return TemplateBlock::query()
-            ->where('template_id', $templateId)
-            ->exists();
-    }
-
-    /**
      * Loads blocks relation (ordered by sort_order) on the given template model.
      * Returns the same model instance with blocks loaded.
      */

@@ -252,6 +252,8 @@ return [
         'state' => 'Solo se puede publicar una plantilla en borrador o en revisión.',
         'min_blocks' => 'La plantilla debe tener al menos un bloque antes de publicarse.',
         'editable_block' => 'La plantilla debe tener al menos un bloque editable o modificable.',
+        'pending_reviewers' => 'Faltan validadores por aprobar la plantilla.',
+        'modifiable_not_empty' => 'Los bloques modificables no pueden estar vacíos: el contenido predeterminado es obligatorio.',
         'locked_not_empty' => 'Los bloques bloqueados no pueden estar vacíos.',
     ],
 

@@ -62,11 +62,6 @@ interface TemplateReviewerRepositoryInterface
     public function copyReviewersFromTemplate(Template $source, Template $target): void;
 
     /**
-     * Returns true if the template has blocks.
-     */
-    public function templateHasBlocks(string $templateId): bool;
-
-    /**
      * Loads blocks relation (ordered by sort_order) on the given template model.
      * Returns the same model instance with blocks loaded.
      */
