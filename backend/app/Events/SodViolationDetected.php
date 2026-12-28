@@ -12,7 +12,7 @@ use Maya\Messaging\Support\MessagingConfig;
 
 /**
  * Hecho de negocio: una política de SoD (Segregation of Duties) ha denegado
- * explícitamente una ability (`review`, `submit`) sobre un Document o Template.
+ * explícitamente una acción de validación, publicación o cesión sobre un Document o Template.
  * Disparado por el listener {@see RecordSegregationOfDutiesDenial}
  * desde el evento marco {@see GateEvaluated};
  * el wildcard del package publica al exchange `maya.audit` tras commit.

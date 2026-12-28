@@ -163,15 +163,17 @@ interface TemplateRepositoryInterface
      * Sincroniza revisores de plantilla via relación (forceDelete old, create new).
      *
      * @param  array<int, array{user_id: string, stage: int}>  $reviewerData
+     * @return list<array{user_id: string, stage: int}> Los que había.
      */
-    public function syncTemplateReviewers(string $templateId, array $reviewerData): void;
+    public function syncTemplateReviewers(string $templateId, array $reviewerData): array;
 
     /**
      * Sincroniza revisores de documentos via relación (delete old, create new).
      *
      * @param  array<int, array{user_id: string, stage: int}>  $reviewerData
+     * @return list<array{user_id: string, stage: int}> Los que había.
      */
-    public function syncDocumentReviewers(string $templateId, array $reviewerData): void;
+    public function syncDocumentReviewers(string $templateId, array $reviewerData): array;
 
     /**
      * Verifica si una plantilla tiene al menos un revisor asignado.

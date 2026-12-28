@@ -10,6 +10,7 @@ use App\Models\TemplateBlock;
 use App\Models\TemplateDocumentReviewer;
 use App\Models\TemplateReviewer;
 use App\Repositories\Contracts\TemplateReviewerRepositoryInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 class TemplateReviewerRepository implements TemplateReviewerRepositoryInterface
@@ -82,9 +83,11 @@ class TemplateReviewerRepository implements TemplateReviewerRepositoryInterface
      * Then inserts the given reviewer rows.
      *
      * @param  list<array{user_id: string, stage: int, status: string}>  $reviewers
+     * @return list<array{user_id: string, stage: int}> The ones it had.
      */
-    public function replaceTemplateReviewers(string $templateId, array $reviewers): void
+    public function replaceTemplateReviewers(string $templateId, array $reviewers): array
     {
+        $previous = $this->assignedReviewers(TemplateReviewer::query()->where('template_id', $templateId));
         TemplateReviewer::withTrashed()
             ->where('template_id', $templateId)
             ->forceDelete();
@@ -95,15 +98,19 @@ class TemplateReviewerRepository implements TemplateReviewerRepositoryInterface
                 $row,
             ));
         }
+
+        return $previous;
     }
 
     /**
      * Deletes all document reviewers for the template and inserts the given rows.
      *
      * @param  list<array{user_id: string, stage: int}>  $documentReviewers
+     * @return list<array{user_id: string, stage: int}> The ones it had.
      */
-    public function replaceDocumentReviewers(string $templateId, array $documentReviewers): void
+    public function replaceDocumentReviewers(string $templateId, array $documentReviewers): array
     {
+        $previous = $this->assignedReviewers(TemplateDocumentReviewer::query()->where('template_id', $templateId));
         TemplateDocumentReviewer::query()
             ->where('template_id', $templateId)
             ->delete();
@@ -114,6 +121,19 @@ class TemplateReviewerRepository implements TemplateReviewerRepositoryInterface
                 $row,
             ));
         }
+
+        return $previous;
+    }
+
+    /**
+     * @param  Builder<TemplateReviewer>|Builder<TemplateDocumentReviewer>  $reviewers
+     * @return list<array{user_id: string, stage: int}>
+     */
+    private function assignedReviewers(Builder $reviewers): array
+    {
+        return $reviewers->orderBy('stage')->orderBy('user_id')->get()
+            ->map(fn (TemplateReviewer|TemplateDocumentReviewer $r): array => ['user_id' => (string) $r->user_id, 'stage' => (int) $r->stage])
+            ->all();
     }
 
     /**

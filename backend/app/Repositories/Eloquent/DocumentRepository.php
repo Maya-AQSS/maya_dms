@@ -955,7 +955,9 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
         DocumentShare::query()
             ->where('document_id', $documentId)
             ->where('user_id', $userId)
-            ->delete();
+            ->get()
+            ->each
+            ->delete(); // Uno a uno: el observer deja constancia de la baja.
     }
 
     /**

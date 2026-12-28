@@ -724,7 +724,7 @@ class TemplateService implements TemplateServiceInterface
      */
     public function destroyVersion(string $templateId, string $versionId, string $actorId, ?callable $beforeMap = null): TemplateDto
     {
-        $restored = $this->templateRepository->transaction(function () use ($templateId, $versionId) {
+        $restored = $this->templateRepository->transaction(function () use ($templateId, $versionId, $actorId) {
             $template = $this->templateRepository->findOrFailForUpdate($templateId);
             $this->templateRepository->loadHeadVersion($template);
             $head = $template->headVersion;
@@ -746,7 +746,7 @@ class TemplateService implements TemplateServiceInterface
 
             // Domain-specific restoration (blocks + reviewers) remains here.
             $this->restoreTemplateBlocksFromPublishedSnapshot($template, $publishedSnapshot);
-            $this->restoreReviewersFromPublishedSnapshotIfPresent($template, $publishedSnapshot);
+            $this->restoreReviewersFromPublishedSnapshotIfPresent($template, $publishedSnapshot, $actorId);
 
             // Refresca campos delegados críticos para consistencia con el snapshot restaurado.
             $currentCreatorId = (string) $template->created_by;
@@ -806,7 +806,7 @@ class TemplateService implements TemplateServiceInterface
     /**
      * @param  array<string, mixed>  $publishedSnapshot
      */
-    private function restoreReviewersFromPublishedSnapshotIfPresent(Template $template, array $publishedSnapshot): void
+    private function restoreReviewersFromPublishedSnapshotIfPresent(Template $template, array $publishedSnapshot, string $actorId): void
     {
         if (! array_key_exists('reviewers', $publishedSnapshot) || ! is_array($publishedSnapshot['reviewers'])) {
             return;
@@ -833,7 +833,8 @@ class TemplateService implements TemplateServiceInterface
                 'status' => 'pending',
             ];
         }
-        $this->templateReviewerRepository->replaceTemplateReviewers($templateId, $filteredTemplateReviewers);
+        $previous = $this->templateReviewerRepository->replaceTemplateReviewers($templateId, $filteredTemplateReviewers);
+        $this->templateReviewerAssignmentService->auditChange($templateId, $actorId, 'template_reviewers', $previous, $filteredTemplateReviewers);
 
         $filteredDocumentReviewers = [];
         foreach ($documentReviewers as $index => $row) {
@@ -847,7 +848,8 @@ class TemplateService implements TemplateServiceInterface
                     : $index + 1,
             ];
         }
-        $this->templateReviewerRepository->replaceDocumentReviewers($templateId, $filteredDocumentReviewers);
+        $previous = $this->templateReviewerRepository->replaceDocumentReviewers($templateId, $filteredDocumentReviewers);
+        $this->templateReviewerAssignmentService->auditChange($templateId, $actorId, 'document_reviewers', $previous, $filteredDocumentReviewers);
     }
 
     /**

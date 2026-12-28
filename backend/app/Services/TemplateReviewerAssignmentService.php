@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\DTOs\Templates\SyncUsersDto;
+use App\Events\TemplateReviewersChanged;
 use App\Models\Template;
 use App\Repositories\Contracts\ResolvedPermissionReaderInterface;
 use App\Repositories\Contracts\TemplateRepositoryInterface;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -68,7 +70,8 @@ class TemplateReviewerAssignmentService
                 $uniqueUserIds,
                 array_keys($uniqueUserIds)
             );
-            $this->templateRepository->syncTemplateReviewers($templateId, $reviewerData);
+            $previous = $this->templateRepository->syncTemplateReviewers($templateId, $reviewerData);
+            $this->auditChange($templateId, (string) Auth::id(), 'template_reviewers', $previous, $reviewerData);
         });
     }
 
@@ -97,8 +100,25 @@ class TemplateReviewerAssignmentService
                 $uniqueUserIds,
                 array_keys($uniqueUserIds)
             );
-            $this->templateRepository->syncDocumentReviewers($templateId, $reviewerData);
+            $previous = $this->templateRepository->syncDocumentReviewers($templateId, $reviewerData);
+            $this->auditChange($templateId, (string) Auth::id(), 'document_reviewers', $previous, $reviewerData);
         });
+    }
+
+    /**
+     * Deja constancia de quién cambió a los validadores. Las filas se sustituyen en bloque, sin
+     * pasar por los observers.
+     *
+     * @param  'template_reviewers'|'document_reviewers'  $list
+     * @param  list<array{user_id: string, stage: int}>  $previous
+     * @param  list<array{user_id: string, stage: int, status?: string}>  $current
+     */
+    public function auditChange(string $templateId, string $actorId, string $list, array $previous, array $current): void
+    {
+        $current = array_map(static fn (array $r): array => ['user_id' => $r['user_id'], 'stage' => $r['stage']], $current);
+        if ($previous !== $current) {
+            TemplateReviewersChanged::dispatch($templateId, $actorId, $list, $previous, $current);
+        }
     }
 
     /**

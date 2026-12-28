@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Events\TemplateReviewersChanged;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -17,9 +18,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * documento desde la plantilla. El `stage` fija el orden en validación secuencial.
  *
  * NOTA: NO se ata observer aquí — Eloquent no soporta nativamente PK
- * compuestas y los events.created/updated rompen el flow. Tabla M2N de
- * pivote sin identidad propia → la auditoría relevante se cubre con el
- * observer de Template (que orquesta los reviewers via TemplateService).
+ * compuestas y los events.created/updated rompen el flow. Los cambios los
+ * audita {@see TemplateReviewersChanged}, con la lista entera.
  */
 #[Table(keyType: 'string', incrementing: false)]
 #[Fillable([

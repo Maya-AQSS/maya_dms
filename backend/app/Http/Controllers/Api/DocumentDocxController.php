@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Events\DocumentDownloaded;
 use App\Http\Controllers\Controller;
 use App\Repositories\Contracts\DocumentRepositoryInterface;
 use App\Services\Contracts\DocumentServiceInterface;
@@ -40,6 +41,15 @@ final class DocumentDocxController extends Controller
 
         $published = $this->documentService->publishedVersionServedTo($request->user(), $documentModel);
         $export = $this->docxExportService->exportToDocx($document, $published?->snapshot_data);
+        DocumentDownloaded::dispatch(
+            $document,
+            (string) $request->user()?->getAuthIdentifier(),
+            'docx',
+            $published?->id,
+            $published?->version_number,
+            $request->ip(),
+            $request->userAgent(),
+        );
 
         return response($export['bin'], 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

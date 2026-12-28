@@ -11,6 +11,7 @@ use App\DTOs\Templates\TemplateRenderDto;
 use App\Enums\BlockType;
 use App\Models\Template;
 use App\Models\TemplateBlock;
+use App\Models\TemplateDocumentReviewer;
 use App\Models\TemplateReviewer;
 use App\Policies\TemplatePolicy;
 use App\Repositories\Contracts\TemplateRepositoryInterface;
@@ -20,6 +21,7 @@ use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
@@ -784,10 +786,12 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
      * Sincroniza revisores de plantilla via relación (forceDelete old, create new).
      *
      * @param  array<int, array{user_id: string, stage: int}>  $reviewerData
+     * @return list<array{user_id: string, stage: int}> Los que había.
      */
-    public function syncTemplateReviewers(string $templateId, array $reviewerData): void
+    public function syncTemplateReviewers(string $templateId, array $reviewerData): array
     {
         $template = $this->findOrFail($templateId);
+        $previous = $this->assignedReviewers($template->reviewers());
         $template->reviewers()->withTrashed()->forceDelete();
 
         foreach ($reviewerData as $reviewer) {
@@ -796,16 +800,20 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
                 'stage' => $reviewer['stage'],
             ]);
         }
+
+        return $previous;
     }
 
     /**
      * Sincroniza revisores de documentos via relación (delete old, create new).
      *
      * @param  array<int, array{user_id: string, stage: int}>  $reviewerData
+     * @return list<array{user_id: string, stage: int}> Los que había.
      */
-    public function syncDocumentReviewers(string $templateId, array $reviewerData): void
+    public function syncDocumentReviewers(string $templateId, array $reviewerData): array
     {
         $template = $this->findOrFail($templateId);
+        $previous = $this->assignedReviewers($template->documentReviewers());
         $template->documentReviewers()->delete();
 
         foreach ($reviewerData as $reviewer) {
@@ -814,6 +822,19 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
                 'stage' => $reviewer['stage'],
             ]);
         }
+
+        return $previous;
+    }
+
+    /**
+     * @param  HasMany<TemplateReviewer, Template>|HasMany<TemplateDocumentReviewer, Template>  $reviewers
+     * @return list<array{user_id: string, stage: int}>
+     */
+    private function assignedReviewers(HasMany $reviewers): array
+    {
+        return $reviewers->orderBy('stage')->orderBy('user_id')->get()
+            ->map(fn (TemplateReviewer|TemplateDocumentReviewer $r): array => ['user_id' => (string) $r->user_id, 'stage' => (int) $r->stage])
+            ->all();
     }
 
     /**
