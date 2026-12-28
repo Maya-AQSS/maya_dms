@@ -2,15 +2,13 @@
 
 declare(strict_types=1);
 
-use App\Models\UserFdw;
 use App\Repositories\Eloquent\UserProfileRepository;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Escenario 1 (Consulta filtrada por usuario):
- *   Verifica que findById SIEMPRE filtre por user_id.
+ * Escenario 1 (Consulta filtrada por usuario): en
+ *   tests/Feature/Repositories/UserProfileRepositoryFindByIdTest.php, contra la base.
  *
  * Escenario 4 (Prohibición de JOIN sin filtro):
  *   Verifica que findTeamsByUserId SIEMPRE incluya filtro de user_id en el JOIN.
@@ -19,37 +17,6 @@ uses(TestCase::class);
 
 beforeEach(function () {
     $this->repository = new UserProfileRepository;
-});
-
-it('findById runs inside transaction with SET LOCAL statement_timeout and filters by user id', function () {
-    DB::shouldReceive('transaction')
-        ->once()
-        ->andReturnUsing(function ($callback) {
-            return $callback();
-        });
-
-    DB::shouldReceive('statement')
-        ->once()
-        ->with('SET LOCAL statement_timeout = 500');
-
-    $mockModel = Mockery::mock('overload:'.UserFdw::class);
-
-    $mockBuilder = Mockery::mock(Builder::class);
-    $mockBuilder->shouldReceive('where')
-        ->once()
-        ->with('id', '=', 'user-123')
-        ->andReturnSelf();
-    $mockBuilder->shouldReceive('first')
-        ->once()
-        ->andReturnNull();
-
-    $mockModel->shouldReceive('query')
-        ->once()
-        ->andReturn($mockBuilder);
-
-    $result = $this->repository->findById('user-123');
-
-    expect($result)->toBeNull();
 });
 
 it('findTeamsByUserId always includes user_id filter in JOIN', function () {
