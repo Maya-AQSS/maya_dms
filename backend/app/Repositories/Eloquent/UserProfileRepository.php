@@ -6,6 +6,7 @@ namespace App\Repositories\Eloquent;
 
 use App\Models\UserFdw;
 use App\Repositories\Contracts\UserProfileRepositoryInterface;
+use App\Support\StatementTimeout;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 class UserProfileRepository implements UserProfileRepositoryInterface
 {
     /**
-     * Timeout en milisegundos para la consulta FDW.
+     * Timeout en milisegundos de cada consulta FDW.
      * Si se excede, se lanza QueryException y el servicio usa fallback JWT.
      */
     private const STATEMENT_TIMEOUT_MS = 500;
@@ -28,9 +29,7 @@ class UserProfileRepository implements UserProfileRepositoryInterface
      */
     public function findById(string $userId): ?array
     {
-        return DB::transaction(function () use ($userId) {
-            DB::statement(sprintf('SET LOCAL statement_timeout = %d', self::STATEMENT_TIMEOUT_MS));
-
+        return StatementTimeout::run(self::STATEMENT_TIMEOUT_MS, function () use ($userId): ?array {
             $user = UserFdw::query()
                 ->where('id', '=', $userId)
                 ->first();
@@ -55,12 +54,7 @@ class UserProfileRepository implements UserProfileRepositoryInterface
      */
     public function findStudyTypeIdsByUserId(string $userId): array
     {
-        return DB::table('user_study_types')
-            ->where('user_id', '=', $userId)
-            ->pluck('study_type_id')
-            ->map(static fn ($id) => (string) $id)
-            ->values()
-            ->all();
+        return $this->assignedIds('user_study_types', 'study_type_id', $userId);
     }
 
     /**
@@ -71,12 +65,7 @@ class UserProfileRepository implements UserProfileRepositoryInterface
      */
     public function findStudyIdsByUserId(string $userId): array
     {
-        return DB::table('user_studies')
-            ->where('user_id', '=', $userId)
-            ->pluck('study_id')
-            ->map(static fn ($id) => (string) $id)
-            ->values()
-            ->all();
+        return $this->assignedIds('user_studies', 'study_id', $userId);
     }
 
     /**
@@ -87,12 +76,7 @@ class UserProfileRepository implements UserProfileRepositoryInterface
      */
     public function findModuleIdsByUserId(string $userId): array
     {
-        return DB::table('user_course_modules')
-            ->where('user_id', '=', $userId)
-            ->pluck('module_id')
-            ->map(static fn ($id) => (string) $id)
-            ->values()
-            ->all();
+        return $this->assignedIds('user_course_modules', 'module_id', $userId);
     }
 
     /**
@@ -110,7 +94,7 @@ class UserProfileRepository implements UserProfileRepositoryInterface
             $query->join('teams', 'teams.id', '=', 'team_members.team_id');
         }
 
-        return $query
+        $query
             ->where('team_members.user_id', '=', $userId)
             ->whereNull('teams.deleted_at')
             ->select([
@@ -119,8 +103,9 @@ class UserProfileRepository implements UserProfileRepositoryInterface
                 'teams.description',
                 'team_members.role',
                 'teams.is_department',
-            ])
-            ->get()
+            ]);
+
+        return StatementTimeout::run(self::STATEMENT_TIMEOUT_MS, static fn () => $query->get())
             ->map(static fn ($row) => [
                 'id' => (string) $row->id,
                 'name' => (string) $row->name,
@@ -128,6 +113,17 @@ class UserProfileRepository implements UserProfileRepositoryInterface
                 'role' => (string) $row->role,
                 'is_department' => (bool) ($row->is_department ?? false),
             ])
+            ->values()
+            ->all();
+    }
+
+    /** @return list<string> */
+    private function assignedIds(string $table, string $column, string $userId): array
+    {
+        return StatementTimeout::run(self::STATEMENT_TIMEOUT_MS, static fn () => DB::table($table)
+            ->where('user_id', '=', $userId)
+            ->pluck($column))
+            ->map(static fn ($id) => (string) $id)
             ->values()
             ->all();
     }

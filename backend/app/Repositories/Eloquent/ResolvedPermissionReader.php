@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories\Eloquent;
 
 use App\Repositories\Contracts\ResolvedPermissionReaderInterface;
+use App\Support\StatementTimeout;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -31,6 +32,9 @@ class ResolvedPermissionReader implements ResolvedPermissionReaderInterface
 
     private const VIEW_NAME = 'user_resolved_permissions';
 
+    /** Más holgado que el del perfil: sin permisos, la petición se deniega. */
+    private const STATEMENT_TIMEOUT_MS = 2000;
+
     /**
      * @return list<string>
      */
@@ -56,10 +60,10 @@ class ResolvedPermissionReader implements ResolvedPermissionReaderInterface
         // FDW puede fallar (auth DB inaccesible, mapping mal configurado, …).
         // Degradación silenciosa: log + permisos vacíos en lugar de 500 en /me.
         try {
-            $slugs = DB::table(self::VIEW_NAME)
+            $slugs = StatementTimeout::run(self::STATEMENT_TIMEOUT_MS, static fn () => DB::table(self::VIEW_NAME)
                 ->where('user_id', '=', $userId)
                 ->orderBy('permission_slug')
-                ->pluck('permission_slug')
+                ->pluck('permission_slug'))
                 ->unique()
                 ->values()
                 ->all();
