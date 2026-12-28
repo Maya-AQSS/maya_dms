@@ -12,8 +12,9 @@ interface ScheduledNotificationRule
      * Evalúa la regla con los parámetros configurados en el dashboard y publica
      * notificaciones según corresponda.
      *
-     * Un fallo que afecte a la regla entera (consulta, configuración) se lanza: el comando
-     * lo registra y no la da por ejecutada. El de un destinatario se registra y se sigue.
+     * Un fallo que afecte a la regla entera (consulta, configuración, ningún aviso enviado) se
+     * lanza: el comando lo registra y no la da por ejecutada. El de un destinatario se registra
+     * y se sigue.
      *
      * @param  array<string, mixed>  $params  Parámetros de la regla (umbral, días, ...)
      * @param  string  $severity  Severidad configurada para la regla

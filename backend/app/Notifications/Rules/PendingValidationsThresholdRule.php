@@ -21,6 +21,7 @@ final class PendingValidationsThresholdRule implements ScheduledNotificationRule
     public function evaluate(NotificationPublisher $publisher, array $params, string $severity, ?array $conditions = null): int
     {
         $count = 0;
+        $failure = null;
         $threshold = (int) ($params['threshold'] ?? config('dms.pending_validations_threshold', 10));
 
         $reviewers = $this->documentRepository->reviewersWithPendingReviewsAbove($threshold);
@@ -43,12 +44,18 @@ final class PendingValidationsThresholdRule implements ScheduledNotificationRule
 
                 $count++;
             } catch (\Throwable $e) {
+                $failure = $e;
                 Log::warning('notifications.pending_validations.reviewer_processing_failed', [
                     'reviewer_id' => $reviewer->reviewerId,
                     'error' => strtok($e->getMessage(), "\n"),
                     'exception' => $e,
                 ]);
             }
+        }
+
+        // Si no ha salido ninguno, la regla no cuenta como ejecutada.
+        if ($count === 0 && $failure !== null) {
+            throw $failure;
         }
 
         return $count;

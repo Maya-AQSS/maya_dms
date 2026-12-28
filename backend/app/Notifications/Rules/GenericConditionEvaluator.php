@@ -52,6 +52,7 @@ final class GenericConditionEvaluator implements ScheduledNotificationRule
         }
 
         $count = 0;
+        $failure = null;
 
         if ($recipientCol !== null) {
             foreach ($rows as $row) {
@@ -74,6 +75,7 @@ final class GenericConditionEvaluator implements ScheduledNotificationRule
                     );
                     $count++;
                 } catch (\Throwable $e) {
+                    $failure = $e;
                     Log::warning('notifications.generic_condition.publish_failed', [
                         'recipient_id' => $recipientId,
                         'error' => strtok($e->getMessage(), "\n"),
@@ -97,11 +99,17 @@ final class GenericConditionEvaluator implements ScheduledNotificationRule
                 );
                 $count = 1;
             } catch (\Throwable $e) {
+                $failure = $e;
                 Log::error('notifications.generic_condition.publish_aggregate_failed', [
                     'error' => strtok($e->getMessage(), "\n"),
                     'exception' => $e,
                 ]);
             }
+        }
+
+        // Si no ha salido ninguno, la regla no cuenta como ejecutada.
+        if ($count === 0 && $failure !== null) {
+            throw $failure;
         }
 
         return $count;

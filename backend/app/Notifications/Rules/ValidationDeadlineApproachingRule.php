@@ -23,6 +23,7 @@ final class ValidationDeadlineApproachingRule implements ScheduledNotificationRu
     public function evaluate(NotificationPublisher $publisher, array $params, string $severity, ?array $conditions = null): int
     {
         $count = 0;
+        $failure = null;
         $days = (int) ($params['days'] ?? self::DAYS_THRESHOLD);
 
         $documents = $this->documentRepository->findApproachingDeadline($days);
@@ -47,12 +48,18 @@ final class ValidationDeadlineApproachingRule implements ScheduledNotificationRu
 
                 $count++;
             } catch (\Throwable $e) {
+                $failure = $e;
                 Log::warning('notifications.validation_deadline.document_processing_failed', [
                     'document_id' => $doc->documentId,
                     'error' => strtok($e->getMessage(), "\n"),
                     'exception' => $e,
                 ]);
             }
+        }
+
+        // Si no ha salido ninguno, la regla no cuenta como ejecutada.
+        if ($count === 0 && $failure !== null) {
+            throw $failure;
         }
 
         return $count;

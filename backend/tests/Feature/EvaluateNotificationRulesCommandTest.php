@@ -220,3 +220,45 @@ it('leaves a trace of the rules it will never run', function (string $evaluator,
     'cron mal escrito' => ['dms.pending_validations_threshold', '0 7 * *', 'notifications.rule_invalid_cron'],
     'evaluador desconocido' => ['dms.no_existe', '0 7 * * *', 'notifications.rule_without_evaluator'],
 ]);
+
+it('does not count a rule as executed when no notification could be sent', function (string $evaluator, array $params, ?array $conditions) {
+    makeRuleDocument(['delivery_deadline' => '2026-03-13 00:00:00', 'status' => 'in_review']);
+    foreach (Document::query()->withoutGlobalScopes()->pluck('id') as $documentId) {
+        foreach (['revisor-1', 'revisor-2'] as $reviewerId) {
+            DocumentReview::query()->forceCreate([
+                'id' => (string) Str::uuid(), 'document_id' => $documentId, 'reviewer_id' => $reviewerId, 'stage' => 1, 'status' => 'pending',
+            ]);
+        }
+    }
+    TemplateReviewer::query()->forceCreate([
+        'id' => (string) Str::uuid(), 'template_id' => $this->templateId, 'user_id' => 'revisor-1', 'stage' => 1, 'status' => 'pending',
+    ]);
+    activateNotificationRule(5, $evaluator, $params, 'gravisima', $conditions);
+
+    $this->artisan('notifications:evaluate-rules')->assertFailed();
+    expect(NotificationRuleRun::query()->count())->toBe(0);
+
+    DB::table('notification_rules')->where('id', 5)->update(['severity' => 'low']);
+    $this->artisan('notifications:evaluate-rules')->assertSuccessful();
+    expect(NotificationRuleRun::query()->pluck('rule_id')->all())->toBe([5])
+        ->and($this->transport->payloads)->not->toBe([]);
+})->with([
+    'plazos' => ['dms.validation_deadline_approaching', ['days' => 7], null],
+    'validaciones pendientes' => ['dms.pending_validations_threshold', ['threshold' => 0], null],
+    'condición, por destinatario' => ['dms.generic_condition', ['recipient_column' => 'user_id'], ['logic' => 'AND', 'items' => [['table' => 'template_reviewers', 'field' => 'stage', 'op' => 'eq', 'value' => 1]]]],
+    'condición, en conjunto' => ['dms.generic_condition', [], ['logic' => 'AND', 'items' => [['table' => 'template_reviewers', 'field' => 'stage', 'op' => 'eq', 'value' => 1]]]],
+]);
+
+it('counts a rule as executed when at least one notification was sent', function () {
+    activateNotificationRule(6, 'dms.validation_deadline_approaching', ['days' => 7], 'low');
+    makeRuleDocument(['owner_id' => 'falla', 'delivery_deadline' => '2026-03-13 00:00:00']);
+    makeRuleDocument(['owner_id' => 'recibe', 'delivery_deadline' => '2026-03-13 00:00:00']);
+    $sent = [];
+    $this->mock(NotificationPublisher::class)->shouldReceive('send')->andReturnUsing(function (string $type, ?string $recipientId) use (&$sent): void {
+        $recipientId === 'falla' ? throw new RuntimeException('no llega') : $sent[] = $recipientId;
+    });
+
+    $this->artisan('notifications:evaluate-rules')->assertSuccessful();
+
+    expect($sent)->toBe(['recibe'])->and(NotificationRuleRun::query()->pluck('rule_id')->all())->toBe([6]);
+});
