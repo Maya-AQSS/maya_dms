@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Support;
 
+use App\Services\MediaAssetResolver;
 use App\Support\WeasyPrintRunner;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -16,6 +20,8 @@ use Tests\TestCase;
  */
 final class WeasyPrintRunnerTest extends TestCase
 {
+    private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
     // ── Happy path: stdout ────────────────────────────────────────────────────
 
     public function test_run_returns_pdf_bytes_from_stdout(): void
@@ -24,7 +30,7 @@ final class WeasyPrintRunnerTest extends TestCase
             '*' => Process::result(output: '%PDF-1.7 bytes'),
         ]);
 
-        $runner = new WeasyPrintRunner;
+        $runner = app(WeasyPrintRunner::class);
         $result = $runner->run('<html/>', 60);
 
         // Process::result() appends \n in the fake; assertContains is consistent
@@ -38,11 +44,11 @@ final class WeasyPrintRunnerTest extends TestCase
             '*' => Process::result(output: '%PDF-ok'),
         ]);
 
-        $runner = new WeasyPrintRunner;
+        $runner = app(WeasyPrintRunner::class);
         $runner->run('<p>Hola</p>', 60);
 
         Process::assertRan(function ($process): bool {
-            return $process->input === '<p>Hola</p>';
+            return stream_get_contents($process->input, offset: 0) === '<p>Hola</p>';
         });
     }
 
@@ -52,7 +58,7 @@ final class WeasyPrintRunnerTest extends TestCase
             '*' => Process::result(output: '%PDF-ok'),
         ]);
 
-        $runner = new WeasyPrintRunner;
+        $runner = app(WeasyPrintRunner::class);
         $runner->run('<html/>', 60);
 
         Process::assertRan(function ($process): bool {
@@ -67,6 +73,49 @@ final class WeasyPrintRunnerTest extends TestCase
         });
     }
 
+    public function test_run_leaves_weasyprint_without_files_or_network(): void
+    {
+        Process::fake(['*' => Process::result(output: '%PDF-ok')]);
+
+        app(WeasyPrintRunner::class)->run('<html/>', 60);
+
+        Process::assertRan(function ($process): bool {
+            $flag = array_search('--allowed-protocols', $process->command, true);
+
+            return $flag !== false && $process->command[$flag + 1] === 'data';
+        });
+    }
+
+    public function test_run_embeds_theme_images(): void
+    {
+        Storage::fake('media');
+        $path = 'themes/'.Str::uuid().'/'.Str::uuid();
+        Storage::disk('media')->put($path, base64_decode(self::PNG));
+        Process::fake(['*' => Process::result(output: '%PDF-ok')]);
+
+        app(WeasyPrintRunner::class)->run('<img src="'.MediaAssetResolver::resolve($path, false).'" alt="logo">', 60);
+
+        Process::assertRan(fn ($process): bool => stream_get_contents($process->input, offset: 0)
+            === '<img src="data:image/png;base64,'.self::PNG.'" alt="logo">');
+    }
+
+    public function test_run_logs_the_resources_weasyprint_could_not_load(): void
+    {
+        Log::spy();
+        Process::fake(['*' => Process::result(
+            output: '%PDF-ok',
+            errorOutput: "WARNING: Ignored `box-shadow:none`, unknown property.\nERROR: Failed to load image at 'https://ejemplo.test/a.png'",
+        )]);
+
+        app(WeasyPrintRunner::class)->run('<html/>', 60, '-', 'para documento abc');
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(
+            fn (string $message, array $context): bool => $message === 'render.weasyprint_errors'
+                && $context['context'] === 'para documento abc'
+                && $context['errors'] === ["ERROR: Failed to load image at 'https://ejemplo.test/a.png'"],
+        );
+    }
+
     // ── Timeout parametrization ───────────────────────────────────────────────
 
     public function test_run_respects_custom_timeout(): void
@@ -75,7 +124,7 @@ final class WeasyPrintRunnerTest extends TestCase
             '*' => Process::result(output: '%PDF-ok'),
         ]);
 
-        $runner = new WeasyPrintRunner;
+        $runner = app(WeasyPrintRunner::class);
         $runner->run('<html/>', 30);
 
         Process::assertRan(function ($process): bool {
@@ -89,7 +138,7 @@ final class WeasyPrintRunnerTest extends TestCase
             '*' => Process::result(output: '%PDF-ok'),
         ]);
 
-        $runner = new WeasyPrintRunner;
+        $runner = app(WeasyPrintRunner::class);
         $runner->run('<html/>', 60);
 
         Process::assertRan(function ($process): bool {
@@ -105,7 +154,7 @@ final class WeasyPrintRunnerTest extends TestCase
             '*' => Process::result(output: '%PDF-ok'),
         ]);
 
-        $runner = new WeasyPrintRunner;
+        $runner = app(WeasyPrintRunner::class);
         $runner->run('<html/>', 60);
 
         Process::assertRan(function ($process): bool {
@@ -122,7 +171,7 @@ final class WeasyPrintRunnerTest extends TestCase
             '*' => Process::result(output: ''),
         ]);
 
-        $runner = new WeasyPrintRunner;
+        $runner = app(WeasyPrintRunner::class);
         $result = $runner->run('<html/>', 60, '/tmp/out.pdf');
 
         $this->assertSame('', $result);
@@ -134,7 +183,7 @@ final class WeasyPrintRunnerTest extends TestCase
             '*' => Process::result(output: ''),
         ]);
 
-        $runner = new WeasyPrintRunner;
+        $runner = app(WeasyPrintRunner::class);
         $runner->run('<html/>', 60, '/tmp/out.pdf');
 
         Process::assertRan(function ($process): bool {
@@ -154,7 +203,7 @@ final class WeasyPrintRunnerTest extends TestCase
 
         $this->expectException(RuntimeException::class);
 
-        $runner = new WeasyPrintRunner;
+        $runner = app(WeasyPrintRunner::class);
         $runner->run('<html/>', 60);
     }
 
@@ -164,7 +213,7 @@ final class WeasyPrintRunnerTest extends TestCase
             '*' => Process::result(output: '', exitCode: 1, errorOutput: 'stderr output'),
         ]);
 
-        $runner = new WeasyPrintRunner;
+        $runner = app(WeasyPrintRunner::class);
 
         try {
             $runner->run('<html/>', 60, '-', 'plantilla abc-123');
@@ -181,7 +230,7 @@ final class WeasyPrintRunnerTest extends TestCase
             '*' => Process::result(output: '', exitCode: 1, errorOutput: 'stderr output'),
         ]);
 
-        $runner = new WeasyPrintRunner;
+        $runner = app(WeasyPrintRunner::class);
 
         try {
             $runner->run('<html/>', 60);
@@ -199,7 +248,7 @@ final class WeasyPrintRunnerTest extends TestCase
             '*' => Process::result(output: '%PDF-empty'),
         ]);
 
-        $runner = new WeasyPrintRunner;
+        $runner = app(WeasyPrintRunner::class);
         $result = $runner->run('', 60);
 
         $this->assertStringContainsString('%PDF-empty', $result);
@@ -214,7 +263,7 @@ final class WeasyPrintRunnerTest extends TestCase
             '*' => Process::result(output: $marker),
         ]);
 
-        $runner = new WeasyPrintRunner;
+        $runner = app(WeasyPrintRunner::class);
         $result = $runner->run('<html/>', 60);
 
         $this->assertStringContainsString($marker, $result);
