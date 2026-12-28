@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories\Contracts;
 
 use App\Models\Comment;
+use DateTimeInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -63,12 +64,6 @@ interface CommentRepositoryInterface
     public function findWithoutScopesById(string $id): ?Comment;
 
     /**
-     * Indica si el usuario es autor del comentario o propietario/creador
-     * del documento padre. Usado para control de acceso al historial de auditoría.
-     */
-    public function isAuthorOrDocumentOwner(string $commentId, string $userId): bool;
-
-    /**
      * Indica si existe un bloque de plantilla para una plantilla.
      */
     public function existsTemplateBlockForTemplate(string $blockId, string $templateId): bool;
@@ -88,15 +83,13 @@ interface CommentRepositoryInterface
     public function existsForCommentable(string $commentableType, string $commentableId): bool;
 
     /**
-     * Indica si el autor indicado tiene al menos un comentario activo (no eliminado) sobre
-     * el recurso comentable. Ignora los scopes globales del modelo para que funcione
-     * también en contextos donde el usuario no es el autenticado actual.
-     *
-     * Semántica exacta: withoutGlobalScopes + author_id + whereNull('deleted_at').
+     * Indica si el autor tiene, desde esa fecha, algún comentario sin borrar en el recurso,
+     * lo vea o no el usuario actual.
      */
     public function authorHasActiveCommentOnCommentable(
         string $commentableType,
         string $commentableId,
         string $authorId,
+        DateTimeInterface $since,
     ): bool;
 }

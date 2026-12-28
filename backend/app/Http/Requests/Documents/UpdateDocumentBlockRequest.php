@@ -29,7 +29,8 @@ class UpdateDocumentBlockRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'content' => ['present'],
+            // Nodos del editor o la configuración de una portada o un índice; el tamaño lo limita PHP.
+            'content' => ['present', 'nullable', 'array'],
         ];
     }
 

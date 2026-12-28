@@ -48,7 +48,7 @@ class ListTemplatesRequest extends PaginatedFilterRequest
             'module_id' => ['nullable', 'string', 'max:255'],
             'team_id' => ['nullable', 'uuid', 'exists:teams,id'],
             'usable_for_documents' => ['nullable', 'boolean'],
-            'favorite_ids' => ['nullable', 'string', 'max:4000'],
+            'favorite_ids' => $this->favoriteIdsRules(),
         ];
     }
 

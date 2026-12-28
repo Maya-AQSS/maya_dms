@@ -137,7 +137,6 @@ return [
 
     'blocks' => [
         'complete_editable' => 'You must complete all editable blocks before submitting for review.',
-        'edit_modifiable' => 'You must edit all modifiable blocks before submitting for review.',
     ],
 
     'document' => [
@@ -179,6 +178,7 @@ return [
     ],
 
     'process' => [
+        'cycle' => 'The parent process cannot be one of its own subprocesses.',
         'mismatch' => 'The process does not match the template selected for the module.',
     ],
 

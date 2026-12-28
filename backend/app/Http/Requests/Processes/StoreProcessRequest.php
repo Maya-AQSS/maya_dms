@@ -7,6 +7,7 @@ namespace App\Http\Requests\Processes;
 use App\DTOs\Processes\CreateProcessDto;
 use App\Models\Process;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreProcessRequest extends FormRequest
 {
@@ -25,9 +26,9 @@ class StoreProcessRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'alias' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'process_parent_id' => ['nullable', 'uuid', 'exists:processes,id'],
+            'process_parent_id' => ['nullable', 'uuid', Rule::exists('processes', 'id')->withoutTrashed()],
             'color' => ['nullable', 'string', 'max:7', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-            'icon' => ['nullable', 'string', 'max:100'],
+            'icon' => ['nullable', 'string', 'max:40'],
         ];
     }
 

@@ -137,7 +137,6 @@ return [
 
     'blocks' => [
         'complete_editable' => 'Has de completar tots els blocs editables abans d\'enviar a revisió.',
-        'edit_modifiable' => 'Has d\'editar tots els blocs modificables abans d\'enviar a revisió.',
     ],
 
     'document' => [
@@ -179,6 +178,7 @@ return [
     ],
 
     'process' => [
+        'cycle' => 'El procés superior no pot ser un dels que pengen d\'este.',
         'mismatch' => 'El procés no correspon a la plantilla seleccionada per al mòdul.',
     ],
 

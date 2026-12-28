@@ -137,7 +137,6 @@ return [
 
     'blocks' => [
         'complete_editable' => 'Debes completar todos los bloques editables antes de enviar a revisión.',
-        'edit_modifiable' => 'Debes editar todos los bloques modificables antes de enviar a revisión.',
     ],
 
     'document' => [
@@ -179,6 +178,7 @@ return [
     ],
 
     'process' => [
+        'cycle' => 'El proceso superior no puede ser uno de los que cuelgan de este.',
         'mismatch' => 'El proceso no corresponde a la plantilla seleccionada para el módulo.',
     ],
 

@@ -117,6 +117,8 @@ class UpdateTemplateRequest extends FormRequest
                 return;
             }
 
+            $this->validateResultingScope($v);
+
             $template = $this->resolveTemplate();
             $templateDeadline = $this->has('delivery_deadline')
                 ? $this->input('delivery_deadline')
@@ -177,6 +179,45 @@ class UpdateTemplateRequest extends FormRequest
             createdBy: $this->input('created_by'),
             setCreatedBy: $this->has('created_by'),
         );
+    }
+
+    /**
+     * Las reglas miran cada campo enviado, pero cambiar solo la visibilidad también cambia a quién
+     * llega la plantilla: se comprueba el ámbito con el que quedaría.
+     */
+    private function validateResultingScope(Validator $validator): void
+    {
+        $level = TemplateVisibilityLevel::tryFrom($this->effectiveVisibilityLevel());
+        $field = match ($level) {
+            TemplateVisibilityLevel::StudyType => 'study_type_id',
+            TemplateVisibilityLevel::Study => 'study_id',
+            TemplateVisibilityLevel::Module => 'module_id',
+            TemplateVisibilityLevel::Team => 'team_id',
+            default => null,
+        };
+        if ($field === null || ! $this->hasAny(['visibility_level', $field])) {
+            return;
+        }
+
+        $template = $this->resolveTemplate();
+        $current = $template->{$field};
+        $resulting = $this->has($field) ? $this->input($field) : $current;
+        if ($level === $template->visibility_level && $resulting === $current && $current !== null) {
+            return;
+        }
+
+        $user = $this->user();
+        $error = match (true) {
+            $resulting === null || $resulting === '' => __('validation.required', ['attribute' => str_replace('_', ' ', $field)]),
+            $field === 'study_type_id' && ! in_array($resulting, $user->studyTypeIds, true) => 'El tipo de estudio indicado no pertenece a tu contexto académico.',
+            $field === 'study_id' && ! in_array($resulting, $user->studyIds, true) => 'El estudio indicado no pertenece a tu contexto académico.',
+            $field === 'module_id' && ! in_array($resulting, $user->moduleIds, true) => 'El módulo indicado no pertenece a tu contexto académico.',
+            $field === 'team_id' && ! app(TeamReadRepositoryInterface::class)->isMember($resulting, (string) $user->getAuthIdentifier()) => 'No eres miembro del equipo indicado.',
+            default => null,
+        };
+        if ($error !== null) {
+            $validator->errors()->add($field, $error);
+        }
     }
 
     private function effectiveVisibilityLevel(): string
