@@ -6,10 +6,12 @@ namespace App\Services;
 
 use App\DTOs\Media\UploadedMediaDto;
 use App\Services\Contracts\ThemeImageServiceInterface;
+use App\Support\MediaType;
 use App\Support\Svg\ThemeSvgAllowedAttributes;
 use App\Support\Svg\ThemeSvgAllowedTags;
 use enshrined\svgSanitize\Sanitizer;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -17,6 +19,13 @@ use League\Flysystem\FilesystemException;
 
 class ThemeImageService extends MediaUploadService implements ThemeImageServiceInterface
 {
+    private const MAX_BYTES = 10 * 1024 * 1024;
+
+    /** Illustrator declara una decena de espacios de nombres. */
+    private const MAX_ENTITIES = 50;
+
+    private const RASTER = ['image/png', 'image/jpeg', 'image/webp'];
+
     protected function scopePrefix(): string
     {
         return 'themes';
@@ -26,32 +35,16 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
     // el FormRequest + content-type en la ingesta remota).
 
     /**
-     * DMS-B10b: los SVG se sanean con un allowlist (enshrined/svg-sanitize) en
-     * {@see sanitizeContent} y se persiste la versión limpia — en lugar del
-     * blocklist anterior, que era frágil ante vectores no enumerados. Aquí solo
-     * detectamos que el XML del SVG sea parseable (sanitize() falla en XML roto).
-     * PNG/JPEG/WEBP pasan sin inspección (magic bytes ya validados por el FormRequest).
-     * El MediaController además sirve cualquier SVG como attachment con CSP estricta.
-     */
-    protected function looksLikeSvg(string $content): bool
-    {
-        $head = ltrim(substr($content, 0, 512));
-
-        return $head !== ''
-            && (str_starts_with($head, '<?xml')
-                || stripos($head, '<svg') !== false);
-    }
-
-    /**
-     * Saneado allowlist del SVG: elimina scripts, handlers de eventos,
-     * referencias remotas y cualquier elemento/atributo fuera de la allowlist.
-     * Devuelve el SVG limpio (lo que se persiste). Rechaza solo XML no parseable.
+     * Devuelve lo que se persiste. Un PNG, JPEG o WebP reconocido por su contenido
+     * pasa tal cual; todo lo demás se trata como SVG y sale del saneador allowlist
+     * (enshrined/svg-sanitize), que elimina scripts, manejadores de eventos y
+     * referencias remotas, y rechaza lo que no sea un SVG.
      *
      * @throws ValidationException
      */
     protected function sanitizeContent(string $content): string
     {
-        if (! $this->looksLikeSvg($content)) {
+        if (in_array(MediaType::detect($content), self::RASTER, true)) {
             return $content;
         }
 
@@ -66,7 +59,9 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
         $clean = $sanitizer->sanitize($this->expandNamespaceEntities($content));
         if ($clean === false || trim($clean) === '') {
             throw ValidationException::withMessages([
-                'file' => __('validation.theme_image.svg_unsafe'),
+                'file' => stripos($content, '<svg') !== false
+                    ? __('validation.theme_image.svg_unsafe')
+                    : __('validation.theme_image.not_image'),
             ]);
         }
 
@@ -78,11 +73,16 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
      * saneador rechaza cualquier entidad. Se sustituyen aquí solo las `ns_*` cuyo
      * valor es una URL http(s) sin comillas ni marcado: el saneador ve después el
      * valor ya expandido y el resto de entidades se siguen rechazando.
+     *
+     * @throws ValidationException
      */
     private function expandNamespaceEntities(string $svg): string
     {
         if (preg_match('/<!DOCTYPE[^\[>]*\[(.*?)\]\s*>/s', $svg, $dtd) !== 1) {
             return $svg;
+        }
+        if (substr_count($dtd[1], '<!ENTITY') > self::MAX_ENTITIES) {
+            throw ValidationException::withMessages(['file' => __('validation.theme_image.svg_unsafe')]);
         }
 
         preg_match_all(
@@ -95,6 +95,15 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
         $replacements = [];
         foreach ($entities as [, $name, , $value]) {
             $replacements["&{$name};"] = $value;
+        }
+
+        // El tamaño se calcula antes de expandir: unos cientos de KB pueden dar cientos de MB.
+        $expandedBytes = strlen($svg);
+        foreach ($replacements as $reference => $value) {
+            $expandedBytes += substr_count($svg, $reference) * (strlen($value) - strlen($reference));
+        }
+        if ($expandedBytes > self::MAX_BYTES) {
+            throw ValidationException::withMessages(['file' => __('validation.theme_image.too_large')]);
         }
 
         return strtr($svg, $replacements);
@@ -154,11 +163,9 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
         // CURLOPT_RESOLVE. Si Http no usa curl (entornos de test con fake), la
         // opción se ignora silenciosamente — el fallback es la validación previa.
         $pinnedIp = $ips[0];
-        // Si la IP es IPv6, envolverla en corchetes para la cabecera Host implícita.
-        $resolveEntries = [
-            sprintf('%s:443:%s', $host, $pinnedIp),
-            sprintf('%s:80:%s', $host, $pinnedIp),
-        ];
+        // La entrada lleva el puerto real: cURL ignora las de otro puerto y volvería a resolver.
+        $port = $parsed['port'] ?? ($scheme === 'https' ? 443 : 80);
+        $resolveEntries = [sprintf('%s:%d:%s', $host, $port, $pinnedIp)];
 
         // Descargar con timeout corto y SIN seguir redirects: un 30x podría apuntar
         // a un host privado tras pasar la validación inicial.
@@ -179,6 +186,8 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Exception $e) {
+            Log::warning('theme_image.download_failed', ['theme_id' => $themeId, 'host' => $host, 'exception' => $e]);
+
             throw ValidationException::withMessages(['url' => __('validation.theme_image.download_failed')]);
         }
 
@@ -188,24 +197,24 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
             throw ValidationException::withMessages(['url' => __('validation.theme_image.not_image')]);
         }
 
-        // Validar tamaño (≤10MB).
-        $body = $response->body();
-        if (strlen($body) > 10 * 1024 * 1024) {
+        // Guzzle guarda en disco lo que pasa de 2 MB: el tamaño se mira antes de traerlo a memoria.
+        if ($response->toPsrResponse()->getBody()->getSize() > self::MAX_BYTES) {
             throw ValidationException::withMessages(['url' => __('validation.theme_image.too_large')]);
         }
 
-        // Sanea contenido SVG con el allowlist y persiste la versión limpia (las
-        // imágenes raster pasan sin tocar). DMS-B10b: cubre también la ingesta remota.
-        $body = $this->sanitizeContent($body);
+        $body = $this->sanitizeContent($response->body());
 
         // Almacenar. Con `throw => true` en el disco, un fallo de IO en NFS sale
         // como FilesystemException; lo traducimos a ValidationException para no
-        // filtrar el path interno en la respuesta de error.
+        // filtrar el path interno en la respuesta de error, y lo registramos porque
+        // Laravel no registra los errores de validación.
         $uuid = (string) Str::uuid();
         $path = "themes/{$themeId}/{$uuid}";
         try {
             Storage::disk('media')->put($path, $body);
         } catch (FilesystemException $e) {
+            report($e);
+
             throw ValidationException::withMessages(['url' => __('validation.theme_image.storage_failed')]);
         }
 

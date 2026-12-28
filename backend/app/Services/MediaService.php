@@ -67,14 +67,6 @@ class MediaService
     }
 
     /**
-     * Detect MIME type from file content.
-     */
-    public function detectMimeType(string $content): string
-    {
-        return (new \finfo(FILEINFO_MIME_TYPE))->buffer($content) ?: 'application/octet-stream';
-    }
-
-    /**
      * Build the storage path for a media file.
      */
     private function buildPath(?string $contextType, ?string $contextId, string $uuid): string
