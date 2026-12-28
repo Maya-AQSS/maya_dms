@@ -8,6 +8,8 @@ use App\Models\Document;
 use App\Models\JwtUser;
 use App\Services\Contracts\DocumentServiceInterface;
 use App\Support\DocumentAcademicContextMatcher;
+use App\Support\KnownAccess;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -66,35 +68,64 @@ class DocumentPolicy
      */
     public function view(JwtUser $user, Document $document): bool
     {
-        if ($user->canReadAll()) {
-            return true;
-        }
+        return $user->canReadAll()
+            || isset($this->visibleIds($user, collect([$document]))[(string) $document->getKey()]);
+    }
 
+    /**
+     * Los documentos del lote que puede ver el usuario, por id, sin contar `dms.admin.read`.
+     *
+     * @param  Collection<int, Document>  $documents
+     * @return array<string, true>
+     */
+    private function visibleIds(JwtUser $user, Collection $documents): array
+    {
         $userId = (string) $user->getAuthIdentifier();
+        $key = static fn (Document $document): string => (string) $document->getKey();
+        [$own, $others] = $documents->partition(fn (Document $document): bool => $this->isTitular($user, $document));
+        $visible = $own->map($key)->all();
+        $others = $others->filter(static fn (Document $document): bool => $key($document) !== '');
 
-        if ($this->isTitular($user, $document)) {
-            return true;
-        }
-
-        $documentId = $document->getKey();
-        if ($documentId !== null && $documentId !== ''
-            && $document->status === 'in_review'
-            && DB::table('document_reviews')
-                ->where('document_id', $documentId)
+        $inReview = $others->where('status', 'in_review')->map($key)->values()->all();
+        if ($inReview !== []) {
+            array_push($visible, ...DB::table('document_reviews')
+                ->whereIn('document_id', $inReview)
                 ->where('reviewer_id', $userId)
-                ->exists()) {
-            return true;
+                ->pluck('document_id'));
         }
 
-        if (! $user->hasPermission('document.show')) {
-            return false;
+        $pending = array_values(array_diff($others->map($key)->all(), $visible));
+        if ($pending !== [] && $user->hasPermission('document.show')) {
+            array_push($visible, ...Document::query()
+                ->withoutGlobalScope('user_access')
+                ->where(fn ($q) => Document::applyCatalogAccessFilter($q, $userId))
+                ->whereKey($pending)
+                ->pluck('documents.id'));
         }
 
-        return Document::query()
-            ->withoutGlobalScope('user_access')
-            ->where(fn ($q) => Document::applyCatalogAccessFilter($q, $userId))
-            ->whereKey($documentId)
-            ->exists();
+        return array_fill_keys($visible, true);
+    }
+
+    /**
+     * Para un listado: lo que piden {@see self::clone()}, {@see self::viewHistory()} y
+     * {@see self::attemptStartRevision()}, en unas pocas consultas para todas las filas.
+     * Requiere los metadatos de la última publicación ya adjuntos.
+     *
+     * @param  Collection<int, Document>  $documents
+     * @return array<string, KnownAccess> Por id de documento.
+     */
+    public function knownAccess(JwtUser $user, Collection $documents): array
+    {
+        $visible = $user->canReadAll() ? null : $this->visibleIds($user, $documents);
+        $inContext = DocumentAcademicContextMatcher::matchingIds($user, $documents);
+
+        return $documents->mapWithKeys(static fn (Document $document): array => [
+            (string) $document->getKey() => new KnownAccess(
+                isVisible: $visible === null || isset($visible[(string) $document->getKey()]),
+                isPublished: $document->presentation()->latestPublishedVersionId !== null,
+                isInAcademicContext: isset($inContext[(string) $document->getKey()]),
+            ),
+        ])->all();
     }
 
     /**
@@ -313,13 +344,13 @@ class DocumentPolicy
      * `document.create` y (titular o `document.clone` + `document.update`).
      * No titular: además contexto académico del perfil ({@see DocumentAcademicContextMatcher}).
      */
-    public function clone(JwtUser $user, Document $document): bool
+    public function clone(JwtUser $user, Document $document, ?KnownAccess $known = null): bool
     {
         if ($user->canReadAll()) {
             return false;
         }
 
-        if (! $this->view($user, $document)) {
+        if (! ($known?->isVisible ?? $this->view($user, $document))) {
             return false;
         }
 
@@ -328,7 +359,7 @@ class DocumentPolicy
             return false;
         }
 
-        if (! $this->documentService->hasPublishedSnapshot($documentId)) {
+        if (! ($known?->isPublished ?? $this->documentService->hasPublishedSnapshot($documentId))) {
             return false;
         }
 
@@ -340,7 +371,7 @@ class DocumentPolicy
             return true;
         }
 
-        if (! DocumentAcademicContextMatcher::matches($user, $document)) {
+        if (! ($known?->isInAcademicContext ?? DocumentAcademicContextMatcher::matches($user, $document))) {
             return false;
         }
 
@@ -367,14 +398,14 @@ class DocumentPolicy
     /**
      * Ver historial de versiones publicadas ({@see DocumentVersionController}).
      */
-    public function viewHistory(JwtUser $user, Document $document): bool
+    public function viewHistory(JwtUser $user, Document $document, ?KnownAccess $known = null): bool
     {
         // Lectura: el admin de solo lectura ve el historial completo.
         if ($user->canReadAll()) {
             return true;
         }
 
-        if (! $this->view($user, $document)) {
+        if (! ($known?->isVisible ?? $this->view($user, $document))) {
             return false;
         }
 
@@ -391,13 +422,13 @@ class DocumentPolicy
      *
      * Titular sin slug; no titular exige `document.version` y contexto académico.
      */
-    public function attemptStartRevision(JwtUser $user, Document $document): bool
+    public function attemptStartRevision(JwtUser $user, Document $document, ?KnownAccess $known = null): bool
     {
         if ($user->canReadAll()) {
             return false;
         }
 
-        if (! $this->view($user, $document)) {
+        if (! ($known?->isVisible ?? $this->view($user, $document))) {
             return false;
         }
 
@@ -409,7 +440,7 @@ class DocumentPolicy
             return false;
         }
 
-        return DocumentAcademicContextMatcher::matches($user, $document);
+        return $known?->isInAcademicContext ?? DocumentAcademicContextMatcher::matches($user, $document);
     }
 
     /**

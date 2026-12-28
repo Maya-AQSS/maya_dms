@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
@@ -283,10 +284,14 @@ class Template extends Model
     /**
      * Número de la última publicación en {@see EntityVersion} (changelog y autores de esa fila en la misma tabla).
      *
-     * @param  mixed  $value  Ignorado (la columna ya no existe).
+     * @param  mixed  $value  El de {@see self::versionColumn()}, si la consulta lo traía.
      */
     public function getVersionAttribute(mixed $value): int
     {
+        if ($value !== null) {
+            return (int) $value;
+        }
+
         $max = EntityVersion::query()
             ->where('versionable_type', self::class)
             ->where('versionable_id', $this->getKey())
@@ -294,6 +299,17 @@ class Template extends Model
             ->max('version_number');
 
         return $max !== null ? (int) $max : 1;
+    }
+
+    /**
+     * Para los listados: evita la consulta por plantilla de {@see self::getVersionAttribute()}.
+     *
+     * @return Expression<string>
+     */
+    public static function versionColumn(): Expression
+    {
+        return DB::raw("COALESCE((SELECT MAX(ev.version_number) FROM entity_versions ev
+            WHERE ev.versionable_type = '".self::class."' AND ev.versionable_id = templates.id AND ev.status = 'published'), 1) AS version");
     }
 
     protected function casts(): array

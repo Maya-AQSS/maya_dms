@@ -129,7 +129,7 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
         $query = Template::withoutGlobalScopes(['join_head_entity_version'])
             ->join('entity_versions as template_head_ev', 'template_head_ev.id', '=', 'templates.head_entity_version_id')
             ->select('templates.*')
-            ->addSelect(DB::raw('users.name as author_name'))
+            ->addSelect(DB::raw('users.name as author_name'), Template::versionColumn())
             ->leftJoin('users', function ($join) {
                 $join->whereRaw(
                     'users.id = '.TemplateHeadSnapshot::jsonTemplateFieldExpression('template_head_ev', 'created_by')
@@ -278,7 +278,7 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
         $query = Template::withoutGlobalScopes(['join_head_entity_version'])
             ->join('entity_versions as template_head_ev', 'template_head_ev.id', '=', 'templates.head_entity_version_id')
             ->select('templates.*')
-            ->addSelect(DB::raw('users.name as author_name'))
+            ->addSelect(DB::raw('users.name as author_name'), Template::versionColumn())
             ->leftJoin('users', function ($join) {
                 $join->whereRaw(
                     'users.id = '.TemplateHeadSnapshot::jsonTemplateFieldExpression('template_head_ev', 'created_by')

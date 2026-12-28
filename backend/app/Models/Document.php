@@ -258,33 +258,29 @@ class Document extends Model
 
         $builder->join('entity_versions as document_head_ev', 'document_head_ev.id', '=', 'documents.head_entity_version_id');
 
-        // Precompute aggregate columns to avoid N+1 accessor queries on list endpoints.
-        $type = addslashes(self::class);
-        $statusExpr = DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'status');
-        $builder->addSelect([
-            DB::raw("GREATEST(1, COALESCE((
-                SELECT MAX(ev.version_number)
-                FROM entity_versions ev
-                WHERE ev.versionable_type = '{$type}'
-                  AND ev.versionable_id = documents.id
-                  AND ev.status = 'published'
-            ), 0)) AS current_version"),
-            DB::raw("CASE WHEN {$statusExpr} = 'draft' THEN NULL
-                ELSE COALESCE(
-                    (SELECT MIN(dr.created_at) FROM document_reviews dr WHERE dr.document_id = documents.id),
-                    (SELECT ev.published_at FROM entity_versions ev
-                     WHERE ev.versionable_type = '{$type}' AND ev.versionable_id = documents.id
-                       AND ev.status = 'published'
-                     ORDER BY ev.version_number ASC LIMIT 1)
-                )
-            END AS submitted_at"),
-            DB::raw("CASE WHEN {$statusExpr} != 'published' THEN NULL
-                ELSE (SELECT ev.published_at FROM entity_versions ev
-                      WHERE ev.versionable_type = '{$type}' AND ev.versionable_id = documents.id
-                        AND ev.status = 'published'
-                      ORDER BY ev.version_number DESC LIMIT 1)
-            END AS published_at"),
-        ]);
+        $builder->addSelect(self::lifecycleColumns());
+    }
+
+    /**
+     * Versión y fechas del ciclo, para que sus accesores no consulten por cada documento. No miran
+     * el estado: lo aplican los accesores, sobre la copia que se sirva a cada usuario.
+     *
+     * @return list<Expression<string>>
+     */
+    public static function lifecycleColumns(): array
+    {
+        $published = "FROM entity_versions ev
+            WHERE ev.versionable_type = '".self::class."' AND ev.versionable_id = documents.id AND ev.status = 'published'
+              AND ev.version_number > 0"; // La 0 es la copia de trabajo, que publicada no lleva fecha.
+
+        return [
+            DB::raw("GREATEST(1, COALESCE((SELECT MAX(ev.version_number) {$published}), 0)) AS current_version"),
+            DB::raw("COALESCE(
+                (SELECT MIN(dr.created_at) FROM document_reviews dr WHERE dr.document_id = documents.id),
+                (SELECT ev.published_at {$published} ORDER BY ev.version_number ASC LIMIT 1)
+            ) AS submitted_at"),
+            DB::raw("(SELECT ev.published_at {$published} ORDER BY ev.version_number DESC LIMIT 1) AS published_at"),
+        ];
     }
 
     /**
@@ -395,12 +391,12 @@ class Document extends Model
      */
     public function getSubmittedAtAttribute(mixed $value): ?Carbon
     {
-        if (array_key_exists('submitted_at', $this->attributes)) {
-            return $this->attributes['submitted_at'] !== null ? Date::parse($this->attributes['submitted_at']) : null;
-        }
-
         if ($this->status === 'draft') {
             return null;
+        }
+
+        if (array_key_exists('submitted_at', $this->attributes)) {
+            return $this->attributes['submitted_at'] !== null ? Date::parse($this->attributes['submitted_at']) : null;
         }
 
         $reviewFirst = DB::table('document_reviews')
@@ -416,6 +412,7 @@ class Document extends Model
                 ->where('versionable_type', self::class)
                 ->where('versionable_id', $this->getKey())
                 ->where('status', 'published')
+                ->where('version_number', '>', 0)
                 ->orderBy('version_number')
                 ->first();
 
@@ -432,12 +429,12 @@ class Document extends Model
      */
     public function getPublishedAtAttribute(mixed $value): ?Carbon
     {
-        if (array_key_exists('published_at', $this->attributes)) {
-            return $this->attributes['published_at'] !== null ? Date::parse($this->attributes['published_at']) : null;
-        }
-
         if ($this->status !== 'published') {
             return null;
+        }
+
+        if (array_key_exists('published_at', $this->attributes)) {
+            return $this->attributes['published_at'] !== null ? Date::parse($this->attributes['published_at']) : null;
         }
 
         $ev = EntityVersion::query()

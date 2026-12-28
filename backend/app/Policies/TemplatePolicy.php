@@ -9,7 +9,9 @@ use App\Models\JwtUser;
 use App\Models\Template;
 use App\Services\Contracts\TemplateServiceInterface;
 use App\Support\DocumentHeadSnapshot;
+use App\Support\KnownAccess;
 use App\Support\TemplateHeadSnapshot;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -119,65 +121,105 @@ class TemplatePolicy
      */
     private function viewScoped(JwtUser $user, Template $template): bool
     {
-        $userId = (string) $user->getAuthIdentifier();
-
-        if ((string) $template->created_by === $userId) {
-            return true;
-        }
-
         $templateId = $template->getKey();
-
-        // Creador original que cedió la plantilla: accede si hay al menos un snapshot
-        // publicado inmutable donde él era el created_by.
-        if ($templateId !== null && $templateId !== '') {
-            $wasOriginalCreator = DB::table('entity_versions')
-                ->where('versionable_type', Template::class)
-                ->where('versionable_id', $templateId)
-                ->where('version_number', '>', 0)
-                ->where('is_snapshot_immutable', true)
-                ->whereRaw(
-                    TemplateHeadSnapshot::jsonTemplateFieldExpression('entity_versions', 'created_by').' = ?',
-                    [$userId]
-                )
-                ->exists();
-            if ($wasOriginalCreator) {
-                return true;
-            }
-        }
         // Un modelo sin ID es una instancia transitoria (no persistida). En ese caso no hay
         // datos que proteger, por lo que se permite la vista si el permiso está presente.
         // En producción los controladores siempre pasan un modelo recuperado de BD.
         if ($templateId === null || $templateId === '') {
-            return $user->hasPermission('template.show') || $user->hasPermission('document.create');
+            return (string) $template->created_by === (string) $user->getAuthIdentifier()
+                || $user->hasPermission('template.show')
+                || $user->hasPermission('document.create');
         }
+
+        return isset($this->idsInScope($user, collect([$template]))[(string) $templateId]);
+    }
+
+    /**
+     * Las plantillas del lote que entran en el ámbito real del usuario, por id.
+     *
+     * @param  Collection<int, Template>  $templates
+     * @return array<string, true>
+     */
+    private function idsInScope(JwtUser $user, Collection $templates): array
+    {
+        $userId = (string) $user->getAuthIdentifier();
+        $inScope = [];
+        $pending = [];
+        foreach ($templates as $template) {
+            if ((string) $template->created_by === $userId) {
+                $inScope[(string) $template->getKey()] = true;
+            } else {
+                $pending[(string) $template->getKey()] = true;
+            }
+        }
+        // Cada regla se consulta una vez, y solo por las que aún no entran.
+        $apply = function (callable $findIds) use (&$inScope, &$pending): void {
+            if ($pending === []) {
+                return;
+            }
+            foreach ($findIds(array_keys($pending)) as $id) {
+                $inScope[(string) $id] = true;
+                unset($pending[(string) $id]);
+            }
+        };
+
+        // Creador original que cedió la plantilla: accede si hay al menos un snapshot
+        // publicado inmutable donde él era el created_by.
+        $apply(fn (array $ids) => DB::table('entity_versions')
+            ->where('versionable_type', Template::class)
+            ->whereIn('versionable_id', $ids)
+            ->where('version_number', '>', 0)
+            ->where('is_snapshot_immutable', true)
+            ->whereRaw(TemplateHeadSnapshot::jsonTemplateFieldExpression('entity_versions', 'created_by').' = ?', [$userId])
+            ->distinct()
+            ->pluck('versionable_id'));
 
         // Revisor asignado: puede ver siempre, independientemente de permisos genéricos.
         // Esto cubre también el caso borrador donde el scope user_access no incluye al revisor.
-        if (DB::table('template_reviewers')
-            ->where('template_id', $templateId)
+        $apply(fn (array $ids) => DB::table('template_reviewers')
+            ->whereIn('template_id', $ids)
             ->where('user_id', $userId)
-            ->exists()) {
-            return true;
-        }
+            ->pluck('template_id'));
 
         if (! $user->hasPermission('template.show') && ! $user->hasPermission('document.create')) {
-            return false;
+            return $inScope;
         }
 
         // Catálogo visible (scope user_access): incluye compartidas con snapshot publicado aunque el
         // cabezal esté en borrador; excluye plantillas personales ajenas. Se reaplica el filtro real
         // con el scope global desactivado para que el bypass de admin-lectura no amplíe la escritura.
-        if (Template::query()
+        $apply(fn (array $ids) => Template::query()
             ->withoutGlobalScope('user_access')
             ->where(fn ($q) => Template::applyUserAccessFilter($q, $userId))
-            ->whereKey($templateId)
-            ->exists()) {
-            return true;
-        }
+            ->whereKey($ids)
+            ->pluck('templates.id'));
 
         // Fuera del listado del scope: p. ej. anclada solo vía documento; requiere leer plantillas.
-        return $user->hasPermission('template.show')
-            && $this->mayViewTemplateAnchoredOnAccessibleDocument($user, (string) $templateId);
+        if ($user->hasPermission('template.show')) {
+            $apply(fn (array $ids): array => array_filter($ids, fn (string $id): bool => $this->mayViewTemplateAnchoredOnAccessibleDocument($user, $id)));
+        }
+
+        return $inScope;
+    }
+
+    /**
+     * Para un listado: lo que piden {@see self::clone()}, {@see self::viewHistory()} y
+     * {@see self::attemptStartRevision()}, en unas pocas consultas para todas las filas.
+     * Requiere los metadatos de la última publicación ya adjuntos.
+     *
+     * @param  Collection<int, Template>  $templates
+     * @return array<string, KnownAccess> Por id de plantilla.
+     */
+    public function knownAccess(JwtUser $user, Collection $templates): array
+    {
+        $inScope = $this->idsInScope($user, $templates);
+
+        return $templates->mapWithKeys(fn (Template $template): array => [
+            (string) $template->getKey() => new KnownAccess(
+                isVisible: isset($inScope[(string) $template->getKey()]),
+                isPublished: $template->presentation()->latestPublishedVersionId !== null,
+            ),
+        ])->all();
     }
 
     /**
@@ -331,9 +373,9 @@ class TemplatePolicy
      * Requiere poder ver el origen, `template.create` en la visibilidad del clon,
      * y (creador del origen o `template.clone`).
      */
-    public function clone(JwtUser $user, Template $template): bool
+    public function clone(JwtUser $user, Template $template, ?KnownAccess $known = null): bool
     {
-        if (! $this->viewScoped($user, $template)) {
+        if (! ($known?->isVisible ?? $this->viewScoped($user, $template))) {
             return false;
         }
 
@@ -342,7 +384,7 @@ class TemplatePolicy
             return false;
         }
 
-        if (! $this->templateService->hasPublishedSnapshot($templateId)) {
+        if (! ($known?->isPublished ?? $this->templateService->hasPublishedSnapshot($templateId))) {
             return false;
         }
 
@@ -369,14 +411,14 @@ class TemplatePolicy
     /**
      * Ver historial de versiones publicadas (`GET …/versions`, `GET …/template-versions/{id}`).
      */
-    public function viewHistory(JwtUser $user, Template $template): bool
+    public function viewHistory(JwtUser $user, Template $template, ?KnownAccess $known = null): bool
     {
         // Lectura: el admin de solo lectura ve el historial completo.
         if ($user->canReadAll()) {
             return true;
         }
 
-        if (! $this->view($user, $template)) {
+        if (! ($known?->isVisible ?? $this->view($user, $template))) {
             return false;
         }
 
@@ -404,11 +446,11 @@ class TemplatePolicy
      * Puede solicitar una nueva versión (permiso de entrada al endpoint).
      * La disponibilidad concreta (p. ej. borrador en curso) la resuelve el controller con 409.
      */
-    public function attemptStartRevision(JwtUser $user, Template $template): bool
+    public function attemptStartRevision(JwtUser $user, Template $template, ?KnownAccess $known = null): bool
     {
         // Acción de escritura (abre un ciclo de nueva versión): usa la visibilidad acotada,
         // de modo que `dms.admin.read` no habilite iniciar revisiones de plantillas ajenas.
-        if (! $this->viewScoped($user, $template)) {
+        if (! ($known?->isVisible ?? $this->viewScoped($user, $template))) {
             return false;
         }
 

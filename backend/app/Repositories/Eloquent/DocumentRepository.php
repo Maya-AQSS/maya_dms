@@ -479,14 +479,14 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
     {
         $query = Document::withoutGlobalScopes(['join_head_document_entity_version'])
             ->join('entity_versions as document_head_ev', 'document_head_ev.id', '=', 'documents.head_entity_version_id')
-            ->select(['documents.*', 'owner_user.name as owner_name'])
+            ->select(['documents.*', 'owner_user.name as owner_name', ...Document::lifecycleColumns()])
             ->leftJoin('users as owner_user', function ($join) {
                 $join->whereRaw(
                     'owner_user.id = '.DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'owner_id')
                 );
             })
             ->withExists(['reviews as has_review_comments' => fn ($q) => $q->where('status', 'rejected')])
-            ->with(['template', 'templateVersion']);
+            ->with(['headVersion', 'template.headVersion', 'templateVersion']);
 
         if ($filter->processId !== null) {
             $query->where('documents.process_id', $filter->processId);
@@ -651,14 +651,14 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
     {
         $query = Document::withoutGlobalScopes(['join_head_document_entity_version'])
             ->join('entity_versions as document_head_ev', 'document_head_ev.id', '=', 'documents.head_entity_version_id')
-            ->select(['documents.*', 'owner_user.name as owner_name'])
+            ->select(['documents.*', 'owner_user.name as owner_name', ...Document::lifecycleColumns()])
             ->leftJoin('users as owner_user', function ($join) {
                 $join->whereRaw(
                     'owner_user.id = '.DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'owner_id')
                 );
             })
             ->withExists(['reviews as has_review_comments' => fn ($q) => $q->where('status', 'rejected')])
-            ->with(['template', 'templateVersion'])
+            ->with(['headVersion', 'template.headVersion', 'templateVersion'])
             ->orderByDesc('documents.created_at');
 
         if ($processId !== null) {
