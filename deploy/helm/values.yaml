@@ -84,6 +84,10 @@ config:
   RABBITMQ_PORT: '5672'
   RABBITMQ_USER: maya_dms
   RABBITMQ_VHOST: /maya
+  # Con RabbitMQ colgado, cada petición que publica espera estos segundos varias veces. Sobran desde
+  # shared-messaging-laravel 0.24, que deja de intentarlo tras el primer fallo.
+  RABBITMQ_CONNECTION_TIMEOUT: '1'
+  RABBITMQ_RW_TIMEOUT: '1'
   REDIS_CACHE_DB: '5'
   REDIS_CLIENT: phpredis
   REDIS_DB: '4'
