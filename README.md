@@ -6,7 +6,7 @@ Módulo de gestión de **Documentos y Programaciones Didácticas** para centros 
 - **React 19 + Vite** como frontend
 - **PostgreSQL 17** con postgres_fdw para federar usuarios
 - **Redis** para caché
-- **RabbitMQ** para colas (Laravel Horizon)
+- **RabbitMQ** para mensajería entre apps (auditoría, avisos y logs)
 - **Laravel Reverb** para WebSockets
 
 ## Prerequisitos
@@ -139,8 +139,8 @@ make key-generate            # Generar APP_KEY
 make route-list              # Listar rutas API
 
 # Colas y WebSockets
-make horizon                 # Arrancar Horizon manualmente
-make horizon-status          # Estado de las colas
+make queue-logs              # Ver qué hace el worker de la cola
+make queue-failed            # Tareas que han agotado los reintentos
 make reverb                  # Arrancar Reverb manualmente
 
 # Tests y calidad
@@ -197,6 +197,11 @@ docker compose exec backend php artisan config:clear
 docker compose restart backend
 ```
 
+### «The [rabbitmq] queue connection has not been configured»
+
+Desde Laravel 13 la cola no pasa por RabbitMQ. Si `.env` o `backend/.env` son anteriores, cambia
+`QUEUE_CONNECTION=rabbitmq` por `QUEUE_CONNECTION=database`.
+
 ### Reset completo
 
 ```bash
@@ -218,8 +223,7 @@ maya-dms/
                               ↓
                          Redis (:6380)
                               ↓
-                       RabbitMQ (:5673)
-                         Horizon (colas)
+                       RabbitMQ (:5673, mensajería)
                          Reverb (:8082, WebSockets)
 ```
 
@@ -233,7 +237,8 @@ Todos los servicios comparten la red Docker `maya_network`.
 | Runtime | PHP | 8.4 |
 | Base de datos | PostgreSQL | 17 |
 | Caché | Redis | 7 |
-| Colas | RabbitMQ + Horizon | 3.13 |
+| Colas | Laravel Queue: base de datos en local, Redis en producción | — |
+| Mensajería | RabbitMQ | 3.13 |
 | WebSockets | Laravel Reverb | latest |
 | Auth IdP | Keycloak | 24 (en infra/) |
 | Frontend | React | 19 |
