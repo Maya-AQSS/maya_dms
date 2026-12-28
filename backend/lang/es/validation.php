@@ -275,6 +275,7 @@ return [
     ],
 
     'version' => [
+        'published_unreadable' => 'La versión publicada está dañada y no se puede recuperar: el borrador se conserva.',
         'publish_state' => 'Solo se puede publicar una versión en borrador o en revisión.',
         'already_snapshot' => 'La versión ya tiene un snapshot inmutable publicado.',
         'number_min' => 'El número de versión debe ser mayor o igual a 1.',

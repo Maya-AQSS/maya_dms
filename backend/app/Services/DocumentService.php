@@ -960,14 +960,11 @@ class DocumentService implements DocumentServiceInterface
                 notCurrentMessage: 'Solo se puede descartar la versión de trabajo actual del documento.',
                 statusMessage: 'Solo se pueden descartar versiones no publicadas (draft/in_review/rejected).',
                 noPublishedMessage: 'No existe una versión publicada a la que restaurar.',
+                blockIdKey: 'template_block_id',
             );
 
-            $publishedBlocks = isset($publishedSnapshot['blocks']) && is_array($publishedSnapshot['blocks'])
-                ? $publishedSnapshot['blocks']
-                : [];
-
             // Domain-specific restoration (blocks + reviews + status sync) remains here.
-            $this->restorePublishedDocumentBlocks($documentId, $publishedBlocks);
+            $this->restorePublishedDocumentBlocks($documentId, $publishedSnapshot['blocks']);
             $this->documentRepository->deleteReviewsForDocument($documentId);
 
             // Re-sincroniza estado de cabecera delegado tras restaurar snapshot.
@@ -992,17 +989,7 @@ class DocumentService implements DocumentServiceInterface
 
         $seenTemplateBlockIds = [];
         foreach ($publishedBlocks as $index => $row) {
-            if (! is_array($row)) {
-                continue;
-            }
-
-            $templateBlockId = isset($row['template_block_id']) && is_string($row['template_block_id']) && $row['template_block_id'] !== ''
-                ? $row['template_block_id']
-                : null;
-            if ($templateBlockId === null) {
-                continue;
-            }
-
+            $templateBlockId = $row['template_block_id'];
             $seenTemplateBlockIds[] = $templateBlockId;
 
             $payload = [

@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api;
 
+use App\Models\Document;
+use App\Models\DocumentBlock;
+use App\Models\Template;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\SeedsReviewWorkflow;
 use Tests\TestCase;
 
@@ -96,5 +101,47 @@ final class DocumentBlocksLifecycleTest extends TestCase
 
         $this->assertHeadStatus('published', $document);
         $this->assertStringContainsString('Escrito 1', json_encode($this->block($document, 'Anexo')['content']));
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function unreadableBlocks(): array
+    {
+        return ['faltan' => [null], 'no es una lista' => ['x'], 'filas sin identificar' => [[['content' => []]]], 'filas ilegibles' => [['x']]];
+    }
+
+    #[DataProvider('unreadableBlocks')]
+    public function test_a_damaged_published_version_does_not_replace_the_draft(mixed $blocks): void
+    {
+        $owner = $this->member();
+        $template = $this->publishedTemplate($owner);
+        $document = $this->draftDocument($template, $owner);
+        $this->submitDocument($document, $owner);
+        Log::spy();
+
+        foreach (['documents' => $document, 'templates' => $template] as $kind => $id) {
+            $this->postJson("/api/v1/{$kind}/{$id}/new-version")->assertOk();
+            $snapshot = ['blocks' => $blocks] + json_decode((string) DB::table('entity_versions')->where('id', $this->latestVersionId($id))->value('snapshot_data'), true);
+            $this->seedPublishedVersion($kind === 'documents' ? Document::class : Template::class, $id, $owner, $blocks === null ? array_diff_key($snapshot, ['blocks' => 1]) : $snapshot, 2);
+
+            $this->deleteJson("/api/v1/{$kind}/{$id}/versions/{$this->headVersionId($id)}")->assertUnprocessable()->assertJsonValidationErrors('version');
+            $this->deleteJson("/api/v1/{$kind}/{$id}")->assertUnprocessable();
+
+            $this->assertHeadStatus('draft', $id);
+        }
+        $this->assertSame(1, DB::table('document_blocks')->where('document_id', $document)->whereNull('deleted_at')->count());
+        $this->assertSame(1, DB::table('template_blocks')->where('template_id', $template)->whereNull('deleted_at')->count());
+        Log::shouldHaveReceived('error')->withArgs(fn (string $message): bool => $message === 'version.published_snapshot_unreadable')->times(4);
+    }
+
+    public function test_a_block_shown_as_mandatory_cannot_be_sent_empty(): void
+    {
+        $owner = $this->member();
+        $doc = $this->seedDocument($owner, 'draft', published: false, templateBlock: ['block_state' => null]);
+        DocumentBlock::query()->whereKey($doc['block'])->update(['content' => null, 'is_filled' => false]);
+
+        $this->actingAsUser($owner);
+        $this->assertSame('editable', $this->block($doc['document'], 'Bloque')['block_state']);
+        $this->postJson("/api/v1/documents/{$doc['document']}/submit", ['changelog' => 'x'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['missing_template_block_ids']);
     }
 }

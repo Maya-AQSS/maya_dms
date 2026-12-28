@@ -275,6 +275,7 @@ return [
     ],
 
     'version' => [
+        'published_unreadable' => 'The published version is damaged and cannot be restored: the draft is kept.',
         'publish_state' => 'Only a draft or in-review version can be published.',
         'already_snapshot' => 'The version already has a published immutable snapshot.',
         'number_min' => 'The version number must be greater than or equal to 1.',

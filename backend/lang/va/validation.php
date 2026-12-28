@@ -275,6 +275,7 @@ return [
     ],
 
     'version' => [
+        'published_unreadable' => 'La versió publicada està danyada i no es pot recuperar: l\'esborrany es conserva.',
         'publish_state' => 'Només es pot publicar una versió en esborrany o en revisió.',
         'already_snapshot' => 'La versió ja té un snapshot immutable publicat.',
         'number_min' => 'El número de versió ha de ser major o igual a 1.',

@@ -237,7 +237,7 @@ class DocumentBlockService
         // Solo bloques de CONTENIDO editables son obligatorios de rellenar con
         // texto. Los estructurales (portada/índice/blanco) no se miden como tiptap.
         $definitions = collect($this->blockDefinitionsForDocument($document))
-            ->filter(fn (array $def): bool => ($def['block_state'] ?? '') === 'editable'
+            ->filter(fn (array $def): bool => $this->effectiveState($def) === 'editable'
                 && ! in_array($def['block_type'] ?? 'content', ['cover', 'index', 'blank'], true));
 
         if ($definitions->isEmpty()) {

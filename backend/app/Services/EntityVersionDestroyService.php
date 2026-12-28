@@ -6,10 +6,11 @@ namespace App\Services;
 
 use App\Models\EntityVersion;
 use App\Repositories\Contracts\EntityVersionRepositoryInterface;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Encapsula las tres precondiciones de guardia y el reset del entity_version
+ * Encapsula las precondiciones de guardia y el reset del entity_version
  * que son idénticos en TemplateService::destroyVersion() y
  * DocumentService::destroyVersion().
  *
@@ -21,6 +22,7 @@ use Illuminate\Validation\ValidationException;
  *   - Guard 1: head debe ser la versión de trabajo actual (id + version_number === 0).
  *   - Guard 2: status debe ser draft|in_review|rejected.
  *   - Guard 3: debe existir una versión publicada con snapshot_data válido.
+ *   - Guard 4: los bloques de esa versión se tienen que poder leer.
  *   - Acción: entityVersionRepository->update($head, [snapshot_data, status, changelog]).
  *
  * Los mensajes de error se parametrizan porque difieren entre dominios:
@@ -46,6 +48,7 @@ final class EntityVersionDestroyService
      * @param  string  $notCurrentMessage  Mensaje cuando head no es la versión de trabajo.
      * @param  string  $statusMessage  Mensaje cuando el status no es descartable.
      * @param  string  $noPublishedMessage  Mensaje cuando no hay versión publicada.
+     * @param  string  $blockIdKey  Clave que identifica cada bloque del snapshot.
      * @return array<string, mixed> El snapshot_data de la versión publicada restaurada.
      *
      * @throws ValidationException si alguna precondición falla.
@@ -58,6 +61,7 @@ final class EntityVersionDestroyService
         string $notCurrentMessage,
         string $statusMessage,
         string $noPublishedMessage,
+        string $blockIdKey,
     ): array {
         // Guard 1: el head debe ser la versión de trabajo actual (version_number === 0)
         // y su id debe coincidir con el que el cliente solicita descartar.
@@ -90,6 +94,21 @@ final class EntityVersionDestroyService
         }
 
         $publishedSnapshot = $latestPublished->snapshot_data;
+
+        // Guard 4: lo que no esté en `blocks` se borra al restaurar. Vacía es válida; si falta o
+        // no se puede leer, se perdería el contenido actual.
+        $blocks = $publishedSnapshot['blocks'] ?? null;
+        $isReadable = is_array($blocks) && array_all(
+            $blocks,
+            static fn (mixed $row): bool => is_array($row) && is_string($row[$blockIdKey] ?? null) && $row[$blockIdKey] !== '',
+        );
+        if (! $isReadable) {
+            Log::error('version.published_snapshot_unreadable', ['entity_id' => $entityId, 'version_id' => (string) $latestPublished->id]);
+
+            throw ValidationException::withMessages([
+                'version' => [__('validation.version.published_unreadable')],
+            ]);
+        }
 
         // Acción compartida: resetear el head al snapshot publicado.
         $this->entityVersionRepository->update($head, [

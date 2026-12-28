@@ -35,7 +35,6 @@ use App\Support\WorkingRevisionConflictResolver;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Maya\Http\Pagination\PaginatedDto;
 use Maya\Messaging\Publishers\NotificationPublisher;
@@ -738,6 +737,7 @@ class TemplateService implements TemplateServiceInterface
                 notCurrentMessage: 'Solo se puede descartar la versión de trabajo actual de la plantilla.',
                 statusMessage: 'Solo se pueden descartar versiones no publicadas (draft/in_review/rejected).',
                 noPublishedMessage: 'No existe una versión publicada a la que restaurar.',
+                blockIdKey: 'id',
             );
 
             $publishedTemplate = isset($publishedSnapshot['template']) && is_array($publishedSnapshot['template'])
@@ -772,21 +772,11 @@ class TemplateService implements TemplateServiceInterface
      */
     private function restoreTemplateBlocksFromPublishedSnapshot(Template $template, array $publishedSnapshot): void
     {
-        $blocks = isset($publishedSnapshot['blocks']) && is_array($publishedSnapshot['blocks'])
-            ? $publishedSnapshot['blocks']
-            : [];
         $templateId = (string) $template->getKey();
         $publishedBlockIds = [];
 
-        foreach ($blocks as $index => $block) {
-            if (! is_array($block)) {
-                continue;
-            }
-
-            $snapshotId = isset($block['id']) && is_string($block['id']) && $block['id'] !== ''
-                ? $block['id']
-                : null;
-            $blockId = $snapshotId ?? (string) Str::uuid();
+        foreach ($publishedSnapshot['blocks'] as $index => $block) {
+            $blockId = $block['id'];
             $publishedBlockIds[] = $blockId;
 
             $this->templateBlockRepository->upsertByIdForTemplate($blockId, [
