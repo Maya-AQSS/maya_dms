@@ -199,7 +199,7 @@ class CommentController extends Controller
             $this->authorize($ability, $model);
             $this->assertOptionalProcessContextMatches((string) $model->process_id);
 
-            return new CommentableResource($model, Document::class, $model->currentVersion());
+            return new CommentableResource($model, Document::class, Document::COMMENTS_VERSION);
         }
 
         return null;

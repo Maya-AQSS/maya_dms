@@ -30,7 +30,7 @@ trait SeedsReviewWorkflow
             'template.clone', 'template.history.view', 'template.review', 'template.assign-review',
             'document.index', 'document.show', 'document.create', 'document.update', 'document.version', 'document.delete',
             'document.clone', 'document.history.view', 'document.review',
-            'block.index', 'block.show', 'block.create', 'block.update', 'block.delete',
+            'block.index', 'block.show', 'block.create', 'block.update', 'block.delete', 'comment-block.create',
         ]);
     }
 

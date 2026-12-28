@@ -41,6 +41,13 @@ use Illuminate\Support\Facades\DB;
 ])]
 class Document extends Model
 {
+    /**
+     * Los comentarios de un documento no se separan por versión, al contrario que los de una
+     * plantilla: todos se han guardado siempre con la 1. Separarlos ocultaría los que ya hay en
+     * las revisiones en curso.
+     */
+    public const int COMMENTS_VERSION = 1;
+
     use HasAcademicOverlapScope, HasCommentingStatus, HasEntityVersionHead, HasPresentationAttributes, HasUuids, SoftDeletes;
 
     /**
@@ -348,11 +355,6 @@ class Document extends Model
                 : null,
             default => $raw,
         };
-    }
-
-    public function currentVersion(): int
-    {
-        return $this->current_version;
     }
 
     /**
