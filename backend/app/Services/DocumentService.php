@@ -56,7 +56,6 @@ use App\Support\VersionSubmissionCycles;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Maya\Http\Pagination\PaginatedDto;
@@ -1046,32 +1045,7 @@ class DocumentService implements DocumentServiceInterface
 
                 $autoPublished = $this->documentRepository->findOrFailForRefreshAfterMutation($documentId);
 
-                $recipientId = is_string($autoPublished->owner_id) && $autoPublished->owner_id !== ''
-                    ? $autoPublished->owner_id
-                    : (is_string($autoPublished->created_by) ? $autoPublished->created_by : null);
-
-                if ($recipientId !== null && $recipientId !== '') {
-                    try {
-                        $this->notificationPublisher->send(
-                            type: 'document.published',
-                            recipientId: $recipientId,
-                            title: 'Documento publicado',
-                            body: 'El documento "'.$autoPublished->title.'" ha sido publicado correctamente',
-                            titleKey: 'notifications.document.published.title',
-                            bodyKey: 'notifications.document.published.body',
-                            params: ['document_id' => (string) $autoPublished->id, 'document_title' => $autoPublished->title],
-                            severity: 'info',
-                            channels: ['app'],
-                            metadata: ['document_id' => (string) $autoPublished->id],
-                        );
-                    } catch (\Throwable $e) {
-                        Log::warning('notification.publish_failed', [
-                            'error' => $e->getMessage(),
-                            'type' => 'document.published',
-                            'document_id' => (string) $autoPublished->id,
-                        ]);
-                    }
-                }
+                $this->notifyDocumentPublished($autoPublished);
 
                 return $autoPublished;
             }
@@ -1125,6 +1099,26 @@ class DocumentService implements DocumentServiceInterface
         return $this->toDto($model, $beforeMap);
     }
 
+    private function notifyDocumentPublished(Document $document): void
+    {
+        $recipientId = (string) ($document->owner_id ?: $document->created_by);
+        if ($recipientId === '') {
+            return;
+        }
+
+        $this->publishAfterCommit(
+            $recipientId,
+            'document.published',
+            title: 'Documento publicado',
+            body: 'El documento "'.$document->title.'" ha sido publicado correctamente',
+            titleKey: 'notifications.document.published.title',
+            bodyKey: 'notifications.document.published.body',
+            params: ['document_id' => (string) $document->id, 'document_title' => $document->title],
+            severity: 'info',
+            metadata: ['document_id' => (string) $document->id],
+        );
+    }
+
     /**
      * Notifica a los revisores asignados que hay un documento pendiente de revisión.
      *
@@ -1143,27 +1137,17 @@ class DocumentService implements DocumentServiceInterface
                 continue;
             }
 
-            try {
-                $this->notificationPublisher->send(
-                    type: 'document.validation_requested',
-                    recipientId: $reviewerId,
-                    title: 'Nueva solicitud de revisión',
-                    body: 'El documento "'.$document->title.'" requiere tu revisión',
-                    titleKey: 'notifications.document.validation_requested.title',
-                    bodyKey: 'notifications.document.validation_requested.body',
-                    params: ['document_id' => (string) $document->id, 'document_title' => $document->title],
-                    severity: 'high',
-                    channels: ['app'],
-                    metadata: ['document_id' => (string) $document->id],
-                );
-            } catch (\Throwable $e) {
-                Log::warning('notification.publish_failed', [
-                    'error' => $e->getMessage(),
-                    'type' => 'document.validation_requested',
-                    'document_id' => (string) $document->id,
-                    'reviewer_id' => $reviewerId,
-                ]);
-            }
+            $this->publishAfterCommit(
+                $reviewerId,
+                'document.validation_requested',
+                title: 'Nueva solicitud de revisión',
+                body: 'El documento "'.$document->title.'" requiere tu revisión',
+                titleKey: 'notifications.document.validation_requested.title',
+                bodyKey: 'notifications.document.validation_requested.body',
+                params: ['document_id' => (string) $document->id, 'document_title' => $document->title],
+                severity: 'high',
+                metadata: ['document_id' => (string) $document->id],
+            );
         }
     }
 
@@ -1227,32 +1211,7 @@ class DocumentService implements DocumentServiceInterface
 
             $refreshed = $this->documentRepository->findOrFailForRefreshAfterMutation($documentId);
 
-            $recipientId = is_string($refreshed->owner_id) && $refreshed->owner_id !== ''
-                ? $refreshed->owner_id
-                : (is_string($refreshed->created_by) ? $refreshed->created_by : null);
-
-            if ($recipientId !== null && $recipientId !== '') {
-                try {
-                    $this->notificationPublisher->send(
-                        type: 'document.published',
-                        recipientId: $recipientId,
-                        title: 'Documento publicado',
-                        body: 'El documento "'.$refreshed->title.'" ha sido publicado correctamente',
-                        titleKey: 'notifications.document.published.title',
-                        bodyKey: 'notifications.document.published.body',
-                        params: ['document_id' => (string) $refreshed->id, 'document_title' => $refreshed->title],
-                        severity: 'info',
-                        channels: ['app'],
-                        metadata: ['document_id' => (string) $refreshed->id],
-                    );
-                } catch (\Throwable $e) {
-                    Log::warning('notification.publish_failed', [
-                        'error' => $e->getMessage(),
-                        'type' => 'document.published',
-                        'document_id' => (string) $refreshed->id,
-                    ]);
-                }
-            }
+            $this->notifyDocumentPublished($refreshed);
 
             return $refreshed;
         });
