@@ -181,6 +181,7 @@ return [
     ],
 
     'migrate' => [
+        'unknown_blocks' => 'There is content for blocks that do not exist in the target template version.',
         'target_invalid' => 'The target template version does not exist or is not published.',
         'target_older' => 'The target template version must be more recent than the current one.',
         'target_no_blocks' => 'The target template version contains no blocks.',

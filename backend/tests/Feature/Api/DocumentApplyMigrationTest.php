@@ -272,3 +272,15 @@ it('denies applying migration to a foreign document outside scope', function () 
         'target_template_version_id' => $s['v2_id'],
     ])->assertNotFound();
 });
+
+it('rejects migrated content for blocks that the target version does not have', function () {
+    $s = seedApplyMigrationScenario(test()->userId);
+
+    $this->postJson("/api/v1/documents/{$s['document_id']}/apply-template-migration", [
+        'target_template_version_id' => $s['v2_id'],
+        'migrated_blocks' => [$s['block_b'] => [['type' => 'paragraph']]],
+        'removed_block_actions' => [$s['block_b'] => 'delete'],
+    ])->assertUnprocessable()->assertJsonValidationErrors(['migrated_blocks']);
+
+    expect(fetchDocBlock($s['document_id'], $s['block_b']))->not->toBeNull();
+});

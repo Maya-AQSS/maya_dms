@@ -191,6 +191,7 @@ class DocumentService implements DocumentServiceInterface
         }
 
         $migrated = $dto->migratedBlockContent ?? [];
+        $this->documentBlockService->assertMigratedBlocksExist($snapshot, $migrated);
 
         $blockRows = collect($snapshot)
             ->sortBy(fn ($b) => $b['sort_order'] ?? 0)

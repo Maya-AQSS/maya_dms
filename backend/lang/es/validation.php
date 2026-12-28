@@ -181,6 +181,7 @@ return [
     ],
 
     'migrate' => [
+        'unknown_blocks' => 'Hay contenido para bloques que no existen en la versión de plantilla de destino.',
         'target_invalid' => 'La versión de plantilla destino no existe o no es publicada.',
         'target_older' => 'La versión de plantilla destino debe ser más reciente que la actual.',
         'target_no_blocks' => 'La versión de plantilla destino no contiene bloques.',

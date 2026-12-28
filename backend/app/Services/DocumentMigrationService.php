@@ -108,6 +108,8 @@ class DocumentMigrationService
                 ]);
             }
 
+            $this->documentBlockService->assertMigratedBlocksExist($targetDefinitions, $dto->migratedBlockContent);
+
             $this->reconcileDocumentBlocks(
                 (string) $document->id,
                 $targetDefinitions,

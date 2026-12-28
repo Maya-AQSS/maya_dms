@@ -181,6 +181,7 @@ return [
     ],
 
     'migrate' => [
+        'unknown_blocks' => 'Hi ha contingut per a blocs que no existixen en la versió de plantilla de destí.',
         'target_invalid' => 'La versió de plantilla destí no existix o no està publicada.',
         'target_older' => 'La versió de plantilla destí ha de ser més recent que l\'actual.',
         'target_no_blocks' => 'La versió de plantilla destí no conté blocs.',

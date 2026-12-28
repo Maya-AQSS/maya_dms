@@ -417,6 +417,26 @@ class DocumentBlockService
     }
 
     /**
+     * El contenido que se migra tiene que ser de bloques de la versión de destino: ignorar el
+     * resto lo perdería sin avisar.
+     *
+     * @param  list<array<string, mixed>>  $definitions
+     * @param  array<string, mixed>  $migrated  Contenido indexado por id de bloque de plantilla.
+     *
+     * @throws ValidationException
+     */
+    public function assertMigratedBlocksExist(array $definitions, array $migrated): void
+    {
+        $unknown = array_diff(array_map('strval', array_keys($migrated)), array_column($definitions, 'id'));
+        if ($unknown !== []) {
+            throw ValidationException::withMessages([
+                'migrated_blocks' => [__('validation.migrate.unknown_blocks')],
+                'unknown_template_block_ids' => array_values($unknown),
+            ]);
+        }
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     private function blockDefinitionsFromLiveTemplate(string $templateId): array
