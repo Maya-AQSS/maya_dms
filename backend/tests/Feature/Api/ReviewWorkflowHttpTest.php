@@ -236,4 +236,21 @@ final class ReviewWorkflowHttpTest extends TestCase
         $this->actingAsUser($owner)->deleteJson("/api/v1/templates/{$template}")->assertSuccessful();
         $this->assertHeadStatus('published', $template);
     }
+
+    public function test_the_owner_does_not_validate_their_own_document(): void
+    {
+        $this->markTestSkipped('Regla sin decidir: la documentación (F-01.3) lo prohíbe, pero el equipo lo permitió después en 30392861.');
+
+        $owner = $this->member();
+        $document = $this->draftDocument($this->publishedTemplate($owner, documentReviewers: [$owner]), $owner);
+
+        // Sin otro validador no se envía: una lista vacía lo publicaría sin revisión.
+        $this->actingAsUser($owner)->postJson("/api/v1/documents/{$document}/submit", ['changelog' => 'Envío'])
+            ->assertUnprocessable()->assertJsonValidationErrors('reviewers');
+
+        ['owner' => $owner, 'document' => $document, 'reviews' => $reviews] = $this->documentInReview([$reviewer = $this->member()]);
+        $this->actingAsUser($owner)->postJson("/api/v1/documents/{$document}/delegate", ['new_owner_id' => $reviewer])->assertOk();
+
+        $this->actingAsUser($reviewer)->postJson("/api/v1/documents/{$document}/reviews/{$reviews[$reviewer]}/approve")->assertForbidden();
+    }
 }

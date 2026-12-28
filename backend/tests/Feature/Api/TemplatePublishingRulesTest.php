@@ -140,4 +140,15 @@ final class TemplatePublishingRulesTest extends TestCase
         $this->postJson("/api/v1/templates/{$template}/new-version")->assertOk();
         $this->assertSame([201, 200, 200], array_slice($change($owner), 0, 3));
     }
+
+    public function test_a_shared_template_is_not_published_without_reviewers(): void
+    {
+        $this->markTestSkipped('Regla sin decidir: la documentación (F-03.5) y TemplatePolicyTest lo permiten; el envío a validación y el asistente, no.');
+
+        $owner = $this->member();
+        $template = $this->draftTemplate($owner);
+
+        $this->actingAsUser($owner)->postJson("/api/v1/templates/{$template}/publish", ['changelog' => 'Sin validadores'])
+            ->assertUnprocessable()->assertJsonValidationErrors('reviewers');
+    }
 }
