@@ -63,6 +63,7 @@ class EntityVersionRepository implements EntityVersionRepositoryInterface
             ->whereKey($entityVersionId)
             ->where('versionable_type', $versionableType)
             ->where('status', 'published')
+            ->where('version_number', '>', 0)
             ->first();
     }
 
@@ -218,6 +219,7 @@ class EntityVersionRepository implements EntityVersionRepositoryInterface
             ->where('versionable_type', $versionableType)
             ->where('versionable_id', $versionableId)
             ->where('status', 'published')
+            ->where('version_number', '>', 0)
             ->first();
     }
 

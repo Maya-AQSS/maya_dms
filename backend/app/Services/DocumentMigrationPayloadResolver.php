@@ -29,7 +29,7 @@ final class DocumentMigrationPayloadResolver
 
     public function resolve(string $sourceDocumentId): DocumentMigrationPayloadDto
     {
-        $source = $this->documentRepository->findWithBlocksAndThemeOrFail($sourceDocumentId);
+        $source = $this->documentRepository->findWithBlocksOrFail($sourceDocumentId);
         $templateId = (string) $source->template_id;
         $sourceVersionId = is_string($source->template_version_id) ? $source->template_version_id : '';
 
@@ -73,7 +73,7 @@ final class DocumentMigrationPayloadResolver
      * Contenido real del documento origen indexado por template_block_id.
      *
      * No Eloquent query is issued here: `$source` is loaded via
-     * `DocumentRepositoryInterface::findWithBlocksAndThemeOrFail` which eager-loads
+     * `DocumentRepositoryInterface::findWithBlocksOrFail` which eager-loads
      * `blocks` with `orderBy('sort_order')`. Iterating `$source->blocks` reads the
      * in-memory Collection — no lazy-load occurs. This is acceptable per the
      * architecture rule (Eloquent access in Services forbidden as a new query;

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Constants\DocumentConstants;
 use App\Models\Template;
 use App\Repositories\Contracts\EntityVersionRepositoryInterface;
 use App\Repositories\Contracts\TemplateRepositoryInterface;
@@ -268,30 +267,5 @@ class TemplateRenderService implements TemplateRenderServiceInterface
         }
 
         return $meta;
-    }
-
-    /**
-     * Resolve theme data by ID or return defaults.
-     *
-     * @return array<string, mixed>
-     */
-    private function resolveTheme(?string $themeId): array
-    {
-        if ($themeId === null) {
-            return DocumentConstants::DEFAULT_THEME;
-        }
-
-        $themeDto = $this->themeRepository->findThemeResolvedById($themeId);
-        if ($themeDto === null) {
-            return DocumentConstants::DEFAULT_THEME;
-        }
-
-        return [
-            'palette' => $themeDto->palette ?: DocumentConstants::DEFAULT_THEME['palette'],
-            'typography' => $themeDto->typography ?: DocumentConstants::DEFAULT_THEME['typography'],
-            'layout' => $themeDto->layout ?: DocumentConstants::DEFAULT_THEME['layout'],
-            'accessibility' => $themeDto->accessibility ?: DocumentConstants::DEFAULT_THEME['accessibility'],
-            'brand_name' => $themeDto->brandName,
-        ];
     }
 }

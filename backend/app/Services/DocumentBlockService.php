@@ -7,6 +7,7 @@ namespace App\Services;
 use App\DTOs\Documents\BlockDisplayDto;
 use App\DTOs\Documents\BlockUpdateDto;
 use App\DTOs\Documents\DeleteDocumentBlockDto;
+use App\DTOs\Documents\DocumentCopyDto;
 use App\DTOs\Documents\UpdateDocumentBlockDto;
 use App\Enums\BlockState;
 use App\Enums\BlockType;
@@ -35,13 +36,58 @@ class DocumentBlockService
     /**
      * Bloques para mostrar/editar: definición según document template_version_id y contenido en document_blocks.
      *
+     * @param  array<string, mixed>|null  $snapshotData  Versión publicada que se muestra en lugar de la copia de trabajo.
      * @return list<BlockDisplayDto>
      */
-    public function blocksForDisplay(string $documentId): array
+    public function blocksForDisplay(string $documentId, ?array $snapshotData = null): array
     {
-        $document = $this->documentRepository->findOrFail($documentId);
-        $byTemplateBlockId = $this->documentBlockRepository->findBlocksForDocumentWithRelations($documentId);
-        $definitions = $this->blockDefinitionsForDocument($document);
+        return $this->displayBlocks($this->documentRepository->findOrFail($documentId), $snapshotData);
+    }
+
+    /**
+     * Lo que se pinta o se exporta: la copia de trabajo o, con `$snapshotData`, una versión
+     * publicada. La definición de los bloques sale de la versión de plantilla que usa el
+     * documento, nunca de la plantilla viva: un borrador de plantilla no debe cambiar
+     * documentos ya creados.
+     *
+     * No comprueba permisos: el llamador ya ha autorizado al usuario.
+     *
+     * @param  array<string, mixed>|null  $snapshotData
+     */
+    public function copyForRender(string $documentId, ?array $snapshotData = null): DocumentCopyDto
+    {
+        $document = $this->documentRepository->findOrFailForRefreshAfterMutation($documentId);
+        $template = $this->templateVersionFor($document, $snapshotData)?->snapshot_data['template'] ?? [];
+        $this->documentRepository->loadTemplate($document);
+
+        // Sin fila en el documento, el bloque se quitó o no existía en esa versión.
+        $blocks = array_filter(
+            $this->displayBlocks($document, $snapshotData),
+            static fn (BlockDisplayDto $block): bool => $block->document_block_id !== null,
+        );
+        usort($blocks, static fn (BlockDisplayDto $a, BlockDisplayDto $b): int => $a->sort_order <=> $b->sort_order);
+
+        // Las versiones de plantilla más antiguas no guardaron el tema: se usa el actual.
+        $themeId = array_key_exists('theme_id', $template) ? $template['theme_id'] : $document->template?->theme_id;
+
+        return new DocumentCopyDto(
+            title: (string) (data_get($snapshotData, 'document.title') ?? $document->title ?? ''),
+            description: $template['description'] ?? $document->template?->description,
+            themeId: $themeId !== null ? (string) $themeId : null,
+            blocks: $blocks,
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $snapshotData
+     * @return list<BlockDisplayDto>
+     */
+    private function displayBlocks(Document $document, ?array $snapshotData): array
+    {
+        $byTemplateBlockId = $snapshotData === null
+            ? $this->documentBlockRepository->findBlocksForDocumentWithRelations((string) $document->id)
+            : $this->documentBlockRepository->blocksFromSnapshot($snapshotData['blocks'] ?? []);
+        $definitions = $this->blockDefinitionsForDocument($document, $snapshotData);
 
         $out = [];
         foreach ($definitions as $def) {
@@ -288,22 +334,13 @@ class DocumentBlockService
         }
     }
 
-    private function blockDefinitionsForDocument(Document $document): array
+    /**
+     * @param  array<string, mixed>|null  $snapshotData
+     * @return list<array<string, mixed>>
+     */
+    private function blockDefinitionsForDocument(Document $document, ?array $snapshotData = null): array
     {
-        if ($document->template_version_id === null) {
-            return $this->blockDefinitionsFromLiveTemplate((string) $document->template_id);
-        }
-
-        $this->documentRepository->loadTemplateVersion($document);
-
-        $ev = $document->templateVersion;
-        if ($ev === null) {
-            $ev = $this->entityVersionRepository->findPublishedByIdForVersionable(
-                (string) $document->template_version_id,
-                Template::class,
-                (string) $document->template_id,
-            );
-        }
+        $ev = $this->templateVersionFor($document, $snapshotData);
 
         if ($ev !== null) {
             $rows = $this->sortedBlocksFromEntitySnapshot($ev->snapshot_data);
@@ -333,6 +370,32 @@ class DocumentBlockService
         }
 
         return $this->blockDefinitionsFromLiveTemplate((string) $document->template_id);
+    }
+
+    /**
+     * Versión de plantilla del documento o, con `$snapshotData`, la que usaba esa versión publicada.
+     *
+     * @param  array<string, mixed>|null  $snapshotData
+     */
+    private function templateVersionFor(Document $document, ?array $snapshotData): ?EntityVersion
+    {
+        $versionId = data_get($snapshotData, 'document.template_version_id') ?? $document->template_version_id;
+        if ($versionId === null) {
+            return null;
+        }
+
+        if ((string) $versionId === (string) $document->template_version_id) {
+            $this->documentRepository->loadTemplateVersion($document);
+            if ($document->templateVersion !== null) {
+                return $document->templateVersion;
+            }
+        }
+
+        return $this->entityVersionRepository->findPublishedByIdForVersionable(
+            (string) $versionId,
+            Template::class,
+            (string) $document->template_id,
+        );
     }
 
     /**

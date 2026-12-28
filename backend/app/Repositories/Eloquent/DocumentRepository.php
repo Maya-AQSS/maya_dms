@@ -70,11 +70,11 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
             ->firstOrFail();
     }
 
-    public function findWithBlocksAndThemeOrFail(string $id): Document
+    public function findWithBlocksOrFail(string $id): Document
     {
         $document = Document::query()
             ->withoutGlobalScope('user_access')
-            ->with(['blocks' => fn ($q) => $q->orderBy('sort_order'), 'template.theme'])
+            ->with(['blocks' => fn ($q) => $q->orderBy('sort_order')])
             ->whereKey($id)
             ->first();
 
@@ -843,6 +843,7 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
         return DocumentVersion::query()
             ->where('document_id', $documentId)
             ->where('id', $versionId)
+            ->where('trigger_event', 'published')
             ->firstOrFail();
     }
 
@@ -870,6 +871,7 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
     {
         return DocumentVersion::query()
             ->where('document_id', $documentId)
+            ->where('trigger_event', 'published')
             ->orderByDesc('version_number')
             ->get();
     }

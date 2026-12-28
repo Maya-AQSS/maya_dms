@@ -25,10 +25,10 @@ interface DocumentRepositoryInterface
     public function findOrFail(string $id): Document;
 
     /**
-     * Localiza un documento con bloques y theme cargados para renderizado HTML/PDF.
+     * Localiza un documento con sus bloques cargados, sin el scope de acceso.
      * Lanza NotFoundHttpException si no existe.
      */
-    public function findWithBlocksAndThemeOrFail(string $id): Document;
+    public function findWithBlocksOrFail(string $id): Document;
 
     /**
      * Recarga el documento sin el scope `user_access` (cabezal unido).

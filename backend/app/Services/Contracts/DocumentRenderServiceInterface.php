@@ -21,11 +21,10 @@ interface DocumentRenderServiceInterface
     public function renderHtml(string $documentId, bool $previewMode = false): string;
 
     /**
-     * HTML de una versión histórica: contenido congelado del snapshot sobre la
-     * estructura/tema de la plantilla viva. Ver implementación para el algoritmo
-     * de fusión.
+     * HTML de una versión publicada: título y bloques del snapshot sobre la versión
+     * de plantilla que usaba. Nada sale de la copia de trabajo.
      *
-     * @param  list<array<string, mixed>>  $snapshotBlocks  Bloques resueltos del snapshot.
+     * @param  array<string, mixed>  $snapshotData  Snapshot completo de la versión (`document`, `blocks`).
      */
-    public function renderHtmlForVersion(string $documentId, array $snapshotBlocks, bool $previewMode = false): string;
+    public function renderHtmlForVersion(string $documentId, array $snapshotData, bool $previewMode = false): string;
 }

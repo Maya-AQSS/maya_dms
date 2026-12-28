@@ -58,6 +58,15 @@ interface DocumentBlockRepositoryInterface
     public function findTemplateBlockIdsInUseByTemplate(string $templateId): array;
 
     /**
+     * Los bloques guardados en el snapshot de una versión, como modelos sin persistir y con
+     * la misma clave que {@see findBlocksForDocumentWithRelations()}.
+     *
+     * @param  list<array<string, mixed>>  $blocks
+     * @return Collection<string, DocumentBlock>
+     */
+    public function blocksFromSnapshot(array $blocks): Collection;
+
+    /**
      * Obtiene los bloques de un documento con sus relaciones.
      *
      * @return Collection<string, DocumentBlock>

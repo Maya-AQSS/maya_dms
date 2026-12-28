@@ -369,7 +369,7 @@ class Document extends Model
         // column whenever the model is loaded via a query that includes the scope
         // (e.g. DocumentRepository::findOrFail). Reading it here avoids the extra
         // Eloquent subquery below. The fallback executes only when the model was
-        // loaded without the global scope (e.g. findWithBlocksAndThemeOrFail which
+        // loaded without the global scope (e.g. findWithBlocksOrFail which
         // strips `user_access` but does NOT add the aggregate selects).
         if (array_key_exists('current_version', $this->attributes)) {
             return max(1, (int) $this->attributes['current_version']);

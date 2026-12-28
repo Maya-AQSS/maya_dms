@@ -92,6 +92,23 @@ class DocumentBlockRepository implements DocumentBlockRepositoryInterface
             ->all();
     }
 
+    public function blocksFromSnapshot(array $blocks): Collection
+    {
+        return collect($blocks)
+            ->filter(static fn (mixed $row): bool => is_array($row) && ! empty($row['template_block_id']))
+            ->map(static function (array $row): DocumentBlock {
+                $block = new DocumentBlock;
+                $block->setAttribute('id', (string) ($row['id'] ?? $row['template_block_id']));
+                $block->template_block_id = (string) $row['template_block_id'];
+                $block->content = $row['content'] ?? null;
+                $block->is_filled = (bool) ($row['is_filled'] ?? false);
+                $block->sort_order = (int) ($row['sort_order'] ?? 0);
+
+                return $block;
+            })
+            ->keyBy('template_block_id');
+    }
+
     /**
      * Obtiene los bloques de un documento con sus relaciones.
      *

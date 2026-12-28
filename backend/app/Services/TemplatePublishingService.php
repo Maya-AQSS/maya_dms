@@ -181,6 +181,7 @@ class TemplatePublishingService
                     'review_stages' => (int) $template->review_stages,
                     'review_mode' => (string) $template->review_mode,
                     'document_review_mode' => TemplateHeadSnapshot::resolveDocumentReviewMode($templateFields),
+                    'theme_id' => $template->theme_id !== null ? (string) $template->theme_id : null,
                     'status' => 'published',
                     'version' => $next,
                 ],
