@@ -12,6 +12,7 @@ use App\Http\Resources\TemplateBlockResource;
 use App\Services\Contracts\TemplateBlockServiceInterface;
 use App\Services\Contracts\TemplateServiceInterface;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
@@ -32,13 +33,16 @@ class TemplateBlockController extends Controller
     /**
      * GET /api/v1/templates/{template}/blocks
      */
-    public function index(string $template): AnonymousResourceCollection
+    public function index(Request $request, string $template): AnonymousResourceCollection
     {
         $templateModel = $this->findTemplateOrFail($this->templateService, $template);
         $this->authorize('listTemplateBlocks', $templateModel);
         $this->assertOptionalProcessContextMatches((string) $templateModel->process_id);
 
-        $blocks = $this->blockService->listForTemplate($template);
+        $published = $this->templateService->publishedVersionServedTo($request->user(), $templateModel);
+        $blocks = $published === null
+            ? $this->blockService->listForTemplate($template)
+            : $this->blockService->listForVersion($template, (string) $published->id);
 
         return TemplateBlockResource::collection($blocks);
     }
@@ -64,12 +68,18 @@ class TemplateBlockController extends Controller
     /**
      * GET /api/v1/blocks/{block}
      */
-    public function show(string $block): TemplateBlockResource
+    public function show(Request $request, string $block): TemplateBlockResource
     {
         $blockDto = $this->blockService->findOrFail($block);
         $templateModel = $this->findTemplateOrFail($this->templateService, $blockDto->templateId);
         $this->authorize('showTemplateBlock', $templateModel);
         $this->assertOptionalProcessContextMatches((string) $templateModel->process_id);
+
+        $published = $this->templateService->publishedVersionServedTo($request->user(), $templateModel);
+        if ($published !== null) {
+            $blockDto = collect($this->blockService->listForVersion($blockDto->templateId, (string) $published->id))
+                ->firstWhere('id', $block) ?? abort(404);
+        }
 
         return new TemplateBlockResource($blockDto);
     }

@@ -18,6 +18,13 @@ interface TemplateBlockServiceInterface
     public function listForTemplate(string $templateId): array;
 
     /**
+     * Lista los bloques de una versión publicada de la plantilla.
+     *
+     * @return list<TemplateBlockDto>
+     */
+    public function listForVersion(string $templateId, string $versionId): array;
+
+    /**
      * Devuelve el DTO de un bloque. Lanza ModelNotFoundException si no existe.
      */
     public function findOrFail(string $id): TemplateBlockDto;

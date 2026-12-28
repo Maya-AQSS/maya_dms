@@ -42,6 +42,7 @@ use Illuminate\Validation\ValidationException;
 use Maya\Http\Pagination\PaginatedDto;
 use Maya\Messaging\Publishers\NotificationPublisher;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class TemplateService implements TemplateServiceInterface
 {
@@ -324,7 +325,7 @@ class TemplateService implements TemplateServiceInterface
      */
     public function paginateFiltered(
         TemplateFilterDto $filter,
-        string $viewerId,
+        JwtUser $viewer,
         ?callable $beforeMap = null,
     ): PaginatedDto {
         $paginator = $this->templateRepository->paginateFiltered($filter);
@@ -333,7 +334,7 @@ class TemplateService implements TemplateServiceInterface
 
         if ($templates->isNotEmpty()) {
             $this->attachLatestPublishedVersionMeta($templates);
-            $this->overlayPublishedSnapshotForNonOwners($templates, $viewerId);
+            $this->overlayPublishedVersionForReaders($templates, $viewer);
             if ($beforeMap !== null) {
                 $beforeMap($templates);
             }
@@ -393,44 +394,32 @@ class TemplateService implements TemplateServiceInterface
         );
     }
 
-    public function overlayPublishedSnapshotForNonOwners(Collection $templates, string $viewerId): void
+    /**
+     * En el listado, quien no ve la copia de trabajo recibe los metadatos de la última
+     * publicación, igual que en la ficha (en lote, sin una consulta por plantilla).
+     *
+     * @param  Collection<int, Template>  $templates
+     */
+    private function overlayPublishedVersionForReaders(Collection $templates, JwtUser $viewer): void
     {
-        // Only process draft/in_review/rejected templates that the viewer doesn't own.
-        $candidates = $templates->filter(
-            fn (Template $t) => in_array($t->status, ['draft', 'in_review', 'rejected'], true)
-                && (string) $t->created_by !== $viewerId,
+        $reviewerTemplateIds = $this->templateReviewerRepository->findTemplateIdsWithReviewer(
+            $templates->where('status', 'in_review')->map(fn (Template $t): string => (string) $t->getKey())->values()->all(),
+            (string) $viewer->getAuthIdentifier(),
         );
-
-        if ($candidates->isEmpty()) {
+        $readers = $templates->reject(fn (Template $t): bool => $viewer->can('viewWorkingCopy', [
+            $t,
+            isset($reviewerTemplateIds[(string) $t->getKey()]),
+        ]));
+        if ($readers->isEmpty()) {
             return;
         }
 
-        $candidateIds = $candidates->map(fn (Template $t) => (string) $t->getKey())->all();
-
-        // Exclude templates where viewer is an active reviewer (they see real content).
-        $reviewerTemplateIds = $this->templateReviewerRepository->findTemplateIdsWithReviewer($candidateIds, $viewerId);
-
-        $nonOwnerIds = array_values(array_filter(
-            $candidateIds,
-            fn (string $id) => ! isset($reviewerTemplateIds[$id]),
-        ));
-
-        if (empty($nonOwnerIds)) {
-            return;
-        }
-
-        // Batch-load the latest published EntityVersion per template.
         $publishedByTemplate = $this->entityVersionRepository->findLatestPublishedEntityVersionsByVersionableIds(
             Template::class,
-            $nonOwnerIds,
+            $readers->map(fn (Template $t): string => (string) $t->getKey())->values()->all(),
         );
-
-        foreach ($candidates as $template) {
-            $id = (string) $template->getKey();
-            if (isset($reviewerTemplateIds[$id])) {
-                continue;
-            }
-            $published = $publishedByTemplate->get($id);
+        foreach ($readers as $template) {
+            $published = $publishedByTemplate->get((string) $template->getKey());
             if ($published !== null) {
                 $template->setRelation('headVersion', $published);
             }
@@ -1349,44 +1338,18 @@ class TemplateService implements TemplateServiceInterface
             && $this->templateReviewerRepository->existsReviewerForTemplate($templateId, $userId);
     }
 
-    /**
-     * Determina si el viewer debe recibir el snapshot publicado o el contenido vivo,
-     * y si es revisor asignado activo. Encapsula la lógica de branching del show()
-     * del TemplateController — espejo de DocumentService::resolveDocumentViewerContext().
-     *
-     * @return array{serve_published_snapshot: bool, is_assigned_reviewer: bool}
-     */
-    public function resolveTemplateViewerContext(Template $model, string $templateId, string $viewerId): array
+    public function publishedVersionServedTo(JwtUser $viewer, Template $template): ?EntityVersion
     {
-        // Admin de SOLO LECTURA: ve el contenido VIVO de cualquier plantilla (sin forzar el
-        // snapshot publicado). No se le trata como creador ni revisor: no puede mutar nada.
-        $viewer = auth()->user();
-        if ($viewer instanceof JwtUser && $viewer->canReadAll()) {
-            $isAssignedReviewer = $model->status === 'in_review'
-                && $this->templateReviewerRepository->existsReviewerForTemplate($templateId, $viewerId);
-
-            return [
-                'serve_published_snapshot' => false,
-                'is_assigned_reviewer' => $isAssignedReviewer,
-            ];
+        if ($viewer->can('viewWorkingCopy', $template)) {
+            return null;
         }
 
-        $isCreator = (string) $model->created_by === $viewerId;
-        $isAssignedReviewer = false;
-        $servePublishedSnapshot = false;
-
-        if (! $isCreator && in_array($model->status, ['draft', 'in_review', 'rejected'], true)) {
-            $isAssignedReviewer = $model->status === 'in_review'
-                && $this->templateReviewerRepository->existsReviewerForTemplate($templateId, $viewerId);
-
-            if (! $isAssignedReviewer) {
-                $servePublishedSnapshot = true;
-            }
+        $published = $this->findLatestPublishedVersion((string) $template->id);
+        // Sin snapshot legible no hay nada que servir: nunca se cae a la copia de trabajo.
+        if (! is_array($published?->snapshot_data)) {
+            throw new NotFoundHttpException;
         }
 
-        return [
-            'serve_published_snapshot' => $servePublishedSnapshot,
-            'is_assigned_reviewer' => $isAssignedReviewer,
-        ];
+        return $published;
     }
 }

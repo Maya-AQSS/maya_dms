@@ -16,6 +16,7 @@ use App\DTOs\Versioning\TemplateVersionSummaryDto;
 use App\DTOs\Versioning\WorkingRevisionConflictDto;
 use App\Http\Controllers\Api\TemplateController;
 use App\Models\EntityVersion;
+use App\Models\JwtUser;
 use App\Models\Template;
 use App\Policies\TemplatePolicy;
 use Illuminate\Support\Collection;
@@ -127,7 +128,7 @@ interface TemplateServiceInterface
      */
     public function paginateFiltered(
         TemplateFilterDto $filter,
-        string $viewerId,
+        JwtUser $viewer,
         ?callable $beforeMap = null,
     ): PaginatedDto;
 
@@ -148,14 +149,6 @@ interface TemplateServiceInterface
     public function resolveWorkingRevisionConflict(Template $template): WorkingRevisionConflictDto;
 
     public function attachWorkingRevisionPresentationMeta(Template $template): void;
-
-    /**
-     * Para plantillas en borrador visibles al viewer que NO son su creador ni su revisor activo,
-     * sobrescribe el headVersion con el último snapshot publicado (batch, sin N+1).
-     *
-     * @param  Collection<int, Template>  $templates
-     */
-    public function overlayPublishedSnapshotForNonOwners(Collection $templates, string $viewerId): void;
 
     /**
      * Crea una plantilla con los atributos dados.
@@ -234,11 +227,8 @@ interface TemplateServiceInterface
     public function isUserActiveReviewerForTemplate(string $templateId, string $userId): bool;
 
     /**
-     * Determina si el viewer debe recibir el snapshot publicado o el contenido vivo,
-     * y si es revisor asignado activo. Encapsula la lógica de branching del show()
-     * del TemplateController — espejo de DocumentService::resolveDocumentViewerContext().
-     *
-     * @return array{serve_published_snapshot: bool, is_assigned_reviewer: bool}
+     * Versión publicada que recibe el usuario en lugar de la copia de trabajo, o null si le
+     * corresponde esta ({@see TemplatePolicy::viewWorkingCopy()}). 404 si no hay nada publicado.
      */
-    public function resolveTemplateViewerContext(Template $model, string $templateId, string $viewerId): array;
+    public function publishedVersionServedTo(JwtUser $viewer, Template $template): ?EntityVersion;
 }

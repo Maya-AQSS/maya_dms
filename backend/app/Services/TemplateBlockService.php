@@ -23,6 +23,7 @@ class TemplateBlockService implements TemplateBlockServiceInterface
     public function __construct(
         private readonly TemplateBlockRepositoryInterface $blockRepository,
         private readonly TemplateRepositoryInterface $templateRepository,
+        private readonly TemplateVersionBlockLayerResolver $blockLayerResolver,
     ) {}
 
     /**
@@ -36,6 +37,15 @@ class TemplateBlockService implements TemplateBlockServiceInterface
         return $this->blockRepository
             ->allForTemplate($templateId)
             ->map(static fn (TemplateBlock $block): TemplateBlockDto => TemplateBlockDto::fromModel($block))
+            ->values()
+            ->all();
+    }
+
+    public function listForVersion(string $templateId, string $versionId): array
+    {
+        return collect($this->blockLayerResolver->resolveBlocksSnapshot($versionId))
+            ->map(static fn (array $row): TemplateBlockDto => TemplateBlockDto::fromSnapshot($row, $templateId))
+            ->sortBy(static fn (TemplateBlockDto $block): int => $block->sortOrder)
             ->values()
             ->all();
     }

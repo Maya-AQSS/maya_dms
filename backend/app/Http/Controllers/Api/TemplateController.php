@@ -54,7 +54,7 @@ class TemplateController extends Controller
         $viewerId = (string) $request->user()->getAuthIdentifier();
         $page = $this->templateService->paginateFiltered(
             $request->toFilterDto(),
-            $viewerId,
+            $request->user(),
             function ($templates) use ($request, $viewerId): void {
                 $this->attachCanCloneMeta($templates, $request);
                 $this->applyEmbeddedTeamToTemplates($templates, $viewerId);
@@ -96,13 +96,8 @@ class TemplateController extends Controller
 
         $this->templateService->attachWorkingRevisionPresentationMeta($model);
 
-        $viewerContext = $this->templateService->resolveTemplateViewerContext($model, (string) $model->getKey(), $viewerId);
-
-        if ($viewerContext['serve_published_snapshot']) {
-            $latestPublished = $this->templateService->findLatestPublishedVersion($model->id);
-            if ($latestPublished === null) {
-                abort(404);
-            }
+        $latestPublished = $this->templateService->publishedVersionServedTo($request->user(), $model);
+        if ($latestPublished !== null) {
             $model->setRelation('headVersion', $latestPublished);
             $model->loadMissing(['creator']);
             $this->attachCanCloneMeta($model, $request);

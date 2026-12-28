@@ -35,7 +35,10 @@ class TemplatePreviewController extends Controller
             abort(404);
         }
 
-        $html = $this->renderer->renderHtml($template, previewMode: true);
+        $published = $this->templateService->publishedVersionServedTo(request()->user(), $model);
+        $html = $published === null
+            ? $this->renderer->renderHtml($template, previewMode: true)
+            : $this->renderer->renderHtmlForVersion($template, (string) $published->id, previewMode: true);
 
         return response($html, 200, PreviewHeaders::forHtml());
     }
@@ -52,8 +55,12 @@ class TemplatePreviewController extends Controller
             abort(404);
         }
 
-        $bytes = $this->pdf->generateSample($template);
-        $filename = (string) preg_replace('/[^A-Za-z0-9_.-]/', '_', (string) ($model->name ?? 'plantilla')).'.pdf';
+        $published = $this->templateService->publishedVersionServedTo(request()->user(), $model);
+        $bytes = $published === null
+            ? $this->pdf->generateSample($template)
+            : $this->pdf->generateForVersion($template, (string) $published->id);
+        $name = $published === null ? $model->name : data_get($published->snapshot_data, 'template.name');
+        $filename = (string) preg_replace('/[^A-Za-z0-9_.-]/', '_', (string) ($name ?? 'plantilla')).'.pdf';
 
         return response($bytes, 200, [
             'Content-Type' => 'application/pdf',
