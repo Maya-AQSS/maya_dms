@@ -137,6 +137,7 @@
     "errorNotFound": "Theme not found.",
     "errorServer": "Server error.",
     "errorNetwork": "Connection error.",
+    "errorInUse": "The theme is used by some template and cannot be deleted. Archive it so that it can no longer be chosen.",
     "errorUnknown": "Unknown error."
   }
 }

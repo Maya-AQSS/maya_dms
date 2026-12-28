@@ -68,12 +68,13 @@ class UpdateThemeRequest extends FormRequest
 
         return new UpdateThemeDto(
             name: $v['name'] ?? null,
-            description: array_key_exists('description', $v) ? $v['description'] : null,
+            description: $v['description'] ?? null,
             status: null, // las transiciones de estado no pasan por PATCH (ver rules()).
             palette: $v['palette'] ?? null,
             typography: $v['typography'] ?? null,
             layout: $layout,
             accessibility: $v['accessibility'] ?? null,
+            setDescription: array_key_exists('description', $v),
         );
     }
 }

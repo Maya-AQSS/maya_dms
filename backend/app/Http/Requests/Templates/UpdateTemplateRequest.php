@@ -6,6 +6,7 @@ namespace App\Http\Requests\Templates;
 
 use App\DTOs\Templates\UpdateTemplateDto;
 use App\Enums\TemplateVisibilityLevel;
+use App\Http\Requests\Concerns\ValidatesAssignableTheme;
 use App\Http\Requests\Templates\Concerns\ResolvesTemplateForAuthorization;
 use App\Http\Requests\Templates\Concerns\ValidatesTemplateAcademicScope;
 use App\Repositories\Contracts\TeamReadRepositoryInterface;
@@ -17,6 +18,7 @@ use Illuminate\Validation\Validator;
 class UpdateTemplateRequest extends FormRequest
 {
     use ResolvesTemplateForAuthorization;
+    use ValidatesAssignableTheme;
     use ValidatesTemplateAcademicScope;
 
     /**
@@ -103,7 +105,7 @@ class UpdateTemplateRequest extends FormRequest
             'review_stages' => ['sometimes', 'integer', 'min:0'],
             'review_mode' => ['sometimes', 'string', 'in:sequential,parallel'],
             'document_review_mode' => ['sometimes', 'string', 'in:sequential,parallel'],
-            'theme_id' => ['sometimes', 'nullable', 'uuid', 'exists:themes,id'],
+            'theme_id' => ['sometimes', 'nullable', 'bail', 'uuid', $this->assignableTheme($this->resolveTemplate()->theme_id)],
             'created_by' => ['sometimes', 'string', 'uuid', 'exists:users,id'],
         ];
     }

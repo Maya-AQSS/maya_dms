@@ -15,6 +15,7 @@ import type {
   CreateThemePayload,
   UpdateThemePayload,
 } from '../../../api/themes';
+import { ApiHttpError } from '../../../api/http';
 import type { Theme, ThemeListFilters } from '../../../types/themes';
 
 /**
@@ -156,11 +157,12 @@ export function useThemes(initialFilters: ThemeListFilters = {}) {
         setActionInfo('Theme eliminado.');
         await load();
       } catch (e) {
-        setActionError(formatActionError(e));
+        const inUse = e instanceof ApiHttpError && e.status === 409;
+        setActionError(inUse ? t('errors.errorInUse') : formatActionError(e));
         throw e;
       }
     },
-    [load, formatActionError],
+    [load, formatActionError, t],
   );
 
   const cloneTheme = useCallback(

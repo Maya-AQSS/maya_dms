@@ -7,6 +7,7 @@ namespace App\Http\Requests\TemplateBlocks;
 use App\Enums\BlockState;
 use App\Enums\BlockType;
 use App\Http\Concerns\SanitizesBlockContent;
+use App\Http\Requests\Concerns\ValidatesAssignableTheme;
 use App\Http\Requests\TemplateBlocks\Concerns\ResolvesTemplateForBlockAuthorization;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
@@ -15,6 +16,7 @@ class StoreTemplateBlockRequest extends FormRequest
 {
     use ResolvesTemplateForBlockAuthorization;
     use SanitizesBlockContent;
+    use ValidatesAssignableTheme;
 
     public function authorize(): bool
     {
@@ -41,7 +43,7 @@ class StoreTemplateBlockRequest extends FormRequest
                 }
             }],
             'block_type' => ['sometimes', 'string', 'in:'.implode(',', BlockType::values())],
-            'theme_id' => ['sometimes', 'nullable', 'uuid', 'exists:themes,id'],
+            'theme_id' => ['sometimes', 'nullable', 'bail', 'uuid', $this->assignableTheme()],
             'apply_theme' => ['sometimes', 'boolean'],
             'default_content' => ['nullable', 'array'],
             'description' => ['nullable', 'array'],
