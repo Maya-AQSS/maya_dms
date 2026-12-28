@@ -544,11 +544,13 @@ class TemplateService implements TemplateServiceInterface
                 }
             }
 
+            // La unión conserva los `null` enviados: vaciar un plazo obligatorio es un error.
+            $resulting = $attributes + $template->only(['name', 'delivery_deadline', 'visibility_level', 'document_delivery_deadline']);
             $this->assertTemplateMetadataInvariants(
-                (string) ($attributes['name'] ?? $template->name),
-                $attributes['delivery_deadline'] ?? $template->delivery_deadline,
-                $attributes['visibility_level'] ?? $template->visibility_level,
-                $attributes['document_delivery_deadline'] ?? $template->document_delivery_deadline,
+                (string) $resulting['name'],
+                $resulting['delivery_deadline'],
+                $resulting['visibility_level'],
+                $resulting['document_delivery_deadline'],
             );
 
             return [$this->templateRepository->update($template, $attributes), $previousCreatedBy];

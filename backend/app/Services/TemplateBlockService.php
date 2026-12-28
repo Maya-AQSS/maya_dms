@@ -289,7 +289,7 @@ class TemplateBlockService implements TemplateBlockServiceInterface
     }
 
     /**
-     * Bloquea la plantilla y comprueba que su contenido se puede cambiar. El de una publicada o
+     * Bloquea la plantilla, comprueba que su contenido se puede cambiar y la deja como modificada. El de una publicada o
      * en revisión es el que se ha validado o se está validando: para cambiarlo hay que abrir
      * una versión nueva.
      *
@@ -305,6 +305,8 @@ class TemplateBlockService implements TemplateBlockServiceInterface
                 'status' => [__('validation.template.blocks_state')],
             ]);
         }
+
+        $this->templateRepository->markAsModified($templateId);
 
         return $template;
     }

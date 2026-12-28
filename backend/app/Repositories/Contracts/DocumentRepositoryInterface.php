@@ -30,6 +30,11 @@ interface DocumentRepositoryInterface
     public function lock(string $entityId): void;
 
     /**
+     * Pone la fecha de modificación de el documento cuando cambia algo que se guarda en otra tabla.
+     */
+    public function markAsModified(string $entityId): void;
+
+    /**
      * Como {@see self::findOrFail}, con el documento bloqueado.
      */
     public function findOrFailForUpdate(string $id): Document;
@@ -259,7 +264,8 @@ interface DocumentRepositoryInterface
     public function findModuleContext(string $moduleId): ?array;
 
     /**
-     * Obtiene los owner_id únicos de documentos activos creados desde una plantilla.
+     * Obtiene los owner_id únicos de documentos creados desde una plantilla. `active` son los que
+     * su titular aún tiene entre manos: borrador, en revisión o rechazado.
      *
      * @return list<string>
      */

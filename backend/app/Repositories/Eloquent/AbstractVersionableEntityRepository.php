@@ -72,6 +72,15 @@ abstract class AbstractVersionableEntityRepository
     }
 
     /**
+     * Pone la fecha de modificación de la entidad: sus datos y sus bloques están en otras tablas,
+     * y sin esto los listados por «última modificación» no notarían el cambio.
+     */
+    public function markAsModified(string $entityId): void
+    {
+        DB::table((new ($this->entityClass()))->getTable())->where('id', $entityId)->update(['updated_at' => now()]);
+    }
+
+    /**
      * Persiste el changelog de envío a validación en la versión de trabajo (head).
      */
     public function updateHeadVersionChangelog(string $entityId, string $changelog): void

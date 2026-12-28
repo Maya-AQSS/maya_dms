@@ -540,6 +540,7 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
                 $template->fill($rest);
                 $template->save();
             }
+            $this->markAsModified((string) $template->getKey());
         });
 
         return $template->fresh(['headVersion']);

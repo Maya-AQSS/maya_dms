@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api;
 
+use App\DTOs\Templates\UpdateTemplateDto;
 use App\Models\Comment;
 use App\Models\Document;
 use App\Models\Process;
+use App\Models\Template;
+use App\Services\Contracts\TemplateServiceInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\SeedsReviewWorkflow;
 use Tests\TestCase;
@@ -134,5 +138,62 @@ final class InputRulesTest extends TestCase
 
         $comment(now()->toDateTimeString());
         $this->postJson($url)->assertOk();
+    }
+
+    public function test_the_deadlines_of_a_template_cannot_be_emptied(): void
+    {
+        $owner = $this->member();
+        $template = $this->draftTemplate($owner);
+        $this->actingAsUser($owner)->patchJson("/api/v1/templates/{$template}", ['delivery_deadline' => null])->assertUnprocessable();
+
+        $this->expectException(ValidationException::class);
+        $this->app->make(TemplateServiceInterface::class)->update(
+            Template::query()->withoutGlobalScopes()->findOrFail($template),
+            new UpdateTemplateDto(deliveryDeadline: null, setDeliveryDeadline: true),
+        );
+    }
+
+    /** @return array<string, array{string}> */
+    public static function documentChanges(): array
+    {
+        return ['los datos' => ['data'], 'un bloque' => ['block'], 'el estado' => ['status']];
+    }
+
+    /** Los datos y los bloques están en otras tablas, pero el listado ordena por la fecha del documento. */
+    #[DataProvider('documentChanges')]
+    public function test_a_change_counts_as_the_last_modification(string $change): void
+    {
+        $owner = $this->member();
+        $template = $this->publishedTemplate($owner);
+        [$changed, $other] = [$this->draftDocument($template, $owner), $this->draftDocument($template, $owner)];
+        DB::table('documents')->where('id', $changed)->update(['updated_at' => now()->subDays(2)]);
+        DB::table('documents')->where('id', $other)->update(['updated_at' => now()->subDay()]);
+        $first = fn (string $listing): string => $this->actingAsUser($owner)->getJson("/api/v1/{$listing}?sort_by=updated_at&sort_dir=desc")->json('data.0.id');
+        $this->assertSame($other, $first('documents'));
+
+        $url = "/api/v1/documents/{$changed}";
+        match ($change) {
+            'data' => $this->patchJson($url, ['title' => 'Otro'])->assertOk(),
+            'block' => $this->putJson("{$url}/blocks/".DB::table('document_blocks')->where('document_id', $changed)->value('id'), ['content' => $this->paragraph('Otro')])->assertOk(),
+            'status' => $this->postJson("{$url}/submit", ['changelog' => 'Envío'])->assertOk(),
+        };
+
+        $this->assertSame($changed, $first('documents'));
+    }
+
+    public function test_changing_a_template_or_its_blocks_counts_as_the_last_modification(): void
+    {
+        $owner = $this->member();
+        [$changed, $other] = [$this->draftTemplate($owner), $this->draftTemplate($owner)];
+        $block = (string) DB::table('template_blocks')->where('template_id', $changed)->value('id');
+
+        foreach (["templates/{$changed}" => ['name' => 'Otra'], "blocks/{$block}" => ['title' => 'Otro']] as $path => $body) {
+            DB::table('templates')->where('id', $changed)->update(['updated_at' => now()->subDays(2)]);
+            DB::table('templates')->where('id', $other)->update(['updated_at' => now()->subDay()]);
+
+            $this->actingAsUser($owner)->putJson("/api/v1/{$path}", $body)->assertOk();
+
+            $this->getJson('/api/v1/templates?sort_by=updated_at&sort_dir=desc')->assertJsonPath('data.0.id', $changed);
+        }
     }
 }

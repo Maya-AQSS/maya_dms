@@ -136,4 +136,21 @@ final class SharingAndScopeRulesTest extends TestCase
         $personal = $this->draftDocument($this->publishedTemplate($owner, ['visibility_level' => 'personal']), $owner);
         $edit($personal, ['team_id' => $team])->assertUnprocessable()->assertJsonValidationErrors('team_id');
     }
+
+    /** Si la lista se corta, tiene que ser siempre por el mismo sitio y con un orden que se entienda. */
+    public function test_the_reviewer_candidates_come_in_alphabetical_order(): void
+    {
+        $owner = $this->member();
+        foreach (range(60, 1) as $number) {
+            $id = (string) Str::uuid();
+            DB::table('users')->insert(['id' => $id, 'name' => sprintf('Persona %02d', $number), 'email' => $id.'@test.local', 'is_active' => true]);
+            DB::table('user_resolved_permissions')->insert([['user_id' => $id, 'permission_slug' => 'template.review'], ['user_id' => $id, 'permission_slug' => 'document.review']]);
+        }
+        $expected = array_map(fn (int $number): string => sprintf('Persona %02d', $number), range(1, 50));
+
+        $this->actingAsUser($owner);
+        foreach (['reviewer-candidates', 'document-reviewer-candidates'] as $path) {
+            $this->assertSame($expected, $this->getJson("/api/v1/users/{$path}?per_page=50")->assertOk()->json('data.*.name'));
+        }
+    }
 }

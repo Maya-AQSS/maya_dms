@@ -107,8 +107,12 @@ final class TemplatePublishingRulesTest extends TestCase
                 $sent[$type] = [$recipientId, end($rest)];
             });
         [$owner, $teacher] = [$this->member(), $this->member()];
-        $template = $this->publishedTemplate($owner);
-        $this->draftDocument($template, $teacher);
+        $template = $this->publishedTemplate($owner, documentReviewers: [$owner]);
+        $document = $this->draftDocument($template, $teacher);
+        $this->submitDocument($document, $teacher);
+        $review = (string) DB::table('document_reviews')->where('document_id', $document)->value('id');
+        // Rechazado: el titular aún tiene que corregirlo, así que también le afecta.
+        $this->actingAsUser($owner)->postJson("/api/v1/documents/{$document}/reviews/{$review}/reject", ['rejection_reason' => 'Faltan datos'])->assertOk();
 
         $this->actingAsUser($owner)->postJson("/api/v1/templates/{$template}/new-version")->assertOk();
         $this->publishTemplate($template, $owner);

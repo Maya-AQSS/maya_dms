@@ -149,6 +149,7 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
                 $ev->status = (string) $headUpdates['status'];
             }
             $ev->save();
+            $this->markAsModified((string) $document->getKey());
         });
 
         return $document->fresh(['headVersion']);
@@ -1072,7 +1073,7 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
             ->whereRaw("{$ownerExpr} <> ''");
 
         if ($status === 'active') {
-            $query->whereRaw("{$statusExpr} IN (?, ?)", ['draft', 'in_review']);
+            $query->whereRaw("{$statusExpr} IN (?, ?, ?)", ['draft', 'in_review', 'rejected']);
         } else {
             $query->whereRaw("{$statusExpr} = ?", [$status]);
         }

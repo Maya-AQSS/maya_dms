@@ -218,6 +218,7 @@ class DocumentBlockService
                 }
             }
             $this->documentBlockRepository->updateBlock($block, $dto->content, $isFilled, $dto->actorId);
+            $this->documentRepository->markAsModified($dto->documentId);
 
             return new BlockUpdateDto(
                 documentBlockId: (string) $block->id,
@@ -595,6 +596,7 @@ class DocumentBlockService
             }
 
             $this->documentBlockRepository->deleteBlock($block);
+            $this->documentRepository->markAsModified($dto->documentId);
         });
     }
 

@@ -32,6 +32,11 @@ interface TemplateRepositoryInterface
     public function lock(string $entityId): void;
 
     /**
+     * Pone la fecha de modificación de la plantilla cuando cambia algo que se guarda en otra tabla.
+     */
+    public function markAsModified(string $entityId): void;
+
+    /**
      * Como {@see self::findOrFail}, con la plantilla bloqueada.
      */
     public function findOrFailForUpdate(string $id): Template;
