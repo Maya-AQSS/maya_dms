@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use League\Flysystem\FilesystemException;
+use Symfony\Component\HttpFoundation\IpUtils;
 
 class ThemeImageService extends MediaUploadService implements ThemeImageServiceInterface
 {
@@ -25,6 +26,24 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
     private const MAX_ENTITIES = 50;
 
     private const RASTER = ['image/png', 'image/jpeg', 'image/webp'];
+
+    private const SPECIAL_IPV4 = [
+        '100.64.0.0/10', // CGNAT, usable como red de pods en K3s
+        '192.0.0.0/24', // protocolos
+        '192.0.2.0/24', '198.51.100.0/24', '203.0.113.0/24', // documentación
+        '192.88.99.0/24', // relés 6to4
+        '198.18.0.0/15', // pruebas de rendimiento
+        '224.0.0.0/4', // multicast
+    ];
+
+    /** Las únicas IPv6 de Internet: fuera quedan NAT64, mapeadas, locales y multicast. */
+    private const GLOBAL_IPV6 = '2000::/3';
+
+    private const SPECIAL_IPV6 = [
+        '2001::/23', // protocolos, con Teredo
+        '2001:db8::/32', '3fff::/20', // documentación
+        '2002::/16', // 6to4
+    ];
 
     protected function scopePrefix(): string
     {
@@ -281,12 +300,8 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
     }
 
     /**
-     * Una IP es "pública" si:
-     *  - es una IP válida,
-     *  - no está en rangos privados / reservados (RFC1918, loopback, link-local,
-     *    multicast, ULA fc00::/7, IPv6 link-local, ::1, ::, 0.0.0.0, etc.),
-     *  - no está en CGNAT 100.64.0.0/10 (RFC6598 — usable como pod CIDR en K3s),
-     *  - y no es uno de los catch-all peligrosos.
+     * Pública es la que no es privada ni reservada, tampoco para lo que filter_var da por bueno:
+     * los rangos especiales y las IPv6 que llevan dentro una IPv4 (NAT64, 6to4, Teredo, mapeadas).
      */
     private function isPublicIp(string $ip): bool
     {
@@ -294,44 +309,8 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
             return false;
         }
 
-        $blocked = ['0.0.0.0', '::', '::1'];
-        if (in_array($ip, $blocked, true)) {
-            return false;
-        }
-
-        // IPv4-mapped IPv6 (::ffff:127.0.0.1) — extraer la parte v4 y revalidar.
-        if (str_starts_with($ip, '::ffff:')) {
-            $v4 = substr($ip, 7);
-            if (filter_var($v4, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                return false;
-            }
-
-            return $this->isPublicIpv4($v4);
-        }
-
-        // IPv4: aplicar también el corte CGNAT (RFC6598 100.64.0.0/10) que
-        // FILTER_FLAG_NO_PRIV_RANGE no cubre.
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
-            return $this->isPublicIpv4($ip);
-        }
-
-        return true;
-    }
-
-    /**
-     * Comprobaciones extra IPv4 que filter_var no cubre (CGNAT RFC6598).
-     */
-    private function isPublicIpv4(string $ip): bool
-    {
-        $long = ip2long($ip);
-        if ($long === false) {
-            return false;
-        }
-        // 100.64.0.0/10 — Shared Address Space (CGNAT).
-        if (($long & 0xFFC00000) === (ip2long('100.64.0.0') & 0xFFC00000)) {
-            return false;
-        }
-
-        return true;
+        return str_contains($ip, ':')
+            ? IpUtils::checkIp($ip, self::GLOBAL_IPV6) && ! IpUtils::checkIp($ip, self::SPECIAL_IPV6)
+            : ! IpUtils::checkIp($ip, self::SPECIAL_IPV4);
     }
 }

@@ -37,6 +37,7 @@ it('pins the validated IP on the port of the URL and does not follow redirects',
     'http' => ['http://203.0.114.10/logo', '203.0.114.10:80:203.0.114.10'],
     'https' => ['https://203.0.114.10/logo', '203.0.114.10:443:203.0.114.10'],
     'otro puerto' => ['http://203.0.114.10:8080/logo', '203.0.114.10:8080:203.0.114.10'],
+    'IPv6 pública' => ['http://[2a00:1450:4003:80e::2003]/logo', '[2a00:1450:4003:80e::2003]:80:2a00:1450:4003:80e::2003'],
 ]);
 
 it('sanitizes a remote SVG whatever its beginning or encoding', function (string $body) {
@@ -91,6 +92,19 @@ it('rejects forbidden addresses before any request', function (string $url) {
     'IP en decimal' => 'http://2130706433/a.png',
     'usuario en la URL' => 'http://x@203.0.114.10/a.png',
     'otro esquema' => 'ftp://203.0.114.10/a.png',
+    'red de protocolos' => 'http://192.0.0.8/a.png',
+    'documentación' => 'http://203.0.113.10/a.png',
+    'pruebas de rendimiento' => 'http://198.19.255.1/a.png',
+    'relés 6to4' => 'http://192.88.99.1/a.png',
+    'multicast' => 'http://224.0.0.1/a.png',
+    'NAT64 a metadatos' => 'http://[64:ff9b::a9fe:a9fe]/a.png',
+    'NAT64 local' => 'http://[64:ff9b:1::a9fe:a9fe]/a.png',
+    '6to4' => 'http://[2002:7f00:1::1]/a.png',
+    'Teredo' => 'http://[2001:0:7f00:1::1]/a.png',
+    'documentación IPv6' => 'http://[2001:db8::1]/a.png',
+    'IPv6 de sitio' => 'http://[fec0::1]/a.png',
+    'IPv6 única local' => 'http://[fd00::1]/a.png',
+    'IPv6 multicast' => 'http://[ff0e::1]/a.png',
 ]);
 
 it('records why a download failed', function () {
