@@ -88,12 +88,21 @@ class JwtMiddlewareTest extends TestCase
 
     public function test_auth_failure_does_not_log_full_token(): void
     {
+        // Con la clave disponible el fallo es del token: si Keycloak no respondiera, sería una
+        // avería (503) y no un «JWT authentication failed».
+        [, $publicPem] = $this->generateRsaKeyPair();
+        $this->mock(JwksServiceInterface::class)
+            ->shouldReceive('getPublicKey')
+            ->andReturn($publicPem);
+        config(['auth.jwt_issuer' => 'test-issuer']);
+
         $spy = Log::spy();
 
         $token = 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QifQ.fakepayload.fakesig';
 
         $this->withHeaders(['Authorization' => "Bearer {$token}"])
-            ->getJson('/api/v1/me');
+            ->getJson('/api/v1/me')
+            ->assertStatus(401);
 
         // El middleware compartido (maya-shared-auth-laravel) registra IP/UA/reason
         // pero NUNCA el token completo. Validamos esa garantía de seguridad.
