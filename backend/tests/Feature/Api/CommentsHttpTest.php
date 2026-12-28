@@ -107,4 +107,38 @@ final class CommentsHttpTest extends TestCase
 
         $this->getJson($url)->assertOk()->assertJsonCount(3, 'data');
     }
+
+    #[DataProvider('kinds')]
+    public function test_the_text_of_a_deleted_comment_is_not_sent(string $kind): void
+    {
+        ['owner' => $owner, 'reviewer' => $reviewer, 'url' => $url, 'block' => $block, 'comment' => $comment] = $this->commented($kind);
+        $this->actingAsUser($reviewer)->deleteJson("/api/v1/comments/{$comment}")->assertNoContent();
+
+        foreach ([$owner, $reviewer] as $reader) {
+            $this->actingAsUser($reader);
+            foreach ([$this->getJson($url), $this->postJson("{$url}/mark-block-read", ['blockable_id' => $block])] as $response) {
+                $response->assertOk()->assertJsonPath('data.0.id', $comment)->assertJsonPath('data.0.is_deleted', true)
+                    ->assertJsonPath('data.0.body', '')->assertDontSee('Revisar');
+            }
+        }
+    }
+
+    public function test_whoever_hands_over_a_document_leaves_its_comments(): void
+    {
+        [$author, $owner] = [$this->member(), $this->member()];
+        $document = $this->draftDocument($this->publishedTemplate($author), $author);
+        $this->submitDocument($document, $author);
+        $this->actingAsUser($author)->postJson("/api/v1/documents/{$document}/new-version")->assertSuccessful();
+        $url = "/api/v1/documents/{$document}/comments";
+        $mine = (string) $this->postJson($url, ['body' => 'Del autor'])->assertCreated()->json('data.id');
+        $this->postJson("/api/v1/documents/{$document}/delegate", ['new_owner_id' => $owner])->assertSuccessful();
+        $comment = (string) $this->actingAsUser($owner)->postJson($url, ['body' => 'Del titular'])->assertCreated()->json('data.id');
+        $this->getJson($url)->assertOk()->assertJsonCount(2, 'data');
+
+        $this->actingAsUser($author)->getJson($url)->assertOk()->assertJsonPath('data.*.id', [$mine]);
+        $this->getJson("/api/v1/comments/{$comment}")->assertNotFound();
+        $this->postJson("/api/v1/comments/{$comment}/read")->assertNotFound();
+        $this->postJson($url, ['body' => 'Sigo aquí'])->assertForbidden();
+        $this->deleteJson("/api/v1/comments/{$comment}")->assertNotFound();
+    }
 }

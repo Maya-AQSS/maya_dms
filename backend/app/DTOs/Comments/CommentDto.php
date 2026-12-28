@@ -52,7 +52,8 @@ final readonly class CommentDto
                 ? new UserRefDto(id: (string) $m->author->id, name: $m->author->name)
                 : null,
             authorLoaded: $authorLoaded,
-            body: (string) $m->body,
+            // De un comentario borrado solo se enseña que existió.
+            body: $m->trashed() ? '' : (string) $m->body,
             resolved: (bool) $m->resolved,
             resolvedBy: $m->resolved_by !== null ? (string) $m->resolved_by : null,
             resolvedAt: $m->resolved_at?->toIso8601String(),

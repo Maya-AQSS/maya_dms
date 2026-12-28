@@ -464,7 +464,7 @@ class DocumentPolicy
      * (`created_by`) conserva la titularidad únicamente mientras no exista un titular
      * distinto; tras una cesión deja de tener acceso por autoría (queda solo como atribución).
      */
-    private function isTitular(JwtUser $user, Document $document): bool
+    public function isTitular(JwtUser $user, Document $document): bool
     {
         $userId = (string) $user->getAuthIdentifier();
         $ownerId = (string) $document->owner_id;
