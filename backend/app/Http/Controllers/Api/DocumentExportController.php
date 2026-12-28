@@ -36,10 +36,12 @@ class DocumentExportController extends Controller
         $model = $this->documentRepository->findOrFail($document);
         $this->authorize('view', $model);
 
-        $bytes = $this->pdfService->generateBytes($document);
-        $this->recordDownload($request, $document);
+        $published = $this->documentService->publishedVersionServedTo($request->user(), $model);
+        $bytes = $this->pdfService->generateBytes($document, $published?->id);
+        $this->recordDownload($request, $document, $published?->id, $published?->version_number);
 
-        $filename = $this->exportService->sanitizeFilename((string) ($model->title ?? 'documento')).'.pdf';
+        $title = $published !== null ? data_get($published->snapshot_data, 'document.title') : $model->title;
+        $filename = $this->exportService->sanitizeFilename((string) ($title ?? 'documento')).'.pdf';
 
         return $this->pdfResponse($bytes, $filename);
     }

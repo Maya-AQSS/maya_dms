@@ -59,9 +59,12 @@ class DocumentMigrationService
         );
     }
 
-    public function migrationPayload(string $sourceDocumentId): DocumentMigrationPayloadDto
+    /**
+     * @param  array<string, mixed>|null  $publishedSnapshot  Versión publicada de la que se toma el contenido.
+     */
+    public function migrationPayload(string $sourceDocumentId, ?array $publishedSnapshot = null): DocumentMigrationPayloadDto
     {
-        return $this->migrationPayloadResolver->resolve($sourceDocumentId);
+        return $this->migrationPayloadResolver->resolve($sourceDocumentId, $publishedSnapshot);
     }
 
     /**

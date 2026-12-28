@@ -88,6 +88,28 @@ class TemplatePolicy
     }
 
     /**
+     * Decide si quien puede ver la plantilla recibe la copia de trabajo (borrador, en
+     * revisión o rechazada) o solo la última versión publicada. Vale para todas las
+     * salidas: ficha, listado, bloques, vista previa y PDF.
+     *
+     * La ven el creador, el admin de solo lectura y los revisores mientras está en
+     * revisión. No sustituye a {@see self::view()}.
+     *
+     * @param  bool|null  $isReviewer  Si ya se sabe (listados): evita una consulta por plantilla.
+     */
+    public function viewWorkingCopy(JwtUser $user, Template $template, ?bool $isReviewer = null): bool
+    {
+        if (! in_array($template->status, ['draft', 'in_review', 'rejected'], true)
+            || $user->canReadAll()
+            || (string) $template->created_by === (string) $user->getAuthIdentifier()) {
+            return true;
+        }
+
+        return $template->status === 'in_review'
+            && ($isReviewer ?? $template->reviewers()->where('user_id', (string) $user->getAuthIdentifier())->exists());
+    }
+
+    /**
      * Visibilidad ACOTADA real, sin el atajo de admin-lectura.
      *
      * Precondición de visibilidad de las acciones de ESCRITURA: reaplica el filtro

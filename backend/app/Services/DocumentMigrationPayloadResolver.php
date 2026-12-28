@@ -27,11 +27,15 @@ final class DocumentMigrationPayloadResolver
         private readonly DocumentMigrationBlockDiffer $blockDiffer,
     ) {}
 
-    public function resolve(string $sourceDocumentId): DocumentMigrationPayloadDto
+    /**
+     * @param  array<string, mixed>|null  $publishedSnapshot  Versión publicada de la que se toma el
+     *                                                        contenido; null = copia de trabajo.
+     */
+    public function resolve(string $sourceDocumentId, ?array $publishedSnapshot = null): DocumentMigrationPayloadDto
     {
         $source = $this->documentRepository->findWithBlocksOrFail($sourceDocumentId);
         $templateId = (string) $source->template_id;
-        $sourceVersionId = is_string($source->template_version_id) ? $source->template_version_id : '';
+        $sourceVersionId = (string) (data_get($publishedSnapshot, 'document.template_version_id') ?? $source->template_version_id);
 
         $sourceVersion = $sourceVersionId !== ''
             ? $this->entityVersionRepository->findPublishedByIdForVersionable($sourceVersionId, Template::class, $templateId)
@@ -56,7 +60,9 @@ final class DocumentMigrationPayloadResolver
         $blocks = $this->blockDiffer->diff(
             $sourceBlocks,
             $targetBlocks,
-            $this->oldContentByTemplateBlock($source),
+            $publishedSnapshot !== null
+                ? collect($publishedSnapshot['blocks'] ?? [])->pluck('content', 'template_block_id')->all()
+                : $this->oldContentByTemplateBlock($source),
         );
 
         return new DocumentMigrationPayloadDto(

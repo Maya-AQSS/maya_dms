@@ -26,6 +26,7 @@ use App\DTOs\Versioning\WorkingRevisionConflictDto;
 use App\Http\Controllers\Api\DocumentController;
 use App\Models\Document;
 use App\Models\EntityVersion;
+use App\Models\JwtUser;
 use App\Policies\DocumentPolicy;
 use Illuminate\Support\Collection;
 use Maya\Http\Pagination\PaginatedDto;
@@ -114,11 +115,12 @@ interface DocumentServiceInterface
     public function delete(string $documentId, string $actorId): void;
 
     /**
-     * Bloques para mostrar/editar: definición según {@see Document::$template_version_id} y contenido en document_blocks.
+     * Bloques para mostrar/editar: definición según {@see Document::$template_version_id} y contenido en
+     * document_blocks o, con `$published`, los de esa versión.
      *
      * @return list<BlockDisplayDto>
      */
-    public function blocksForDisplay(string $documentId): array;
+    public function blocksForDisplay(string $documentId, ?EntityVersion $published = null): array;
 
     /**
      * Actualiza el contenido de un bloque de documento.
@@ -223,7 +225,7 @@ interface DocumentServiceInterface
      */
     public function paginate(
         DocumentFilterDto $filter,
-        string $viewerId,
+        JwtUser $viewer,
         ?callable $beforeMap = null,
         ?JwtProfileDto $jwtProfile = null,
     ): PaginatedDto;
@@ -263,9 +265,10 @@ interface DocumentServiceInterface
     /**
      * Payload del paso de migración del wizard: bloques de la última versión de
      * plantilla comparados con la versión anclada al documento origen, con el
-     * contenido real del origen. Requiere que exista una versión más reciente.
+     * contenido real del origen (o, con `$published`, el de esa versión). Requiere que
+     * exista una versión más reciente.
      */
-    public function migrationPayload(string $sourceDocumentId): DocumentMigrationPayloadDto;
+    public function migrationPayload(string $sourceDocumentId, ?EntityVersion $published = null): DocumentMigrationPayloadDto;
 
     /**
      * Crea o actualiza un compartido del documento (solo titular vía policy en controlador).
@@ -313,14 +316,15 @@ interface DocumentServiceInterface
     public function attachIsAssignedReviewerMeta(Collection $documents, string $viewerId): void;
 
     /**
-     * Resuelve el contexto de visibilidad para el endpoint `show` de Document.
-     *
-     * Determina si el viewer debe recibir el snapshot publicado o el contenido vivo,
-     * y si es revisor asignado activo.
-     *
-     * @return array{serve_published_snapshot: bool, is_assigned_reviewer: bool}
+     * Versión publicada que recibe el usuario en lugar de la copia de trabajo, o null si le
+     * corresponde esta ({@see DocumentPolicy::viewWorkingCopy()}). 404 si no hay nada publicado.
      */
-    public function resolveDocumentViewerContext(Document $resolved, string $documentId, string $viewerId): array;
+    public function publishedVersionServedTo(JwtUser $viewer, Document $document): ?EntityVersion;
+
+    /**
+     * Indica si el usuario es revisor de un documento que está en revisión.
+     */
+    public function isAssignedReviewer(Document $document, string $viewerId): bool;
 
     /**
      * Pool de validadores efectivo del documento (misma fuente que el envío a revisión),

@@ -31,6 +31,7 @@ use App\Models\Document;
 use App\Models\DocumentBlock;
 use App\Models\DocumentVersion;
 use App\Models\EntityVersion;
+use App\Models\JwtUser;
 use App\Models\Template;
 use App\Repositories\Contracts\AcademicHierarchyRepositoryInterface;
 use App\Repositories\Contracts\CommentRepositoryInterface;
@@ -610,9 +611,9 @@ class DocumentService implements DocumentServiceInterface
         return $this->migration->templateVersionStatus($documentId);
     }
 
-    public function migrationPayload(string $sourceDocumentId): DocumentMigrationPayloadDto
+    public function migrationPayload(string $sourceDocumentId, ?EntityVersion $published = null): DocumentMigrationPayloadDto
     {
-        return $this->migration->migrationPayload($sourceDocumentId);
+        return $this->migration->migrationPayload($sourceDocumentId, $published?->snapshot_data);
     }
 
     /**
@@ -662,10 +663,11 @@ class DocumentService implements DocumentServiceInterface
      */
     public function paginate(
         DocumentFilterDto $filter,
-        string $viewerId,
+        JwtUser $viewer,
         ?callable $beforeMap = null,
         ?JwtProfileDto $jwtProfile = null,
     ): PaginatedDto {
+        $viewerId = (string) $viewer->getAuthIdentifier();
         $academicFilter = $this->academicListFilterResolver->resolve(
             $filter,
             $viewerId,
@@ -683,6 +685,7 @@ class DocumentService implements DocumentServiceInterface
             if ($beforeMap !== null) {
                 $beforeMap($documents);
             }
+            $this->presentation->overlayPublishedVersionForReaders($documents, $viewer);
         }
 
         return PaginatedDto::fromPaginator(
@@ -707,9 +710,9 @@ class DocumentService implements DocumentServiceInterface
      *
      * @return list<BlockDisplayDto>
      */
-    public function blocksForDisplay(string $documentId): array
+    public function blocksForDisplay(string $documentId, ?EntityVersion $published = null): array
     {
-        return $this->documentBlockService->blocksForDisplay($documentId);
+        return $this->documentBlockService->blocksForDisplay($documentId, $published?->snapshot_data);
     }
 
     /**
@@ -1388,10 +1391,14 @@ class DocumentService implements DocumentServiceInterface
         $this->presentation->attachIsAssignedReviewerMeta($documents, $viewerId);
     }
 
-    /** @return array{serve_published_snapshot: bool, is_assigned_reviewer: bool} */
-    public function resolveDocumentViewerContext(Document $resolved, string $documentId, string $viewerId): array
+    public function publishedVersionServedTo(JwtUser $viewer, Document $document): ?EntityVersion
     {
-        return $this->presentation->resolveDocumentViewerContext($resolved, $documentId, $viewerId);
+        return $this->presentation->publishedVersionServedTo($viewer, $document);
+    }
+
+    public function isAssignedReviewer(Document $document, string $viewerId): bool
+    {
+        return $this->presentation->isAssignedReviewer($document, $viewerId);
     }
 
     public function getOwnerNameForDocument(string $documentId): string

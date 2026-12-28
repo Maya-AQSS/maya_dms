@@ -10,8 +10,10 @@ use App\Models\EntityVersion;
 use App\Models\Process;
 use App\Models\Template;
 use App\Models\TemplateBlock;
+use Illuminate\Process\PendingProcess;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Process as ProcessFacade;
 use Illuminate\Support\Str;
 use Maya\Auth\Middleware\JwtMiddleware;
 
@@ -139,5 +141,23 @@ trait SeedsWorkingRevisions
         ]);
 
         return $versionId;
+    }
+
+    /** Todo lo que recibe el usuario por esa ruta; si es un PDF, también el HTML que se convierte. */
+    protected function bodyFor(string $userId, string $uri): string
+    {
+        $pdfHtml = '';
+        ProcessFacade::fake(function (PendingProcess $process) use (&$pdfHtml) {
+            $pdfHtml = (string) stream_get_contents($process->input, offset: 0);
+
+            return ProcessFacade::result(output: '%PDF-1.7');
+        });
+        $response = $this->actingAsUser($userId)->get('/api/v1/'.$uri, ['Accept' => 'application/json'])->assertOk();
+
+        // Sin escapes: el texto con tildes se busca tal cual.
+        $json = json_decode((string) $response->getContent(), true);
+
+        return $response->headers->get('Content-Disposition').$pdfHtml
+            .($json === null ? $response->getContent() : json_encode($json, JSON_UNESCAPED_UNICODE));
     }
 }

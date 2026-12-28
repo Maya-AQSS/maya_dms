@@ -97,6 +97,34 @@ class DocumentPolicy
     }
 
     /**
+     * Decide si quien puede ver el documento recibe la copia de trabajo (borrador, en
+     * revisión o rechazada) o solo la última versión publicada. Vale para todas las
+     * salidas: ficha, listado, bloques, vista previa, PDF, DOCX, migración y revisiones.
+     *
+     * La ven el titular, el admin de solo lectura, los usuarios con quienes se comparte y
+     * los revisores mientras está en revisión. No sustituye a {@see self::view()}.
+     *
+     * @param  bool|null  $isShared  Si ya se sabe (listados): evita una consulta por documento.
+     * @param  bool|null  $isReviewer  Ídem.
+     */
+    public function viewWorkingCopy(JwtUser $user, Document $document, ?bool $isShared = null, ?bool $isReviewer = null): bool
+    {
+        if (! in_array($document->status, ['draft', 'in_review', 'rejected'], true)
+            || $user->canReadAll()
+            || $this->isTitular($user, $document)) {
+            return true;
+        }
+
+        $userId = (string) $user->getAuthIdentifier();
+        if ($isShared ?? $document->shares()->where('user_id', $userId)->exists()) {
+            return true;
+        }
+
+        return $document->status === 'in_review'
+            && ($isReviewer ?? $document->reviews()->where('reviewer_id', $userId)->exists());
+    }
+
+    /**
      * Visibilidad ACOTADA real, sin el atajo de admin-lectura.
      *
      * Es la precondición de visibilidad de las acciones de ESCRITURA. Reaplica el filtro

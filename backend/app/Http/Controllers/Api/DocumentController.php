@@ -55,7 +55,7 @@ class DocumentController extends Controller
         );
         $page = $this->documentService->paginate(
             $request->toFilterDto(),
-            $viewerId,
+            $request->user(),
             function ($documents) use ($request, $viewerId): void {
                 $this->attachCanCloneMeta($documents, $request);
                 $this->applyEmbeddedTeamToDocuments($documents, $viewerId);
@@ -120,35 +120,17 @@ class DocumentController extends Controller
 
         $this->assertOptionalProcessContextMatches((string) $resolved->process_id);
 
-        $viewerContext = $this->documentService->resolveDocumentViewerContext($resolved, $document, $viewerId);
-        $servePublishedSnapshot = $viewerContext['serve_published_snapshot'];
-        $isAssignedReviewer = $viewerContext['is_assigned_reviewer'];
+        // null = le corresponde la copia de trabajo.
+        $published = $this->documentService->publishedVersionServedTo($request->user(), $resolved);
+        $isAssignedReviewer = $this->documentService->isAssignedReviewer($resolved, $viewerId);
 
         $this->documentService->attachWorkingRevisionPresentationMeta($resolved);
-
-        if ($servePublishedSnapshot) {
-            $latestPublished = $this->documentService->findLatestPublishedVersion($resolved->id);
-            if ($latestPublished === null) {
-                abort(404);
-            }
-            $this->documentService->prepareDocumentForDisplay($resolved, $latestPublished, $isAssignedReviewer);
-            $this->attachCanCloneMeta($resolved, $request);
-            $this->documentService->attachLatestPublishedVersionMeta(collect([$resolved]));
-            $this->documentService->attachShareMetadataForViewer(collect([$resolved]), $viewerId);
-            $this->applyEmbeddedTeamToDocument($resolved, $viewerId);
-            $blocks = $this->documentService->blocksForDisplay((string) $resolved->id);
-
-            return response()->json([
-                'data' => (new DocumentWithBlocksResource(DocumentDto::fromModel($resolved), $blocks))->toArray($request),
-            ]);
-        }
-
-        $this->documentService->prepareDocumentForDisplay($resolved, null, $isAssignedReviewer);
+        $this->documentService->prepareDocumentForDisplay($resolved, $published, $isAssignedReviewer);
         $this->attachCanCloneMeta($resolved, $request);
         $this->documentService->attachLatestPublishedVersionMeta(collect([$resolved]));
         $this->documentService->attachShareMetadataForViewer(collect([$resolved]), $viewerId);
         $this->applyEmbeddedTeamToDocument($resolved, $viewerId);
-        $blocks = $this->documentService->blocksForDisplay((string) $resolved->id);
+        $blocks = $this->documentService->blocksForDisplay((string) $resolved->id, $published);
 
         return response()->json([
             'data' => (new DocumentWithBlocksResource(DocumentDto::fromModel($resolved), $blocks))->toArray($request),
