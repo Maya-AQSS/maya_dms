@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services;
 
+use App\Models\EntityVersion;
 use App\Models\Template;
 use App\Repositories\Contracts\AcademicHierarchyRepositoryInterface;
 use App\Repositories\Contracts\CommentRepositoryInterface;
@@ -14,6 +15,7 @@ use App\Repositories\Contracts\TeamReadRepositoryInterface;
 use App\Repositories\Contracts\TemplateRepositoryInterface;
 use App\Repositories\Contracts\UserDirectoryRepositoryInterface;
 use App\Services\Contracts\SnapshotServiceInterface;
+use App\Services\Contracts\UserProfileServiceInterface;
 use App\Services\DocumentBlockService;
 use App\Services\DocumentMigrationBlockDiffer;
 use App\Services\DocumentMigrationPayloadResolver;
@@ -27,6 +29,7 @@ use App\Services\DocumentStateService;
 use App\Services\DocumentVersionService;
 use App\Services\EntityVersionDestroyService;
 use App\Services\TemplateContextResolver;
+use App\Support\DocumentAcademicListFilterResolver;
 use App\Support\DocumentReviewModeResolver;
 use Illuminate\Validation\ValidationException;
 use Maya\Messaging\Publishers\NotificationPublisher;
@@ -74,11 +77,15 @@ class DocumentServiceCreationOptionsTest extends TestCase
         $reviewSvc = Mockery::mock(DocumentReviewService::class);
         $entityVersionRepo = Mockery::mock(EntityVersionRepositoryInterface::class);
 
-        // El servicio ahora hace UNA sola query batched para todos los template ids.
-        $entityVersionRepo->shouldReceive('findLatestPublishedIdsByVersionables')
+        // Una sola consulta en lote para todas las plantillas.
+        $published = (new EntityVersion)->forceFill([
+            'id' => 'ev-1',
+            'snapshot_data' => ['template' => ['name' => 'Plantilla publicada', 'visibility_level' => 'global']],
+        ]);
+        $entityVersionRepo->shouldReceive('findLatestPublishedEntityVersionsByVersionableIds')
             ->once()
             ->with(Template::class, ['tpl-1', 'tpl-2'])
-            ->andReturn(['tpl-1' => 'ev-1']);
+            ->andReturn(collect(['tpl-1' => $published]));
 
         $blockRepo = Mockery::mock(DocumentBlockRepositoryInterface::class);
         $contextResolver = Mockery::mock(TemplateContextResolver::class);
@@ -92,13 +99,14 @@ class DocumentServiceCreationOptionsTest extends TestCase
         // Resolvers `final`: no se invocan en estos métodos; se instancian reales
         // (Mockery no puede doblar clases final bajo type hints).
         $reviewModeResolver = new DocumentReviewModeResolver($entityVersionRepo);
-        $service = new DocumentService($docRepo, $tplRepo, $snap, $blockSvc, $verSvc, $shareSvc, $stateSvc, $reviewSvc, $entityVersionRepo, $blockRepo, $contextResolver, $academicRepo, $teamRepo, $notificationPublisher, $reviewModeResolver, Mockery::mock(UserDirectoryRepositoryInterface::class), Mockery::mock(CommentRepositoryInterface::class), new EntityVersionDestroyService($entityVersionRepo), new DocumentReviewerResolutionService($entityVersionRepo, $tplRepo, new DocumentReviewModeResolver($entityVersionRepo), Mockery::mock(UserDirectoryRepositoryInterface::class)), new DocumentPresentationService($docRepo, $entityVersionRepo, Mockery::mock(UserDirectoryRepositoryInterface::class), Mockery::mock(CommentRepositoryInterface::class)), new DocumentMigrationService($docRepo, $entityVersionRepo, Mockery::mock(DocumentBlockRepositoryInterface::class), $blockSvc, new DocumentMigrationPayloadResolver($docRepo, $entityVersionRepo, $blockSvc, new DocumentMigrationBlockDiffer)), new \App\Support\DocumentAcademicListFilterResolver(Mockery::mock(\App\Services\Contracts\UserProfileServiceInterface::class)));
+        $service = new DocumentService($docRepo, $tplRepo, $snap, $blockSvc, $verSvc, $shareSvc, $stateSvc, $reviewSvc, $entityVersionRepo, $blockRepo, $contextResolver, $academicRepo, $teamRepo, $notificationPublisher, $reviewModeResolver, Mockery::mock(UserDirectoryRepositoryInterface::class), Mockery::mock(CommentRepositoryInterface::class), new EntityVersionDestroyService($entityVersionRepo), new DocumentReviewerResolutionService($entityVersionRepo, $tplRepo, new DocumentReviewModeResolver($entityVersionRepo), Mockery::mock(UserDirectoryRepositoryInterface::class)), new DocumentPresentationService($docRepo, $entityVersionRepo, Mockery::mock(UserDirectoryRepositoryInterface::class), Mockery::mock(CommentRepositoryInterface::class)), new DocumentMigrationService($docRepo, $entityVersionRepo, Mockery::mock(DocumentBlockRepositoryInterface::class), $blockSvc, new DocumentMigrationPayloadResolver($docRepo, $entityVersionRepo, $blockSvc, new DocumentMigrationBlockDiffer)), new DocumentAcademicListFilterResolver(Mockery::mock(UserProfileServiceInterface::class)));
 
         $out = $service->creationOptionsForModule('MOD-1');
 
         $this->assertCount(1, $out);
         $this->assertSame('tpl-1', $out[0]->templateId);
         $this->assertSame('ev-1', $out[0]->templateVersionId);
+        $this->assertSame('Plantilla publicada', $out[0]->name);
         $this->assertSame('00000000-0000-0000-0000-000000000001', $out[0]->processId);
     }
 
@@ -128,7 +136,7 @@ class DocumentServiceCreationOptionsTest extends TestCase
         // Resolvers `final`: no se invocan en estos métodos; se instancian reales
         // (Mockery no puede doblar clases final bajo type hints).
         $reviewModeResolver = new DocumentReviewModeResolver($entityVersionRepo);
-        $service = new DocumentService($docRepo, $tplRepo, $snap, $blockSvc, $verSvc, $shareSvc, $stateSvc, $reviewSvc, $entityVersionRepo, $blockRepo, $contextResolver, $academicRepo, $teamRepo, $notificationPublisher, $reviewModeResolver, Mockery::mock(UserDirectoryRepositoryInterface::class), Mockery::mock(CommentRepositoryInterface::class), new EntityVersionDestroyService($entityVersionRepo), new DocumentReviewerResolutionService($entityVersionRepo, $tplRepo, new DocumentReviewModeResolver($entityVersionRepo), Mockery::mock(UserDirectoryRepositoryInterface::class)), new DocumentPresentationService($docRepo, $entityVersionRepo, Mockery::mock(UserDirectoryRepositoryInterface::class), Mockery::mock(CommentRepositoryInterface::class)), new DocumentMigrationService($docRepo, $entityVersionRepo, Mockery::mock(DocumentBlockRepositoryInterface::class), $blockSvc, new DocumentMigrationPayloadResolver($docRepo, $entityVersionRepo, $blockSvc, new DocumentMigrationBlockDiffer)), new \App\Support\DocumentAcademicListFilterResolver(Mockery::mock(\App\Services\Contracts\UserProfileServiceInterface::class)));
+        $service = new DocumentService($docRepo, $tplRepo, $snap, $blockSvc, $verSvc, $shareSvc, $stateSvc, $reviewSvc, $entityVersionRepo, $blockRepo, $contextResolver, $academicRepo, $teamRepo, $notificationPublisher, $reviewModeResolver, Mockery::mock(UserDirectoryRepositoryInterface::class), Mockery::mock(CommentRepositoryInterface::class), new EntityVersionDestroyService($entityVersionRepo), new DocumentReviewerResolutionService($entityVersionRepo, $tplRepo, new DocumentReviewModeResolver($entityVersionRepo), Mockery::mock(UserDirectoryRepositoryInterface::class)), new DocumentPresentationService($docRepo, $entityVersionRepo, Mockery::mock(UserDirectoryRepositoryInterface::class), Mockery::mock(CommentRepositoryInterface::class)), new DocumentMigrationService($docRepo, $entityVersionRepo, Mockery::mock(DocumentBlockRepositoryInterface::class), $blockSvc, new DocumentMigrationPayloadResolver($docRepo, $entityVersionRepo, $blockSvc, new DocumentMigrationBlockDiffer)), new DocumentAcademicListFilterResolver(Mockery::mock(UserProfileServiceInterface::class)));
 
         $this->expectException(ValidationException::class);
 

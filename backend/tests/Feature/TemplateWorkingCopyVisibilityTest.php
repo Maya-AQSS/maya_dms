@@ -105,4 +105,18 @@ final class TemplateWorkingCopyVisibilityTest extends TestCase
             }
         }
     }
+
+    public function test_the_options_to_create_a_document_show_the_published_template(): void
+    {
+        $creator = $this->seedUser();
+        $seeded = $this->seedRevision($creator, 'draft');
+        $head = Template::query()->withoutGlobalScopes()->findOrFail($seeded['template'])->headVersion;
+        $head->update(['snapshot_data' => array_replace_recursive($head->snapshot_data, ['template' => ['module_id' => 'MOD-1']])]);
+
+        $body = $this->bodyFor($this->seedUser([...self::READER, 'document.create']), 'documents/creation-options?module_id=MOD-1');
+
+        $this->assertStringContainsString('Plantilla publicada', $body);
+        $this->assertStringContainsString($seeded['version'], $body);
+        $this->assertStringNotContainsString(self::DRAFT, $body);
+    }
 }

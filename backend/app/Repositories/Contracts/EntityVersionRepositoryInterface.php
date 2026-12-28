@@ -147,17 +147,6 @@ interface EntityVersionRepositoryInterface
     public function transaction(callable $callback): mixed;
 
     /**
-     * Mapa `versionable_id => entity_version_id` de la última versión publicada
-     * (max version_number > 0, status=published) para cada uno de los versionable
-     * IDs solicitados. Si un versionable no tiene versiones publicadas, no aparece
-     * en el resultado.
-     *
-     * @param  list<string>  $versionableIds
-     * @return array<string, string>
-     */
-    public function findLatestPublishedIdsByVersionables(string $versionableType, array $versionableIds): array;
-
-    /**
      * Mapa `versionable_id => row` (id, version_number, snapshot_data) de la última
      * versión publicada por cada versionable solicitado. Para batch attach de metadata.
      *

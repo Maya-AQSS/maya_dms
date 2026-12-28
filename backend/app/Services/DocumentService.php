@@ -498,11 +498,14 @@ class DocumentService implements DocumentServiceInterface
 
         $templateIds = $templates->pluck('id')->map(fn ($id) => (string) $id)->values()->all();
 
-        // Batch: one query for the latest published version of each template.
-        $publishedById = $this->entityVersionRepository->findLatestPublishedIdsByVersionables(
+        // Se ofrece la última versión publicada, con sus datos y no los del borrador en curso.
+        $publishedById = $this->entityVersionRepository->findLatestPublishedEntityVersionsByVersionableIds(
             Template::class,
             $templateIds,
         );
+        $templates = $templates
+            ->filter(fn (Template $template): bool => $publishedById->has((string) $template->id))
+            ->each(fn (Template $template) => $template->setRelation('headVersion', $publishedById->get((string) $template->id)));
 
         // Batch: one query for all distinct team names.
         $teamIds = $templates->pluck('team_id')->filter()->map(fn ($id) => (string) $id)->unique()->values()->all();
@@ -510,15 +513,9 @@ class DocumentService implements DocumentServiceInterface
 
         $options = [];
         foreach ($templates as $template) {
-            $templateId = (string) $template->id;
-            $publishedVersionId = $publishedById[$templateId] ?? null;
-            if ($publishedVersionId === null) {
-                continue;
-            }
-
             $options[] = new CreationOptionDto(
                 templateId: (string) $template->id,
-                templateVersionId: $publishedVersionId,
+                templateVersionId: (string) $template->headVersion->id,
                 processId: (string) $template->process_id,
                 name: (string) $template->name,
                 description: $template->description,
