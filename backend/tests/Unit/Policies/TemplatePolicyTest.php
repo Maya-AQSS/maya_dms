@@ -11,11 +11,13 @@ use App\Policies\TemplatePolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Concerns\SeedsTemplatePublicationAnchor;
 use Tests\TestCase;
 
 class TemplatePolicyTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsTemplatePublicationAnchor;
 
     private TemplatePolicy $policy;
 
@@ -141,23 +143,7 @@ class TemplatePolicyTest extends TestCase
             visibilityLevel: TemplateVisibilityLevel::Personal->value,
         );
 
-        DB::table('entity_versions')->insert([
-            'id' => (string) Str::uuid(),
-            'versionable_type' => Template::class,
-            'versionable_id' => $template->id,
-            'version_number' => 1,
-            'base_version_id' => null,
-            'change_set' => null,
-            'status' => 'published',
-            'created_by' => $creatorId,
-            'published_by' => $creatorId,
-            'published_at' => now(),
-            'changelog' => 'v1',
-            'snapshot_data' => json_encode(['template' => ['id' => $template->id]], JSON_THROW_ON_ERROR),
-            'is_snapshot_immutable' => 1,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $this->seedPublishedTemplateSnapshot($template, $creatorId);
 
         $peer = $this->makeJwtUser($peerId, ['template.show']);
 
@@ -551,20 +537,6 @@ class TemplatePolicyTest extends TestCase
      */
     private function seedPublishedTemplateSnapshot(Template $template, string $createdBy): void
     {
-        DB::table('entity_versions')->insert([
-            'id' => (string) Str::uuid(),
-            'versionable_type' => Template::class,
-            'versionable_id' => $template->id,
-            'version_number' => 1,
-            'status' => 'published',
-            'is_snapshot_immutable' => 1,
-            'created_by' => $createdBy,
-            'published_by' => $createdBy,
-            'published_at' => now(),
-            'changelog' => 'v1',
-            'snapshot_data' => json_encode(['template' => ['id' => $template->id]], JSON_THROW_ON_ERROR),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $this->seedCanonicalPublicationForTemplate((string) $template->id, 1, $createdBy, []);
     }
 }

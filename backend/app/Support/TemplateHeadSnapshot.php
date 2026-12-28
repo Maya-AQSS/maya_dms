@@ -146,17 +146,6 @@ final class TemplateHeadSnapshot
     }
 
     /**
-     * Lectura JSON comparable con columnas tipo `VARCHAR` (todas las
-     * referencias a entidades del ecosistema Maya son varchar tras
-     * unificar con `maya/shared-profile-laravel`). El operador `->>`
-     * devuelve `text`, compatible directamente con varchar.
-     */
-    public static function jsonTemplateFieldUuidExpression(string $entityVersionsAlias, string $field): string
-    {
-        return self::jsonTemplateFieldExpression($entityVersionsAlias, $field);
-    }
-
-    /**
      * @param  array<string, mixed>  $snapshotData
      * @return array<string, mixed>
      */

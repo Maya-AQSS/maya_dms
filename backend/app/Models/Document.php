@@ -11,7 +11,6 @@ use App\Models\Concerns\HasPresentationAttributes;
 use App\Observers\DocumentObserver;
 use App\Policies\DocumentPolicy;
 use App\Support\DocumentHeadSnapshot;
-use App\Support\TemplateHeadSnapshot;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -189,8 +188,6 @@ class Document extends Model
      */
     private static function wherePublishedNonPersonalCatalogExists(Builder $query): void
     {
-        $visibilityExpr = TemplateHeadSnapshot::jsonTemplateFieldExpression('catalog_tpl_head_ev', 'visibility_level');
-
         $query->whereExists(function ($sub) {
             $sub->select(DB::raw(1))
                 ->from('entity_versions as pub_snap')
@@ -198,18 +195,8 @@ class Document extends Model
                 ->where('pub_snap.versionable_type', self::class)
                 ->where('pub_snap.version_number', '>', 0)
                 ->where('pub_snap.status', 'published');
-        })->whereExists(function ($sub) use ($visibilityExpr) {
-            $sub->select(DB::raw(1))
-                ->from('templates as catalog_tpl')
-                ->join(
-                    'entity_versions as catalog_tpl_head_ev',
-                    'catalog_tpl_head_ev.id',
-                    '=',
-                    'catalog_tpl.head_entity_version_id'
-                )
-                ->whereColumn('catalog_tpl.id', 'documents.template_id')
-                ->whereRaw("{$visibilityExpr} != 'personal'");
         });
+        Template::whereShared($query, 'documents.template_id');
     }
 
     protected static function delegatedAttributes(): array

@@ -14,11 +14,13 @@ use App\Policies\DocumentPolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Concerns\SeedsTemplatePublicationAnchor;
 use Tests\TestCase;
 
 class DocumentPolicyTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsTemplatePublicationAnchor;
 
     private DocumentPolicy $policy;
 
@@ -600,6 +602,7 @@ class DocumentPolicyTest extends TestCase
             'review_stages' => 0,
             'review_mode' => 'sequential',
         ]);
+        $this->seedCanonicalPublicationForTemplate($templateId, 1, $createdBy, []);
 
         $document = Document::query()->forceCreate([
             'id' => (string) Str::uuid(),

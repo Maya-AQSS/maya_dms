@@ -11,8 +11,9 @@ use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Maya\Auth\Middleware\JwtMiddleware;
+use Tests\Concerns\SeedsTemplatePublicationAnchor;
 
-uses(RefreshDatabase::class);
+uses(RefreshDatabase::class, SeedsTemplatePublicationAnchor::class);
 
 beforeEach(function () {
     config(['cache.default' => 'array']);
@@ -76,6 +77,8 @@ function seedForeignPublishedDocument(
         'review_stages' => 0,
         'review_mode' => 'parallel',
     ]);
+
+    test()->seedCanonicalPublicationForTemplate($templateId, 1, $ownerId, []);
 
     $documentPayload = [
         'title' => 'Documento ajeno',
