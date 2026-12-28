@@ -13,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Maya\Messaging\Contracts\MessagePublisher;
+use Maya\Messaging\Publishers\AuditPublisher;
 use Maya\Messaging\Publishers\NotificationPublisher;
 use Tests\Concerns\SeedsWorkingRevisions;
 use Tests\TestCase;
@@ -115,5 +116,25 @@ final class NotificationsAfterCommitTest extends TestCase
 
         $this->assertSame([], $this->sent);
         $this->assertSame('draft', Document::query()->withoutGlobalScopes()->findOrFail($id)->status);
+    }
+
+    public function test_a_rolled_back_publication_is_not_audited(): void
+    {
+        $owner = $this->seedUser(['document.show']);
+        $id = $this->seedDocument($owner, 'draft', published: false)['document'];
+        $this->actingAsUser($owner)->getJson('/api/v1/documents/'.$id)->assertOk();
+        $audited = [];
+        $this->mock(AuditPublisher::class)->shouldReceive('publish')->andReturnUsing(function (mixed ...$payload) use (&$audited): void {
+            $audited[] = $payload[3] ?? null;
+        });
+        $publish = fn () => app(DocumentServiceInterface::class)->submitToReview($id, $owner, 'v1');
+
+        DB::beginTransaction();
+        $publish();
+        DB::rollBack();
+        $this->assertNotContains('state_changed', $audited);
+
+        $publish();
+        $this->assertContains('state_changed', $audited);
     }
 }
