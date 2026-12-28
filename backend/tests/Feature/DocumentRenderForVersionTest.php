@@ -61,6 +61,13 @@ final class DocumentRenderForVersionTest extends TestCase
         $this->assertStringNotContainsString('DEFECTO-NUEVO', $html);
     }
 
+    public function test_a_snapshot_without_title_does_not_take_the_current_one(): void
+    {
+        $doc = $this->seedDocument($this->seedUser(), 'draft');
+
+        $this->assertStringNotContainsString(self::DRAFT, $this->renderer()->renderHtmlForVersion($doc['document'], ['blocks' => []]));
+    }
+
     public function test_version_keeps_a_block_deleted_afterwards(): void
     {
         $doc = $this->seedDocument($this->seedUser(), 'draft');

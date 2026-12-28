@@ -66,7 +66,7 @@ class TemplateRenderService implements TemplateRenderServiceInterface
 
         return $this->assembleHtml(new TemplateRenderDto(
             id: $templateId,
-            name: $published['name'] ?? $template->name,
+            name: $published['name'] ?? null,
             description: $published['description'] ?? null,
             // Las versiones más antiguas no guardaron el tema: se usa el actual.
             themeId: array_key_exists('theme_id', $published) ? $published['theme_id'] : $template->themeId,

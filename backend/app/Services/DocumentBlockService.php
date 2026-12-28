@@ -71,7 +71,7 @@ class DocumentBlockService
         $themeId = array_key_exists('theme_id', $template) ? $template['theme_id'] : $document->template?->theme_id;
 
         return new DocumentCopyDto(
-            title: (string) (data_get($snapshotData, 'document.title') ?? $document->title ?? ''),
+            title: (string) ($snapshotData === null ? $document->title : data_get($snapshotData, 'document.title')),
             description: $template['description'] ?? $document->template?->description,
             themeId: $themeId !== null ? (string) $themeId : null,
             blocks: $blocks,
