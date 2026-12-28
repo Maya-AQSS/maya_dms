@@ -6,6 +6,7 @@ namespace App\Http\Requests\Documents;
 
 use App\DTOs\Documents\UpdateDocumentBlockDto;
 use App\Http\Requests\Documents\Concerns\ResolvesDocumentForAuthorization;
+use App\Rules\HttpsIframes;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -30,7 +31,7 @@ class UpdateDocumentBlockRequest extends FormRequest
     {
         return [
             // Nodos del editor o la configuración de una portada o un índice; el tamaño lo limita PHP.
-            'content' => ['present', 'nullable', 'array'],
+            'content' => ['present', 'nullable', 'array', new HttpsIframes],
         ];
     }
 

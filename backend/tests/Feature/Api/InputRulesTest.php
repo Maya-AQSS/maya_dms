@@ -196,4 +196,41 @@ final class InputRulesTest extends TestCase
             $this->getJson('/api/v1/templates?sort_by=updated_at&sort_dir=desc')->assertJsonPath('data.0.id', $changed);
         }
     }
+
+    /** @return array<string, array{string, bool, bool}> Dirección, si se guarda y si se conserva al cambiar de versión. */
+    public static function frames(): array
+    {
+        return [
+            'https' => ['https://www.youtube.com/embed/x', true, true],
+            'http' => ['http://www.youtube.com/embed/x', false, true],
+            'código' => ['javascript:alert(1)', false, false],
+            'código con espacios' => [" java\nscript:alert(1)", false, false],
+            'datos' => ['data:text/html,x', false, false],
+        ];
+    }
+
+    #[DataProvider('frames')]
+    public function test_a_block_only_loads_https_frames(string $src, bool $isSaved, bool $isKept): void
+    {
+        $owner = $this->member();
+        $template = $this->publishedTemplate($owner);
+        $document = $this->draftDocument($template, $owner);
+        $documentBlock = DB::table('document_blocks')->where('document_id', $document)->value('id');
+        $draft = $this->draftTemplate($owner);
+        $content = [['type' => 'blockquote', 'content' => [['type' => 'iframe', 'attrs' => ['src' => $src]]]]];
+        $this->actingAsUser($owner);
+
+        foreach ([
+            'content' => $this->putJson("/api/v1/documents/{$document}/blocks/{$documentBlock}", ['content' => $content]),
+            'default_content' => $this->postJson("/api/v1/templates/{$draft}/blocks", ['title' => 'Vídeo', 'default_content' => ['type' => 'doc', 'content' => $content]]),
+        ] as $field => $response) {
+            $isSaved ? $response->assertSuccessful() : $response->assertUnprocessable()->assertJsonValidationErrors($field);
+        }
+
+        $block = (string) DB::table('template_blocks')->where('template_id', $template)->value('id');
+        $created = $this->postJson('/api/v1/documents', [
+            'process_id' => Process::query()->value('id'), 'title' => 'Documento', 'template_id' => $template, 'migrated_blocks' => [$block => $content],
+        ]);
+        $isKept ? $created->assertCreated() : $created->assertUnprocessable()->assertJsonValidationErrors("migrated_blocks.{$block}");
+    }
 }

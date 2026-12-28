@@ -135,6 +135,10 @@ return [
         'in' => 'The block state must be one of: :values. Received value: :input.',
     ],
 
+    'block_content' => [
+        'iframe' => 'The content includes a frame that does not load an https page.',
+    ],
+
     'blocks' => [
         'complete_editable' => 'You must complete all editable blocks before submitting for review.',
     ],

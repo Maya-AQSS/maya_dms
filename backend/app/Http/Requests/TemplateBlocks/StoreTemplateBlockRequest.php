@@ -9,6 +9,7 @@ use App\Enums\BlockType;
 use App\Http\Concerns\SanitizesBlockContent;
 use App\Http\Requests\Concerns\ValidatesAssignableTheme;
 use App\Http\Requests\TemplateBlocks\Concerns\ResolvesTemplateForBlockAuthorization;
+use App\Rules\HttpsIframes;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -45,8 +46,8 @@ class StoreTemplateBlockRequest extends FormRequest
             'block_type' => ['sometimes', 'string', 'in:'.implode(',', BlockType::values())],
             'theme_id' => ['sometimes', 'nullable', 'bail', 'uuid', $this->assignableTheme()],
             'apply_theme' => ['sometimes', 'boolean'],
-            'default_content' => ['nullable', 'array'],
-            'description' => ['nullable', 'array'],
+            'default_content' => ['nullable', 'array', new HttpsIframes],
+            'description' => ['nullable', 'array', new HttpsIframes],
             'block_state' => ['sometimes', 'string', 'in:'.implode(',', BlockState::values())],
             'page_break_after' => ['sometimes', 'boolean'],
             'sort_order' => ['sometimes', 'integer', 'min:0'],

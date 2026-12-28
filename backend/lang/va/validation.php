@@ -135,6 +135,10 @@ return [
         'in' => 'L\'estat del bloc ha de ser un de: :values. Valor rebut: :input.',
     ],
 
+    'block_content' => [
+        'iframe' => 'El contingut inclou un marc que no carrega una pàgina https.',
+    ],
+
     'blocks' => [
         'complete_editable' => 'Has de completar tots els blocs editables abans d\'enviar a revisió.',
     ],

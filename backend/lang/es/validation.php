@@ -135,6 +135,10 @@ return [
         'in' => 'El estado del bloque debe ser uno de: :values. Valor recibido: :input.',
     ],
 
+    'block_content' => [
+        'iframe' => 'El contenido incluye un marco que no carga una página https.',
+    ],
+
     'blocks' => [
         'complete_editable' => 'Debes completar todos los bloques editables antes de enviar a revisión.',
     ],
