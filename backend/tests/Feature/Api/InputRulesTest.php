@@ -11,6 +11,7 @@ use App\Models\Process;
 use App\Models\Template;
 use App\Services\Contracts\TemplateServiceInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -232,5 +233,17 @@ final class InputRulesTest extends TestCase
             'process_id' => Process::query()->value('id'), 'title' => 'Documento', 'template_id' => $template, 'migrated_blocks' => [$block => $content],
         ]);
         $isKept ? $created->assertCreated() : $created->assertUnprocessable()->assertJsonValidationErrors("migrated_blocks.{$block}");
+    }
+
+    public function test_a_malformed_media_context_is_a_validation_error(): void
+    {
+        $this->actingAsUser($this->member());
+
+        foreach (['no-es-un-uuid', ['x']] as $id) {
+            foreach (['template', 'document', 'theme', 'block'] as $type) {
+                $this->postJson('/api/v1/media', ['image' => UploadedFile::fake()->image('a.png'), 'context_type' => $type, 'context_id' => $id])
+                    ->assertUnprocessable()->assertJsonValidationErrors('context_id');
+            }
+        }
     }
 }

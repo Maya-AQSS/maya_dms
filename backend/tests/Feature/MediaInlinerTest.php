@@ -70,3 +70,24 @@ it('records the images that are missing', function () {
 
     Log::shouldHaveReceived('warning')->with('render.media_missing', Mockery::any())->twice();
 });
+
+it('embeds every image even after a huge attribute', function () {
+    $image = '<img alt="%s" src="'.e(uploadedMediaUrl()).'">';
+    $html = sprintf($image, str_repeat('a', 3_000_000)).'<img alt="sin dirección">'.sprintf($image, 'b');
+
+    $result = inlined($html);
+
+    expect(substr_count($result, 'src="data:image/png;base64,'.INLINER_PNG.'"'))->toBe(2)
+        ->and($result)->toContain('<img alt="sin dirección">')->not->toContain('/api/v1/media/');
+});
+
+it('records the images that cannot be embedded', function () {
+    $url = uploadedMediaUrl();
+    foreach (Storage::disk('media')->allFiles() as $path) {
+        Storage::disk('media')->put($path, 'no es una imagen');
+    }
+
+    expect(inlined('<img src="'.e($url).'">'))->toBe('<img src="'.e($url).'">');
+
+    Log::shouldHaveReceived('warning')->with('render.media_unsupported', Mockery::any())->once();
+});

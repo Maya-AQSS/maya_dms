@@ -16,7 +16,10 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  */
 class MediaInliner
 {
-    private const IMG_SRC = '/<img\b[^>]*?\ssrc="([^"]*+)"/i';
+    /** En dos pasos: con uno solo, un atributo de millones de caracteres agota el límite de PCRE. */
+    private const IMG = '/<img\b[^>]*+>/i';
+
+    private const SRC = '/\ssrc="([^"]*+)"/i';
 
     private const SIGNED_MEDIA_PATH = '#/api/v1/media/([0-9a-f-]{36})$#i';
 
@@ -42,8 +45,16 @@ class MediaInliner
 
         $offset = 0;
         $inlinedBytes = 0;
-        while (preg_match(self::IMG_SRC, $html, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
+        while (preg_match(self::IMG, $html, $img, PREG_OFFSET_CAPTURE, $offset) === 1) {
+            [$tag, $tagOffset] = $img[0];
+            if (preg_match(self::SRC, $tag, $match, PREG_OFFSET_CAPTURE) !== 1) {
+                fwrite($stream, substr($html, $offset, $tagOffset + strlen($tag) - $offset));
+                $offset = $tagOffset + strlen($tag);
+
+                continue;
+            }
             [$src, $srcOffset] = $match[1];
+            $srcOffset += $tagOffset;
             fwrite($stream, substr($html, $offset, $srcOffset - $offset));
 
             $dataUri = $this->dataUri($src);
@@ -55,6 +66,9 @@ class MediaInliner
 
             fwrite($stream, $dataUri ?? $src);
             $offset = $srcOffset + strlen($src);
+        }
+        if (preg_last_error() !== PREG_NO_ERROR) {
+            Log::error('render.media_scan_failed', ['reason' => preg_last_error_msg()]);
         }
         fwrite($stream, substr($html, $offset));
         rewind($stream);
@@ -90,9 +104,12 @@ class MediaInliner
         }
 
         $mime = MediaType::detect($contents);
+        if (! in_array($mime, MediaType::RASTER, true)) {
+            Log::warning('render.media_unsupported', ['media' => $match[1], 'type' => $mime]);
 
-        return in_array($mime, MediaType::RASTER, true)
-            ? 'data:'.$mime.';base64,'.base64_encode($contents)
-            : null;
+            return null;
+        }
+
+        return 'data:'.$mime.';base64,'.base64_encode($contents);
     }
 }

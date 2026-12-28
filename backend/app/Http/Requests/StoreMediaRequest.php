@@ -10,6 +10,7 @@ use App\Repositories\Contracts\ThemeRepositoryInterface;
 use App\Services\Contracts\DocumentServiceInterface;
 use App\Services\Contracts\TemplateServiceInterface;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 
 class StoreMediaRequest extends FormRequest
 {
@@ -22,7 +23,8 @@ class StoreMediaRequest extends FormRequest
         $contextType = $this->input('context_type');
         $contextId = $this->input('context_id');
 
-        if (! $contextType || ! $contextId) {
+        // Un id mal formado no se busca: lo rechazan las reglas.
+        if (! $contextType || ! Str::isUuid($contextId)) {
             return true;
         }
 
