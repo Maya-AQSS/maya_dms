@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\Redis;
 use Tests\TestCase;
 
 /**
@@ -67,5 +68,16 @@ class HealthCheckTest extends TestCase
         $this->assertContains($this->getJson('/api/v1/health')->status(), [200, 503]);
         $this->getJson('/api/v1/health/live')->assertStatus(200);
         $this->assertContains($this->getJson('/api/v1/health/ready')->status(), [200, 503]);
+    }
+
+    /** RabbitMQ o el WebSocket caídos no sacan el pod de servicio; Redis o la base, sí. */
+    public function test_readiness_only_depends_on_the_database_and_redis(): void
+    {
+        Redis::shouldReceive('connection->ping')->andReturn(true, false);
+        config(['services.rabbitmq.host' => '127.0.0.1', 'services.rabbitmq.port' => 1]);
+
+        $this->getJson('/api/v1/health/ready')->assertOk()->assertJson(['checks' => ['database' => ['status' => 'ok'], 'redis' => ['status' => 'ok']]]);
+        $this->getJson('/api/v1/health/ready')->assertStatus(503);
+        $this->getJson('/api/v1/health')->assertStatus(503)->assertJsonPath('checks.rabbitmq.status', 'error');
     }
 }
