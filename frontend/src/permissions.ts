@@ -190,13 +190,13 @@ export function canMutateTemplateBlocks(
   profileId?: string,
   template?: TemplateBlockPermissionContext,
 ): boolean {
-  if (
-    profileId &&
-    template?.created_by &&
-    profileId === template.created_by &&
-    template.status &&
-    (template.status === 'draft' || template.status === 'rejected')
-  ) {
+  // BlockPolicy: el contenido solo cambia en borrador o rechazada; el de una publicada, abriendo
+  // una versión nueva.
+  if (template?.status && template.status !== 'draft' && template.status !== 'rejected') {
+    return false;
+  }
+
+  if (profileId && template?.created_by && profileId === template.created_by && template.status) {
     return true;
   }
 
@@ -281,6 +281,11 @@ export function canMutateDocumentBlocks(
   // DocumentPolicy::hasEditShare.
   if (document.share_permission === 'edit') {
     return true;
+  }
+
+  // Un compartido de solo lectura no da pie a editar (F-05.1).
+  if (document.share_permission === 'read') {
+    return false;
   }
 
   // Resto: necesita `document.update` (la visibilidad la garantiza ya el listado servido).
