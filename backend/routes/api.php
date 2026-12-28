@@ -110,7 +110,8 @@ Route::prefix('v1')->group(function () {
 
         // Verificación del theme: previsualización HTML (paged.js) y PDF de muestra.
         Route::get('themes/{theme}/preview', [ThemePreviewController::class, 'show'])
-            ->whereUuid('theme');
+            ->whereUuid('theme')
+            ->middleware('throttle:60,1,preview');
         Route::get('themes/{theme}/sample-pdf', [ThemePreviewController::class, 'samplePdf'])
             ->whereUuid('theme')
             ->middleware('throttle:30,1,export');
@@ -129,7 +130,8 @@ Route::prefix('v1')->group(function () {
 
         // Preview HTML themed de la plantilla (mismo Blade que documentos).
         Route::get('templates/{template}/preview', [TemplatePreviewController::class, 'show'])
-            ->whereUuid('template');
+            ->whereUuid('template')
+            ->middleware('throttle:60,1,preview');
         Route::get('templates/{template}/pdf', [TemplatePreviewController::class, 'pdf'])
             ->whereUuid('template')
             ->middleware('throttle:30,1,export');
@@ -202,7 +204,8 @@ Route::prefix('v1')->group(function () {
 
         // Preview HTML themed (mismo HTML que más adelante alimentará a WeasyPrint).
         Route::get('documents/{document}/preview', [DocumentPreviewController::class, 'show'])
-            ->whereUuid('document');
+            ->whereUuid('document')
+            ->middleware('throttle:60,1,preview');
 
         // Export a PDF/UA via WeasyPrint (síncrono, bajo demanda, efímero). Cada uno ocupa un
         // proceso PHP hasta 60 s: todas las exportaciones comparten el límite por usuario.

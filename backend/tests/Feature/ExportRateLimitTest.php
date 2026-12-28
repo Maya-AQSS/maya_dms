@@ -29,10 +29,10 @@ final class ExportRateLimitTest extends TestCase
         $this->actingAsUser($this->seedUser(['document.show', 'dms.admin.read']))->get("/api/v1/documents/{$id}/pdf")->assertOk();
     }
 
-    public function test_every_export_and_upload_route_is_limited(): void
+    public function test_every_export_preview_and_upload_route_is_limited(): void
     {
         $unlimited = collect(Route::getRoutes()->getRoutes())
-            ->filter(fn ($route): bool => preg_match('#/(sample-)?pdf$|/export\.docx$|/(media|images|cover-images)$#', $route->uri()) === 1)
+            ->filter(fn ($route): bool => preg_match('#/(sample-)?pdf$|/export\.docx$|/preview$|/(media|images|cover-images)$#', $route->uri()) === 1)
             ->reject(fn ($route): bool => collect($route->gatherMiddleware())->contains(fn ($m): bool => str_starts_with((string) $m, 'throttle:')))
             ->map(fn ($route): string => $route->uri());
 
