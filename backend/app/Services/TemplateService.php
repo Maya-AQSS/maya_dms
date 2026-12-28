@@ -242,7 +242,7 @@ class TemplateService implements TemplateServiceInterface
      */
     public function listPublishedVersionSummaries(string $templateId): array
     {
-        return $this->entityVersionRepository->listPublishedForEntityOrdered(Template::class, $templateId)
+        return $this->entityVersionRepository->listPublishedWithoutBlocks(Template::class, $templateId)
             ->map(function (EntityVersion $v): TemplateVersionSummaryDto {
                 $snapshotData = is_array($v->snapshot_data) ? $v->snapshot_data : [];
                 $authorId = TemplateVersionSnapshotParser::authorId($snapshotData)

@@ -122,7 +122,7 @@ class DocumentVersionService
     {
         $this->documentRepository->findOrFail($documentId);
 
-        $entityVersions = $this->entityVersionRepository->listPublishedForEntityOrdered(
+        $entityVersions = $this->entityVersionRepository->listPublishedWithoutBlocks(
             Document::class,
             $documentId,
         )->map(function ($v): DocumentVersionSummaryDto {

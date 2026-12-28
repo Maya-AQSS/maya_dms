@@ -178,6 +178,19 @@ class EntityVersionRepository implements EntityVersionRepositoryInterface
             ->get();
     }
 
+    public function listPublishedWithoutBlocks(string $versionableType, string $versionableId): Collection
+    {
+        return EntityVersion::query()
+            ->select(['id', 'versionable_id', 'version_number', 'created_by', 'published_by', 'published_at', 'changelog', 'created_at'])
+            ->selectRaw("json_strip_nulls(json_build_object('template', snapshot_data->'template', 'document', snapshot_data->'document', 'reviewers', snapshot_data->'reviewers')) as snapshot_data")
+            ->where('versionable_type', $versionableType)
+            ->where('versionable_id', $versionableId)
+            ->where('status', 'published')
+            ->where('version_number', '>', 0)
+            ->orderBy('version_number')
+            ->get();
+    }
+
     /**
      * Metadatos de una versión publicada por id de entity_versions (consulta ligera).
      *

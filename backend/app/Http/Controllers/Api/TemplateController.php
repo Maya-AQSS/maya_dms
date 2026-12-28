@@ -107,7 +107,7 @@ class TemplateController extends Controller
             return new TemplateResource(TemplateDto::fromModel($model));
         }
 
-        $model->loadMissing(['reviewers', 'documentReviewers.user', 'creator', 'headVersion']);
+        $model->loadMissing(['reviewers.user', 'documentReviewers.user', 'creator', 'headVersion']);
         $this->attachCanCloneMeta($model, $request);
         $this->templateService->attachLatestPublishedVersionMeta(collect([$model]));
 

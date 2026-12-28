@@ -98,6 +98,9 @@ class TemplateReviewService
             $this->notifyTemplateValidationRequested($inReview);
 
             $this->templateRepository->loadReviewers($inReview);
+            $reviewerNames = $this->userDirectoryRepository->findNamesByIds(
+                $inReview->reviewers->map(static fn (TemplateReviewer $r): string => (string) $r->user_id)->all(),
+            );
             $visibility = $inReview->visibility_level instanceof TemplateVisibilityLevel
                 ? $inReview->visibility_level->value
                 : (is_string($inReview->visibility_level) ? $inReview->visibility_level : null);
@@ -109,7 +112,7 @@ class TemplateReviewService
                 $inReview->reviewers
                     ->map(fn (TemplateReviewer $r): array => [
                         'id' => (string) $r->user_id,
-                        'name' => $this->userDirectoryRepository->findNameById((string) $r->user_id),
+                        'name' => $reviewerNames[(string) $r->user_id] ?? null,
                         'stage' => (int) $r->stage,
                     ])
                     ->values()

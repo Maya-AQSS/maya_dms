@@ -139,12 +139,14 @@ class DocumentReviewerResolutionService
 
         $candidates = $this->resolveReviewCandidatesFromTemplateVersion($document);
         if ($candidates !== []) {
+            $names = $this->userDirectoryRepository->findNamesByIds(array_column($candidates, 'reviewer_id'));
+
             return new ReviewerPoolDto(
                 kind: 'document',
                 reviewMode: $reviewMode,
                 reviewers: array_map(fn (array $c) => new ReviewerCandidateDto(
                     id: $c['reviewer_id'],
-                    name: $this->userDirectoryRepository->findNameById($c['reviewer_id']),
+                    name: $names[$c['reviewer_id']] ?? null,
                     stage: $c['stage'],
                 ), $candidates),
             );
@@ -152,12 +154,14 @@ class DocumentReviewerResolutionService
 
         $templateReviewerIds = $this->resolveTemplateReviewerIdsFromAnchoredVersion($document);
         if ($templateReviewerIds !== []) {
+            $names = $this->userDirectoryRepository->findNamesByIds($templateReviewerIds);
+
             return new ReviewerPoolDto(
                 kind: 'template_fallback',
                 reviewMode: $reviewMode,
                 reviewers: array_map(fn (string $id) => new ReviewerCandidateDto(
                     id: $id,
-                    name: $this->userDirectoryRepository->findNameById($id),
+                    name: $names[$id] ?? null,
                     stage: null,
                 ), $templateReviewerIds),
             );

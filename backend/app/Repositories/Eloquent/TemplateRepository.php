@@ -216,7 +216,7 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
         return $query
             ->with(['headVersion'])
             ->tap(fn ($q) => $this->applyReviewCommentExists($q))
-            ->with('reviewers')
+            ->with('reviewers.user')
             ->distinct()
             ->paginate($filter->perPage, ['*'], 'page', $filter->page);
     }
@@ -349,7 +349,7 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
         $rows = $query
             ->with(['headVersion'])
             ->tap(fn ($q) => $this->applyReviewCommentExists($q))
-            ->with('reviewers')
+            ->with('reviewers.user')
             ->orderByDesc('templates.updated_at')
             ->distinct()
             ->get();
@@ -988,7 +988,7 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
      */
     public function loadReviewers(Template $template, bool $withDocumentReviewers = false): void
     {
-        $template->loadMissing($withDocumentReviewers ? ['reviewers', 'documentReviewers'] : 'reviewers');
+        $template->loadMissing($withDocumentReviewers ? ['reviewers.user', 'documentReviewers.user'] : 'reviewers.user');
     }
 
     /**
