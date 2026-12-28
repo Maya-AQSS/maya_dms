@@ -23,37 +23,31 @@ final class PendingValidationsThresholdRule implements ScheduledNotificationRule
         $count = 0;
         $threshold = (int) ($params['threshold'] ?? config('dms.pending_validations_threshold', 10));
 
-        try {
-            $reviewers = $this->documentRepository->reviewersWithPendingReviewsAbove($threshold);
+        $reviewers = $this->documentRepository->reviewersWithPendingReviewsAbove($threshold);
 
-            foreach ($reviewers as $reviewer) {
-                try {
-                    $publisher->send(
-                        type: 'dms.pending_validations_threshold',
-                        recipientId: $reviewer->reviewerId,
-                        severity: $severity,
-                        titleKey: 'notifications.dms.pending_validations_threshold.title',
-                        bodyKey: 'notifications.dms.pending_validations_threshold.body',
-                        params: [
-                            'count' => $reviewer->pendingCount,
-                        ],
-                        scope: 'user',
-                        channels: ['app'],
-                        app: 'dms',
-                    );
+        foreach ($reviewers as $reviewer) {
+            try {
+                $publisher->send(
+                    type: 'dms.pending_validations_threshold',
+                    recipientId: $reviewer->reviewerId,
+                    severity: $severity,
+                    titleKey: 'notifications.dms.pending_validations_threshold.title',
+                    bodyKey: 'notifications.dms.pending_validations_threshold.body',
+                    params: [
+                        'count' => $reviewer->pendingCount,
+                    ],
+                    scope: 'user',
+                    channels: ['app'],
+                    app: 'dms',
+                );
 
-                    $count++;
-                } catch (\Throwable $e) {
-                    Log::warning('notifications.pending_validations.reviewer_processing_failed', [
-                        'reviewer_id' => $reviewer->reviewerId,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
+                $count++;
+            } catch (\Throwable $e) {
+                Log::warning('notifications.pending_validations.reviewer_processing_failed', [
+                    'reviewer_id' => $reviewer->reviewerId,
+                    'error' => $e->getMessage(),
+                ]);
             }
-        } catch (\Throwable $e) {
-            Log::error('notifications.pending_validations.rule_failed', [
-                'error' => $e->getMessage(),
-            ]);
         }
 
         return $count;

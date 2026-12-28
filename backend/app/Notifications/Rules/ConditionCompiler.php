@@ -131,7 +131,7 @@ final class ConditionCompiler
             $op === 'within_days' => $query->where(
                 $field, '>=', Carbon::now()->subDays((int) $item->value)->toDateTimeString(), $boolean
             ),
-            default => $query,
+            default => throw new InvalidArgumentException("Operator '{$op}' is not supported."),
         };
     }
 }

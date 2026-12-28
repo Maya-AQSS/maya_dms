@@ -6,8 +6,13 @@ use App\Models\Document;
 use App\Models\DocumentReview;
 use App\Models\NotificationRuleRun;
 use App\Models\Template;
+use App\Models\TemplateReviewer;
+use App\Notifications\Rules\PendingValidationsThresholdRule;
+use App\Notifications\Rules\ValidationDeadlineApproachingRule;
+use App\Repositories\Contracts\DocumentRepositoryInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Maya\Messaging\Contracts\MessagePublisher;
 use Maya\Messaging\Publishers\NotificationPublisher;
@@ -49,16 +54,19 @@ beforeEach(function () {
     ]);
 });
 
-/** @param array<string, mixed> $params */
-function activateNotificationRule(int $id, string $evaluatorKey, array $params, string $severity): void
+/**
+ * @param  array<string, mixed>  $params
+ * @param  array<string, mixed>|null  $conditions
+ */
+function activateNotificationRule(int $id, string $evaluatorKey, array $params, string $severity, ?array $conditions = null, string $cron = '0 7 * * *'): void
 {
     DB::table('notification_rules')->insert([
         'id' => $id,
         'evaluator_key' => $evaluatorKey,
         'source_app' => config('messaging.app'),
         'params' => json_encode($params),
-        'conditions' => null,
-        'schedule_cron' => '0 7 * * *',
+        'conditions' => $conditions !== null ? json_encode($conditions) : null,
+        'schedule_cron' => $cron,
         'severity' => $severity,
     ]);
 }
@@ -83,22 +91,24 @@ function makeRuleDocument(array $attributes = []): string
 it('notifies owners of unpublished documents whose validation deadline is approaching', function () {
     activateNotificationRule(1, 'dms.validation_deadline_approaching', ['days' => 7], 'high');
 
+    makeRuleDocument(['title' => 'Vence hoy', 'delivery_deadline' => '2026-03-10 00:00:00', 'owner_id' => 'owner-hoy']);
     $dueSoon = makeRuleDocument(['title' => 'Vence pronto', 'delivery_deadline' => '2026-03-13 00:00:00']);
     makeRuleDocument(['title' => 'Ya vencido', 'delivery_deadline' => '2026-03-09 00:00:00']);
     makeRuleDocument(['title' => 'Vence más tarde', 'delivery_deadline' => '2026-03-20 00:00:00']);
     makeRuleDocument(['title' => 'Publicado', 'delivery_deadline' => '2026-03-13 00:00:00', 'status' => 'published']);
 
     $this->artisan('notifications:evaluate-rules')
-        ->expectsOutput('[ok] rule #1 dms.validation_deadline_approaching: 1')
+        ->expectsOutput('[ok] rule #1 dms.validation_deadline_approaching: 2')
         ->assertSuccessful();
 
-    expect($this->transport->payloads)->toHaveCount(1)
-        ->and($this->transport->payloads[0])->toMatchArray([
+    $byRecipient = array_column($this->transport->payloads, null, 'recipient_keycloak_id');
+    expect(array_keys($byRecipient))->toEqualCanonicalizing(['owner-hoy', 'owner-1'])
+        ->and($byRecipient['owner-1'])->toMatchArray([
             'type' => 'dms.validation_deadline_approaching',
             'recipient_keycloak_id' => 'owner-1',
             'severity' => 'high',
         ])
-        ->and((array) $this->transport->payloads[0]['params'])->toBe([
+        ->and((array) $byRecipient['owner-1']['params'])->toBe([
             'document_id' => $dueSoon,
             'document_title' => 'Vence pronto',
             'deadline' => '2026-03-13 00:00:00',
@@ -131,3 +141,82 @@ it('notifies reviewers whose pending reviews exceed the threshold', function () 
         ])
         ->and((array) $this->transport->payloads[0]['params'])->toBe(['count' => 2]);
 });
+
+it('records a rule that fails, exits with an error and still runs the others', function (string $evaluator, string $class, string $method) {
+    $this->app->when($class)->needs(DocumentRepositoryInterface::class)->give(
+        fn () => Mockery::mock(DocumentRepositoryInterface::class, fn ($mock) => $mock->shouldReceive($method)->andThrow(new RuntimeException('sin base de datos'))),
+    );
+    activateNotificationRule(1, $evaluator, [], 'high');
+    TemplateReviewer::query()->forceCreate([
+        'id' => (string) Str::uuid(), 'template_id' => $this->templateId, 'user_id' => 'revisor', 'stage' => 1, 'status' => 'pending',
+    ]);
+    activateNotificationRule(2, 'dms.generic_condition', ['recipient_column' => 'user_id'], 'low', [
+        'logic' => 'AND', 'items' => [['table' => 'template_reviewers', 'field' => 'stage', 'op' => 'eq', 'value' => 1]],
+    ]);
+    Log::spy();
+
+    $this->artisan('notifications:evaluate-rules')->assertFailed();
+
+    Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context) => $message === 'notifications.rule_execution_failed'
+        && $context['rule_id'] === 1 && $context['exception'] instanceof RuntimeException);
+    expect(NotificationRuleRun::query()->pluck('rule_id')->all())->toBe([2])
+        ->and(array_column($this->transport->payloads, 'recipient_keycloak_id'))->toBe(['revisor']);
+})->with([
+    'plazos' => ['dms.validation_deadline_approaching', ValidationDeadlineApproachingRule::class, 'findApproachingDeadline'],
+    'validaciones pendientes' => ['dms.pending_validations_threshold', PendingValidationsThresholdRule::class, 'reviewersWithPendingReviewsAbove'],
+]);
+
+it('does not run a condition rule that is badly written', function (array $params, ?array $conditions) {
+    foreach (['pendiente' => 'pending', 'ya-aprobo' => 'approved'] as $userId => $status) {
+        TemplateReviewer::query()->forceCreate([
+            'id' => (string) Str::uuid(), 'template_id' => $this->templateId, 'user_id' => $userId, 'stage' => 1, 'status' => $status,
+        ]);
+    }
+    activateNotificationRule(3, 'dms.generic_condition', $params, 'low', $conditions);
+    Log::spy();
+
+    $this->artisan('notifications:evaluate-rules')->assertFailed();
+
+    Log::shouldHaveReceived('error')->once();
+    expect($this->transport->payloads)->toBe([])->and(NotificationRuleRun::query()->count())->toBe(0);
+})->with(function () {
+    $item = fn (string $field, string $op, mixed $value = null) => ['table' => 'template_reviewers', 'field' => $field, 'op' => $op, 'value' => $value];
+    $toUser = ['recipient_column' => 'user_id'];
+
+    return [
+        'operador desconocido' => [$toUser, ['logic' => 'AND', 'items' => [$item('stage', 'eq', 1), $item('status', 'equals', 'pending')]]],
+        'días sin valor' => [$toUser, ['logic' => 'AND', 'items' => [$item('created_at', 'older_than_days')]]],
+        'operador lógico desconocido' => [$toUser, ['logic' => 'or', 'items' => [$item('stage', 'eq', 1)]]],
+        'sin condiciones' => [$toUser, null],
+        'tabla no admitida' => [$toUser, ['logic' => 'AND', 'items' => [['table' => 'users', 'field' => 'id', 'op' => 'is_not_null']]]],
+        'columna de destinatario inexistente' => [['recipient_column' => 'reviewer_id'], ['logic' => 'AND', 'items' => [$item('stage', 'eq', 1)]]],
+    ];
+});
+
+it('runs a condition rule that is well written', function () {
+    foreach (['pendiente' => 'pending', 'ya-aprobo' => 'approved'] as $userId => $status) {
+        TemplateReviewer::query()->forceCreate([
+            'id' => (string) Str::uuid(), 'template_id' => $this->templateId, 'user_id' => $userId, 'stage' => 1, 'status' => $status,
+        ]);
+    }
+    activateNotificationRule(3, 'dms.generic_condition', ['recipient_column' => 'user_id'], 'low', ['logic' => 'AND', 'items' => [
+        ['table' => 'template_reviewers', 'field' => 'status', 'op' => 'in', 'value' => ['pending']],
+        ['table' => 'template_reviewers', 'field' => 'user_id', 'op' => 'is_not_null'],
+    ]]);
+
+    $this->artisan('notifications:evaluate-rules')->assertSuccessful();
+
+    expect(array_column($this->transport->payloads, 'recipient_keycloak_id'))->toBe(['pendiente']);
+});
+
+it('leaves a trace of the rules it will never run', function (string $evaluator, string $cron, string $message) {
+    activateNotificationRule(4, $evaluator, [], 'low', cron: $cron);
+    Log::spy();
+
+    $this->artisan('notifications:evaluate-rules')->assertSuccessful();
+
+    Log::shouldHaveReceived('warning')->once()->with($message, Mockery::on(fn (array $context) => $context['rule_id'] === 4));
+})->with([
+    'cron mal escrito' => ['dms.pending_validations_threshold', '0 7 * *', 'notifications.rule_invalid_cron'],
+    'evaluador desconocido' => ['dms.no_existe', '0 7 * * *', 'notifications.rule_without_evaluator'],
+]);

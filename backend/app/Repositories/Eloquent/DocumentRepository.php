@@ -360,7 +360,8 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
     public function findApproachingDeadline(int $days): Collection
     {
         $now = Date::now();
-        $deadlineStart = $now->copy();
+        // Los plazos se guardan a las 00:00: sin startOfDay, los que vencen hoy quedarían fuera.
+        $deadlineStart = $now->copy()->startOfDay();
         $deadlineEnd = $now->copy()->addDays($days);
 
         $deadlineExpression = DocumentHeadSnapshot::jsonDocumentFieldExpression('ev', 'delivery_deadline');

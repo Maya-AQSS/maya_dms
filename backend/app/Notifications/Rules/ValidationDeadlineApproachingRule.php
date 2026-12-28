@@ -25,39 +25,33 @@ final class ValidationDeadlineApproachingRule implements ScheduledNotificationRu
         $count = 0;
         $days = (int) ($params['days'] ?? self::DAYS_THRESHOLD);
 
-        try {
-            $documents = $this->documentRepository->findApproachingDeadline($days);
+        $documents = $this->documentRepository->findApproachingDeadline($days);
 
-            foreach ($documents as $doc) {
-                try {
-                    $publisher->send(
-                        type: 'dms.validation_deadline_approaching',
-                        recipientId: $doc->ownerId,
-                        severity: $severity,
-                        titleKey: 'notifications.dms.validation_deadline_approaching.title',
-                        bodyKey: 'notifications.dms.validation_deadline_approaching.body',
-                        params: [
-                            'document_id' => $doc->documentId,
-                            'document_title' => $doc->title,
-                            'deadline' => $doc->deadline,
-                        ],
-                        scope: 'user',
-                        channels: ['app'],
-                        app: 'dms',
-                    );
-
-                    $count++;
-                } catch (\Throwable $e) {
-                    Log::warning('notifications.validation_deadline.document_processing_failed', [
+        foreach ($documents as $doc) {
+            try {
+                $publisher->send(
+                    type: 'dms.validation_deadline_approaching',
+                    recipientId: $doc->ownerId,
+                    severity: $severity,
+                    titleKey: 'notifications.dms.validation_deadline_approaching.title',
+                    bodyKey: 'notifications.dms.validation_deadline_approaching.body',
+                    params: [
                         'document_id' => $doc->documentId,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
+                        'document_title' => $doc->title,
+                        'deadline' => $doc->deadline,
+                    ],
+                    scope: 'user',
+                    channels: ['app'],
+                    app: 'dms',
+                );
+
+                $count++;
+            } catch (\Throwable $e) {
+                Log::warning('notifications.validation_deadline.document_processing_failed', [
+                    'document_id' => $doc->documentId,
+                    'error' => $e->getMessage(),
+                ]);
             }
-        } catch (\Throwable $e) {
-            Log::error('notifications.validation_deadline.rule_failed', [
-                'error' => $e->getMessage(),
-            ]);
         }
 
         return $count;

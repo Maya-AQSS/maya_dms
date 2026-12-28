@@ -36,28 +36,7 @@ final class GenericConditionEvaluator implements ScheduledNotificationRule
         string $severity,
         ?array $conditions = null,
     ): int {
-        if ($conditions === null) {
-            Log::warning('notifications.generic_condition.no_conditions', [
-                'params' => $params,
-            ]);
-
-            return 0;
-        }
-
-        $ruleConditions = RuleConditions::fromArray($conditions);
-        if ($ruleConditions === null) {
-            return 0;
-        }
-
-        try {
-            $query = $this->compiler->compile($ruleConditions);
-        } catch (InvalidArgumentException $e) {
-            Log::error('notifications.generic_condition.compile_failed', [
-                'error' => $e->getMessage(),
-            ]);
-
-            return 0;
-        }
+        $query = $this->compiler->compile(RuleConditions::fromArray($conditions));
 
         $maxRows = max(1, (int) ($params['max_rows'] ?? self::DEFAULT_MAX_ROWS));
         $recipientCol = isset($params['recipient_column']) ? (string) $params['recipient_column'] : null;
@@ -66,6 +45,10 @@ final class GenericConditionEvaluator implements ScheduledNotificationRule
 
         if ($rows->isEmpty()) {
             return 0;
+        }
+
+        if ($recipientCol !== null && ! property_exists($rows->first(), $recipientCol)) {
+            throw new InvalidArgumentException("recipient_column '{$recipientCol}' no existe en la tabla de la regla.");
         }
 
         $count = 0;

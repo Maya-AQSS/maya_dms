@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Notifications\Rules;
 
+use InvalidArgumentException;
+
 /**
  * Typed value object parsed from the `conditions` JSONB column.
  *
@@ -19,25 +21,22 @@ final readonly class RuleConditions
 
     /**
      * @param  array<string, mixed>|null  $raw
+     *
+     * @throws InvalidArgumentException si falta alguna parte o está mal escrita.
      */
-    public static function fromArray(?array $raw): ?self
+    public static function fromArray(?array $raw): self
     {
-        if ($raw === null) {
-            return null;
+        $logic = $raw['logic'] ?? 'AND';
+        if (! in_array($logic, ['AND', 'OR'], true)) {
+            throw new InvalidArgumentException('Operador lógico de regla no válido: '.json_encode($logic));
         }
 
-        $logic = in_array($raw['logic'] ?? '', ['AND', 'OR'], true) ? $raw['logic'] : 'AND';
-        $items = [];
-
-        foreach ((array) ($raw['items'] ?? []) as $item) {
-            $parsed = ConditionItem::fromArray((array) $item);
-            if ($parsed !== null) {
-                $items[] = $parsed;
-            }
-        }
-
+        $items = array_map(
+            static fn (mixed $item): ConditionItem => ConditionItem::fromArray((array) $item),
+            array_values((array) ($raw['items'] ?? [])),
+        );
         if ($items === []) {
-            return null;
+            throw new InvalidArgumentException('La regla no tiene condiciones.');
         }
 
         return new self($logic, $items);
