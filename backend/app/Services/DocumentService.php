@@ -56,7 +56,6 @@ use App\Support\VersionSubmissionCycles;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Maya\Http\Pagination\PaginatedDto;
 use Maya\Messaging\Publishers\NotificationPublisher;
@@ -819,7 +818,40 @@ class DocumentService implements DocumentServiceInterface
             strictTemplateIds: false,
         );
 
-        return AcademicScopeNormalizer::normalize($this->academicHierarchyRepository, $ctx, $attributes);
+        $normalized = AcademicScopeNormalizer::normalize($this->academicHierarchyRepository, $ctx, $attributes);
+        $this->assertTeamFitsTemplate($document, $visibilityLevel, $normalized);
+
+        return $normalized;
+    }
+
+    /**
+     * Las mismas reglas que al crear el documento ({@see TemplateContextResolver}): el equipo solo
+     * se elige con una plantilla global, y en lugar de un contexto académico.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function assertTeamFitsTemplate(Document $document, TemplateVisibilityLevel $level, array $attributes): void
+    {
+        if (! array_key_exists('team_id', $attributes) || $attributes['team_id'] === $document->team_id) {
+            return;
+        }
+
+        $hasAcademicContext = array_filter([
+            ...$document->only(['study_type_id', 'study_id', 'module_id']),
+            ...array_intersect_key($attributes, array_flip(['study_type_id', 'study_id', 'module_id'])),
+        ]) !== [];
+        $error = match ($level) {
+            TemplateVisibilityLevel::Global => $hasAcademicContext ? 'global_team_or_context' : null,
+            TemplateVisibilityLevel::Team => 'team_same_team',
+            TemplateVisibilityLevel::Personal => 'personal_no_context_change',
+            TemplateVisibilityLevel::Module => 'module_no_team',
+            TemplateVisibilityLevel::Study => 'study_no_team',
+            TemplateVisibilityLevel::StudyType => 'study_type_no_team',
+        };
+        // Quitar el equipo solo choca con una plantilla de equipo, que es de quien lo hereda.
+        if ($error !== null && ($attributes['team_id'] !== null || $level === TemplateVisibilityLevel::Team)) {
+            throw ValidationException::withMessages(['team_id' => [__("validation.template_context.{$error}")]]);
+        }
     }
 
     /**
@@ -998,8 +1030,8 @@ class DocumentService implements DocumentServiceInterface
                 continue;
             }
 
-            $this->documentBlockRepository->create([
-                'id' => (string) Str::uuid(),
+            // La fila puede seguir ahí, borrada en el borrador que se descarta: se recupera.
+            $this->documentBlockRepository->insertDocumentBlock([
                 'document_id' => $documentId,
                 'template_block_id' => $templateBlockId,
                 ...$payload,

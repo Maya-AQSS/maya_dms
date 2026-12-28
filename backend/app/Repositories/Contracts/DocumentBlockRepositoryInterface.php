@@ -24,11 +24,6 @@ interface DocumentBlockRepositoryInterface
     public function listByDocumentKeyedByTemplateBlock(string $documentId): Collection;
 
     /**
-     * @param  array<string, mixed>  $attributes
-     */
-    public function create(array $attributes): DocumentBlock;
-
-    /**
      * Inserta un bloque nuevo en un documento existente generando su UUID
      * (DocumentBlock no autogenera id). Usado por la reconciliación de versión.
      *

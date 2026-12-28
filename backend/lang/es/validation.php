@@ -211,6 +211,7 @@ return [
     ],
 
     'template_context' => [
+        'team_same_team' => 'El documento debe mantenerse en el equipo de la plantilla.',
         'team_no_team' => 'La plantilla de equipo no tiene un equipo válido asociado.',
         'personal_no_context_change' => 'Las plantillas personales no permiten cambiar el contexto académico al crear documentos.',
         'module_no_team' => 'Las plantillas de módulo no permiten asignar equipo al documento.',

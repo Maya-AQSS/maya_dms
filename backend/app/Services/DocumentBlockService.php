@@ -15,12 +15,14 @@ use App\Models\Document;
 use App\Models\DocumentBlock;
 use App\Models\EntityVersion;
 use App\Models\Template;
+use App\Models\TemplateBlock;
 use App\Repositories\Contracts\DocumentBlockRepositoryInterface;
 use App\Repositories\Contracts\DocumentRepositoryInterface;
 use App\Repositories\Contracts\EntityVersionRepositoryInterface;
 use App\Repositories\Contracts\TemplateRepositoryInterface;
 use App\Support\TiptapContentSemantics;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 class DocumentBlockService
@@ -93,12 +95,7 @@ class DocumentBlockService
         foreach ($definitions as $def) {
             $tid = (string) $def['id'];
             $row = $byTemplateBlockId->get($tid);
-            $state = (string) ($def['block_state'] ?? 'editable');
-            // El índice es SIEMPRE modificable (el redactor elige qué secciones
-            // entran), aunque la plantilla lo guardara con otro estado.
-            if (($def['block_type'] ?? 'content') === 'index') {
-                $state = 'modifiable';
-            }
+            $state = $this->effectiveState($def);
             // 'mandatory' is not stored as a separate column; it is fully determined by
             // block_state: only 'editable' blocks are mandatory (must be filled by document creator).
             // 'modifiable' blocks are optional — creator may keep the template default. The snapshot
@@ -136,33 +133,29 @@ class DocumentBlockService
         foreach ($definitions as $def) {
             $definitionIds[(string) ($def['id'] ?? '')] = true;
         }
-        foreach ($byTemplateBlockId as $tid => $row) {
-            $tid = (string) $tid;
-            if ($tid === '' || isset($definitionIds[$tid])) {
-                continue;
-            }
-            $tpl = $row->templateBlock;
-            $tplState = $tpl?->block_state;
-            $state = $tplState instanceof BlockState ? $tplState->value : (string) ($tplState ?? 'optional');
+        $orphans = $byTemplateBlockId->reject(fn (DocumentBlock $row, string $tid): bool => $tid === '' || isset($definitionIds[$tid]));
+        $orphanDefinitions = $this->orphanDefinitions($document, $orphans->values());
+        foreach ($orphans as $tid => $row) {
+            $def = $orphanDefinitions[$tid];
 
             $out[] = new BlockDisplayDto(
                 document_block_id: $row->id,
                 template_block_id: $tid,
                 type: '',
-                title: $tpl?->title,
-                description: $tpl?->description,
-                default_content: $tpl?->default_content,
-                block_state: $state !== '' ? $state : 'optional',
+                title: $def['title'] ?? null,
+                description: $def['description'] ?? null,
+                default_content: $def['default_content'] ?? null,
+                block_state: $this->effectiveState($def),
                 mandatory: false,
                 sort_order: (int) $row->sort_order,
                 content: $row->content,
                 is_filled: (bool) $row->is_filled,
                 is_deleted: false,
                 is_orphaned: true,
-                block_type: ($tpl?->block_type instanceof BlockType ? $tpl->block_type->value : (string) ($tpl?->block_type ?? 'content')),
-                page_break_after: (bool) ($tpl?->page_break_after ?? false),
-                theme_id: $tpl?->theme_id !== null ? (string) $tpl?->theme_id : null,
-                apply_theme: (bool) ($tpl?->apply_theme ?? true),
+                block_type: (string) ($def['block_type'] ?? 'content'),
+                page_break_after: (bool) ($def['page_break_after'] ?? false),
+                theme_id: isset($def['theme_id']) ? (string) $def['theme_id'] : null,
+                apply_theme: (bool) ($def['apply_theme'] ?? true),
             );
         }
 
@@ -185,16 +178,9 @@ class DocumentBlockService
                 $dto->documentBlockId,
             );
 
-            $definitions = collect($this->blockDefinitionsForDocument($document))
-                ->keyBy(fn (array $def) => (string) $def['id']);
-            $definition = $definitions->get((string) $block->template_block_id) ?? [];
-
-            $state = (string) ($definition['block_state'] ?? 'editable');
+            $definition = $this->definitionOf($document, $block);
+            $state = $this->effectiveState($definition);
             $blockType = (string) ($definition['block_type'] ?? 'content');
-            // El índice es siempre modificable (coherente con blocksForDisplay).
-            if ($blockType === 'index') {
-                $state = 'modifiable';
-            }
 
             if ($state === 'locked') {
                 throw new AuthorizationException(__('documents.block.locked'));
@@ -287,6 +273,57 @@ class DocumentBlockService
                 'missing_template_block_ids' => $missing,
             ]);
         }
+    }
+
+    /** @return array<string, mixed> */
+    private function definitionOf(Document $document, DocumentBlock $block): array
+    {
+        return collect($this->blockDefinitionsForDocument($document))->firstWhere('id', $block->template_block_id)
+            ?? $this->orphanDefinitions($document, collect([$block]))[(string) $block->template_block_id];
+    }
+
+    /**
+     * Definición de los bloques que el documento conserva y su versión de plantilla ya no tiene:
+     * la de la última versión publicada que los tuvo.
+     *
+     * @param  Collection<int, DocumentBlock>  $blocks
+     * @return array<string, array<string, mixed>> Por id de bloque de plantilla.
+     */
+    private function orphanDefinitions(Document $document, Collection $blocks): array
+    {
+        if ($blocks->isEmpty()) {
+            return [];
+        }
+
+        $published = $this->entityVersionRepository
+            ->listPublishedForEntityOrdered(Template::class, (string) $document->template_id)
+            ->flatMap(fn (EntityVersion $version): array => $this->sortedBlocksFromEntitySnapshot($version->snapshot_data))
+            ->keyBy('id');
+
+        return $blocks->mapWithKeys(fn (DocumentBlock $block): array => [
+            (string) $block->template_block_id => $published->get((string) $block->template_block_id) ?? match ($block->templateBlock) {
+                null => ['block_state' => 'optional'],
+                default => $this->definitionFromTemplateBlock($block->templateBlock),
+            },
+        ])->all();
+    }
+
+    /**
+     * Estado con el que se muestra, se edita y se borra un bloque: tiene que ser el mismo.
+     *
+     * @param  array<string, mixed>  $definition
+     */
+    private function effectiveState(array $definition): string
+    {
+        // El índice es SIEMPRE modificable (el redactor elige qué secciones entran), aunque la
+        // plantilla lo guardara con otro estado.
+        if (($definition['block_type'] ?? 'content') === 'index') {
+            return 'modifiable';
+        }
+
+        $state = $definition['block_state'] ?? 'editable';
+
+        return $state instanceof BlockState ? $state->value : (string) $state;
     }
 
     /**
@@ -398,7 +435,13 @@ class DocumentBlockService
     {
         $template = $this->templateRepository->findOrFailWithBlocksOrderedWithoutCatalogScope($templateId);
 
-        return $template->blocks->map(fn ($b) => [
+        return $template->blocks->map($this->definitionFromTemplateBlock(...))->all();
+    }
+
+    /** @return array<string, mixed> */
+    private function definitionFromTemplateBlock(TemplateBlock $b): array
+    {
+        return [
             'id' => $b->id,
             'type' => $b->type,
             'block_type' => $b->block_type instanceof BlockType ? $b->block_type->value : (string) ($b->block_type ?? 'content'),
@@ -411,7 +454,7 @@ class DocumentBlockService
             'theme_id' => $b->theme_id !== null ? (string) $b->theme_id : null,
             'apply_theme' => (bool) $b->apply_theme,
             'sort_order' => $b->sort_order,
-        ])->all();
+        ];
     }
 
     /**
@@ -545,10 +588,7 @@ class DocumentBlockService
                 $dto->documentBlockId,
             );
 
-            $definitions = collect($this->blockDefinitionsForDocument($document))
-                ->keyBy(fn (array $def) => (string) $def['id']);
-            $definition = $definitions->get((string) $block->template_block_id) ?? [];
-            $state = (string) ($definition['block_state'] ?? 'editable');
+            $state = $this->effectiveState($this->definitionOf($document, $block));
             // 'mandatory' has no dedicated column — optionality is determined solely by block_state.
             if ($state !== 'optional') {
                 throw new AuthorizationException(__('documents.block.delete_optional_only'));

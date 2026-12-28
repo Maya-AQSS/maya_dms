@@ -211,6 +211,7 @@ return [
     ],
 
     'template_context' => [
+        'team_same_team' => 'The document must stay in the team of its template.',
         'team_no_team' => 'The team template has no valid team associated.',
         'personal_no_context_change' => 'Personal templates do not allow changing the academic context when creating documents.',
         'module_no_team' => 'Module templates do not allow assigning a team to the document.',

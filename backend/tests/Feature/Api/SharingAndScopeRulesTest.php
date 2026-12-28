@@ -114,4 +114,26 @@ final class SharingAndScopeRulesTest extends TestCase
         DB::table('user_course_modules')->insert(['id' => (string) Str::uuid(), 'user_id' => $teacher, 'module_id' => '101_9']);
         $create($teacher)->assertCreated()->assertJsonPath('data.module_id', '101_9');
     }
+
+    /** Como al crearlo: el equipo se elige solo con una plantilla global y en lugar del contexto académico. */
+    public function test_the_team_and_the_academic_context_of_a_document_can_be_changed(): void
+    {
+        $owner = $this->member();
+        $team = (string) Str::uuid();
+        DB::table('teams')->insert(['id' => $team, 'name' => 'Equipo']);
+        DB::table('team_members')->insert(['id' => (string) Str::uuid(), 'team_id' => $team, 'user_id' => $owner]);
+        DB::table('user_study_types')->insert(['id' => (string) Str::uuid(), 'user_id' => $owner, 'study_type_id' => '2']);
+        $document = $this->draftDocument($this->publishedTemplate($owner), $owner);
+        $edit = fn (string $id, array $body) => $this->actingAsUser($owner)->patchJson("/api/v1/documents/{$id}", $body);
+
+        $edit($document, ['study_type_id' => '2'])->assertOk()->assertJsonPath('data.study_type_id', '2');
+        $edit($document, ['team_id' => $team])->assertUnprocessable()->assertJsonValidationErrors('team_id');
+        $edit($document, ['team_id' => $team, 'study_type_id' => null])->assertOk()
+            ->assertJsonPath('data.team_id', $team)->assertJsonPath('data.study_type_id', null);
+        $edit($document, ['title' => 'Otro'])->assertOk()->assertJsonPath('data.team_id', $team);
+        $edit($document, ['team_id' => null])->assertOk()->assertJsonPath('data.team_id', null);
+
+        $personal = $this->draftDocument($this->publishedTemplate($owner, ['visibility_level' => 'personal']), $owner);
+        $edit($personal, ['team_id' => $team])->assertUnprocessable()->assertJsonValidationErrors('team_id');
+    }
 }

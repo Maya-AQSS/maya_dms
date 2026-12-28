@@ -115,17 +115,10 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
      */
     public function updateDocumentMetadata(Document $document, array $attributes): Document
     {
-        $deliveryDeadline = array_key_exists('delivery_deadline', $attributes)
-            ? $attributes['delivery_deadline']
-            : $document->delivery_deadline;
-
-        return $this->mergeHeadWorkingCopy($document, [
-            'title' => $attributes['title'] ?? $document->title,
-            'delivery_deadline' => $deliveryDeadline,
-            'study_type_id' => $attributes['study_type_id'] ?? $document->study_type_id,
-            'study_id' => $attributes['study_id'] ?? $document->study_id,
-            'module_id' => $attributes['module_id'] ?? $document->module_id,
-        ]);
+        // Solo lo enviado: un `null` explícito vacía el campo.
+        return $this->mergeHeadWorkingCopy($document, array_intersect_key($attributes, array_flip([
+            'title', 'delivery_deadline', 'study_type_id', 'study_id', 'module_id', 'team_id',
+        ])));
     }
 
     /**

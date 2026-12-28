@@ -29,11 +29,6 @@ class DocumentBlockRepository implements DocumentBlockRepositoryInterface
             ->keyBy('template_block_id');
     }
 
-    public function create(array $attributes): DocumentBlock
-    {
-        return DocumentBlock::query()->create($attributes);
-    }
-
     public function insertDocumentBlock(array $attributes): DocumentBlock
     {
         $documentId = (string) $attributes['document_id'];

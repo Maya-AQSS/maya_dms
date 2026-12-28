@@ -161,7 +161,12 @@ class DocumentMigrationService
             if ($row !== null) {
                 if ($hasMigrated) {
                     $this->documentBlockRepository->updateBlock($row, $migrated[$templateBlockId], true, $actorId);
+                } elseif ($state === 'locked') {
+                    // Su texto es el de la plantilla y nadie puede editarlo en el documento.
+                    $locked = $def['default_content'] ?? null;
+                    $this->documentBlockRepository->updateBlock($row, $locked, $locked !== null, $actorId);
                 }
+                $this->documentBlockRepository->updateBlockAttributes($row, ['sort_order' => (int) ($def['sort_order'] ?? 0)]);
 
                 continue;
             }

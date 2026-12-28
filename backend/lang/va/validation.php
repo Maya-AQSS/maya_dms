@@ -211,6 +211,7 @@ return [
     ],
 
     'template_context' => [
+        'team_same_team' => 'El document s\'ha de mantindre en l\'equip de la plantilla.',
         'team_no_team' => 'La plantilla d\'equip no té un equip vàlid associat.',
         'personal_no_context_change' => 'Les plantilles personals no permeten canviar el context acadèmic en crear documents.',
         'module_no_team' => 'Les plantilles de mòdul no permeten assignar equip al document.',
