@@ -9,6 +9,7 @@ use App\Models\Template;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\SeedsWorkingRevisions;
 use Tests\TestCase;
@@ -24,7 +25,7 @@ final class DocumentReviewersSnapshotTest extends TestCase
     /**
      * @param  array<string, mixed>  $reviewers
      */
-    private function submitWith(array $reviewers): string
+    private function submitWith(array $reviewers, bool $hasCurrentReviewer = true): TestResponse
     {
         $owner = $this->seedUser(['document.show']);
         $doc = $this->seedDocument($owner, 'draft', published: false);
@@ -35,11 +36,11 @@ final class DocumentReviewersSnapshotTest extends TestCase
             'reviewers' => $reviewers,
         ], 2);
         Document::query()->withoutGlobalScopes()->findOrFail($doc['document'])->update(['template_version_id' => $versionId]);
-        DB::table('template_document_reviewers')->insert(['template_id' => $templateId, 'user_id' => $this->seedUser(), 'stage' => 1]);
+        if ($hasCurrentReviewer) {
+            DB::table('template_document_reviewers')->insert(['template_id' => $templateId, 'user_id' => $this->seedUser(), 'stage' => 1]);
+        }
 
-        return (string) $this->actingAsUser($owner)
-            ->postJson("/api/v1/documents/{$doc['document']}/submit", ['changelog' => 'envío'])
-            ->assertOk()->json('data.status');
+        return $this->actingAsUser($owner)->postJson("/api/v1/documents/{$doc['document']}/submit", ['changelog' => 'envío']);
     }
 
     /** @return array<string, array{array<string, mixed>}> */
@@ -58,13 +59,25 @@ final class DocumentReviewersSnapshotTest extends TestCase
     {
         Log::spy();
 
-        $this->assertSame('in_review', $this->submitWith($reviewers));
+        $this->submitWith($reviewers)->assertOk()->assertJsonPath('data.status', 'in_review');
 
         Log::shouldHaveReceived('error')->withArgs(fn (string $message): bool => $message === 'document.reviewers_snapshot_unreadable');
     }
 
+    /** @param array<string, mixed> $reviewers */
+    #[DataProvider('unreadableReviewers')]
+    public function test_nothing_is_published_if_nobody_knows_who_reviews_it(array $reviewers): void
+    {
+        $this->submitWith($reviewers, hasCurrentReviewer: false)->assertUnprocessable()->assertJsonValidationErrors('reviews');
+
+        $document = Document::query()->withoutGlobalScopes()->sole();
+        $this->assertSame('draft', $document->status);
+        $this->postJson("/api/v1/documents/{$document->id}/publish", ['changelog' => 'x'])->assertUnprocessable();
+        $this->getJson("/api/v1/documents/{$document->id}/reviewers")->assertOk()->assertJsonPath('data.reviewers', []);
+    }
+
     public function test_an_empty_list_means_no_reviewers(): void
     {
-        $this->assertSame('published', $this->submitWith(['document_reviewers' => []]));
+        $this->submitWith(['document_reviewers' => []])->assertOk()->assertJsonPath('data.status', 'published');
     }
 }

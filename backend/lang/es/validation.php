@@ -149,6 +149,7 @@ return [
         'submit_state' => 'Solo los documentos en borrador o rechazados pueden enviarse a revisión.',
         'publish_state' => 'Solo se puede publicar un documento en borrador o en revisión.',
         'reviews_pending' => 'El documento tiene validadores asignados. Debe completar la revisión para publicarse.',
+        'reviewers_unknown' => 'No se puede saber quién valida este documento: la versión de su plantilla no lo indica. Actualiza el documento a la última versión de la plantilla o avisa a quien la gestiona.',
         'new_owner_distinct' => 'El nuevo titular debe ser distinto del actual.',
     ],
 
@@ -168,7 +169,7 @@ return [
     ],
 
     'template_version' => [
-        'invalid' => 'La versión publicada no existe o no pertenece a esta plantilla.',
+        'not_latest' => 'Un documento solo se crea con la última versión publicada de la plantilla: vuelve a elegirla.',
         'unavailable' => 'La versión seleccionada no está disponible para el módulo.',
     ],
 

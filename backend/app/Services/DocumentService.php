@@ -162,24 +162,16 @@ class DocumentService implements DocumentServiceInterface
     {
         $this->templateRepository->findOrFail($dto->templateId);
 
-        if ($dto->templateVersionId !== null) {
-            $ev = $this->entityVersionRepository->findPublishedByIdForVersionable(
-                $dto->templateVersionId,
-                Template::class,
-                $dto->templateId,
-            );
-            if ($ev === null) {
-                throw ValidationException::withMessages([
-                    'template_version_id' => [__('validation.template_version.invalid')],
-                ]);
-            }
-        } else {
-            $ev = $this->entityVersionRepository->findLatestPublishedForEntity(Template::class, $dto->templateId);
-            if ($ev === null) {
-                throw ValidationException::withMessages([
-                    'template_id' => [__('validation.template.no_published')],
-                ]);
-            }
+        $ev = $this->entityVersionRepository->findLatestPublishedForEntity(Template::class, $dto->templateId);
+        if ($ev === null) {
+            throw ValidationException::withMessages([
+                'template_id' => [__('validation.template.no_published')],
+            ]);
+        }
+        if ($dto->templateVersionId !== null && $dto->templateVersionId !== (string) $ev->id) {
+            throw ValidationException::withMessages([
+                'template_version_id' => [__('validation.template_version.not_latest')],
+            ]);
         }
 
         $snapshot = $this->documentBlockService->templatePublicationDefinitionRowsFromEntityVersion((string) $ev->id);
@@ -1071,9 +1063,8 @@ class DocumentService implements DocumentServiceInterface
             $candidates = $this->reviewerResolution->resolveReviewCandidatesFromTemplateVersion($document);
 
             if ($candidates === []) {
-                // No resolvable reviewer pool for this document → auto-publish regardless of
-                // visibility level. The template may simply have no validators configured, which
-                // is a valid state (e.g. personal use, or a coordinator who skipped step 3).
+                // The template has no document validators → auto-publish regardless of visibility
+                // level. It is a valid state (e.g. personal use, or a coordinator who skipped step 3).
                 $this->documentStateService->transition($documentId, 'published', $actorId);
 
                 $this->snapshotService->createDocumentSnapshot(new CreateDocumentSnapshotDto(

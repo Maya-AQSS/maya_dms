@@ -149,6 +149,7 @@ return [
         'submit_state' => 'Només els documents en esborrany o rebutjats poden enviar-se a revisió.',
         'publish_state' => 'Només es pot publicar un document en esborrany o en revisió.',
         'reviews_pending' => 'El document té validadors assignats. Cal completar la revisió per a publicar-se.',
+        'reviewers_unknown' => 'No es pot saber qui valida este document: la versió de la seua plantilla no ho indica. Actualitza el document a l\'última versió de la plantilla o avisa qui la gestiona.',
         'new_owner_distinct' => 'El nou titular ha de ser diferent de l\'actual.',
     ],
 
@@ -168,7 +169,7 @@ return [
     ],
 
     'template_version' => [
-        'invalid' => 'La versió publicada no existix o no pertany a esta plantilla.',
+        'not_latest' => 'Un document només es crea amb l\'última versió publicada de la plantilla: torna a triar-la.',
         'unavailable' => 'La versió seleccionada no està disponible per al mòdul.',
     ],
 

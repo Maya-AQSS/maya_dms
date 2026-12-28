@@ -149,6 +149,7 @@ return [
         'submit_state' => 'Only draft or rejected documents can be submitted for review.',
         'publish_state' => 'Only a draft or in-review document can be published.',
         'reviews_pending' => 'The document has assigned reviewers. The review must be completed before publishing.',
+        'reviewers_unknown' => 'It is not possible to tell who reviews this document: its template version does not say so. Update the document to the latest template version or contact whoever manages it.',
         'new_owner_distinct' => 'The new owner must be different from the current one.',
     ],
 
@@ -168,7 +169,7 @@ return [
     ],
 
     'template_version' => [
-        'invalid' => 'The published version does not exist or does not belong to this template.',
+        'not_latest' => 'A document can only be created from the latest published version of the template: select it again.',
         'unavailable' => 'The selected version is not available for the module.',
     ],
 

@@ -59,8 +59,7 @@ final class NotificationsAfterCommitTest extends TestCase
     {
         $owner = $this->seedUser(['document.show']);
         $reviewer = $this->seedUser(['document.show', 'document.review']);
-        $doc = $this->seedDocument($owner, 'draft', published: false);
-        DB::table('template_document_reviewers')->insert(['template_id' => $doc['template']['template'], 'user_id' => $reviewer, 'stage' => 1]);
+        $doc = $this->seedDocument($owner, 'draft', published: false, reviewers: [$reviewer]);
         $url = "/api/v1/documents/{$doc['document']}";
         $review = fn (): string => $url.'/reviews/'.DocumentReview::query()->where('document_id', $doc['document'])->where('status', 'pending')->value('id');
 

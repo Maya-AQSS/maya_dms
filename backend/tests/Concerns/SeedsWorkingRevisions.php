@@ -68,9 +68,10 @@ trait SeedsWorkingRevisions
      * Plantilla global con un bloque: `PUBLISHED` en la versión 1 y `DRAFT` en la plantilla viva.
      *
      * @param  array<string, mixed>  $publishedBlock  Cambios en el bloque de la versión 1.
+     * @param  list<string>  $documentReviewers
      * @return array{template: string, block: string, version: string}
      */
-    protected function seedTemplate(string $creatorId, string $status = 'published', array $publishedBlock = []): array
+    protected function seedTemplate(string $creatorId, string $status = 'published', array $publishedBlock = [], array $documentReviewers = []): array
     {
         $processId = Process::query()->value('id') ?? tap((string) Str::uuid(), fn (string $id) => Process::query()->forceCreate([
             'id' => $id, 'code' => 'PRC', 'name' => 'Proceso', 'alias' => 'proceso',
@@ -91,6 +92,10 @@ trait SeedsWorkingRevisions
                 'id' => $blockId, 'block_type' => 'content', 'title' => 'Bloque', 'default_content' => $this->tiptap(self::PUBLISHED),
                 'block_state' => 'editable', 'sort_order' => 1, 'page_break_after' => false, 'theme_id' => null, 'apply_theme' => true,
             ]],
+            'reviewers' => [
+                'template_reviewers' => [],
+                'document_reviewers' => array_map(fn (string $id): array => ['user_id' => $id, 'stage' => 1], $documentReviewers),
+            ],
         ]);
 
         return ['template' => $templateId, 'block' => $blockId, 'version' => $versionId];
@@ -100,11 +105,12 @@ trait SeedsWorkingRevisions
      * Documento con `DRAFT` en la copia de trabajo y, si se publica, `PUBLISHED` en la versión 1.
      *
      * @param  array<string, mixed>  $templateBlock  Cambios en el bloque de la versión 1 de su plantilla.
+     * @param  list<string>  $reviewers  Quiénes lo validan, según esa versión.
      * @return array{document: string, block: string, version: string|null, template: array{template: string, block: string, version: string}}
      */
-    protected function seedDocument(string $ownerId, string $status, bool $published = true, array $templateBlock = []): array
+    protected function seedDocument(string $ownerId, string $status, bool $published = true, array $templateBlock = [], array $reviewers = []): array
     {
-        $template = $this->seedTemplate($ownerId, publishedBlock: $templateBlock);
+        $template = $this->seedTemplate($ownerId, publishedBlock: $templateBlock, documentReviewers: $reviewers);
         $documentId = (string) Str::uuid();
         $blockId = (string) Str::uuid();
         Document::query()->forceCreate([
