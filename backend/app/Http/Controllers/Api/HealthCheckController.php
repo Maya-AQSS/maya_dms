@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Health\JwtConfigHealthCheck;
 use Maya\Http\Controllers\AbstractHealthCheckController;
 use Maya\Http\Health\DatabaseHealthCheck;
 use Maya\Http\Health\FdwHealthCheck;
@@ -16,7 +17,7 @@ use Maya\Http\Health\TcpHealthCheck;
  *
  *   - GET /health        — checks completos (todos los servicios externos)
  *   - GET /health/live   — liveness (siempre 200)
- *   - GET /health/ready  — readiness (BD + Redis)
+ *   - GET /health/ready  — readiness (BD + Redis + variables de JWT)
  *
  * Extiende {@see AbstractHealthCheckController} del paquete shared
  * `maya-shared-http-laravel`. Cualquier cambio al runner de checks vive
@@ -30,8 +31,7 @@ class HealthCheckController extends AbstractHealthCheckController
     protected function checks(): array
     {
         return [
-            new DatabaseHealthCheck,
-            new RedisHealthCheck,
+            ...$this->readinessChecks(),
             new FdwHealthCheck,
             new TcpHealthCheck(
                 checkName: 'rabbitmq',
@@ -47,7 +47,7 @@ class HealthCheckController extends AbstractHealthCheckController
     }
 
     /**
-     * Readiness: solo BD y Redis. RabbitMQ y WebSocket pueden estar caídos
+     * Readiness: solo BD, Redis y las variables de JWT. RabbitMQ y WebSocket pueden estar caídos
      * sin que el pod deje de servir tráfico HTTP sincrónico.
      *
      * @return array<int, HealthCheck>
@@ -57,6 +57,7 @@ class HealthCheckController extends AbstractHealthCheckController
         return [
             new DatabaseHealthCheck,
             new RedisHealthCheck,
+            new JwtConfigHealthCheck,
         ];
     }
 }

@@ -22,6 +22,12 @@ use Tests\TestCase;
  */
 class HealthCheckTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['auth.jwks_url' => 'https://keycloak.test/certs', 'auth.jwt_issuer' => 'https://keycloak.test', 'auth.jwt_audience' => 'maya-dms']);
+    }
+
     public function test_live_always_returns_200_without_touching_dependencies(): void
     {
         $this->getJson('/api/v1/health/live')
@@ -79,5 +85,18 @@ class HealthCheckTest extends TestCase
         $this->getJson('/api/v1/health/ready')->assertOk()->assertJson(['checks' => ['database' => ['status' => 'ok'], 'redis' => ['status' => 'ok']]]);
         $this->getJson('/api/v1/health/ready')->assertStatus(503);
         $this->getJson('/api/v1/health')->assertStatus(503)->assertJsonPath('checks.rabbitmq.status', 'error');
+    }
+
+    /** Sin una de estas variables nadie podría entrar. */
+    public function test_it_is_not_ready_without_the_jwt_variables(): void
+    {
+        Redis::shouldReceive('connection->ping')->andReturn(true);
+
+        foreach (['auth.jwks_url', 'auth.jwt_issuer', 'auth.jwt_audience'] as $key) {
+            $value = config($key);
+            config([$key => '']);
+            $this->getJson('/api/v1/health/ready')->assertStatus(503)->assertJsonPath('checks.jwt.status', 'error');
+            config([$key => $value]);
+        }
     }
 }
