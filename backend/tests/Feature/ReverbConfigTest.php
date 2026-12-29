@@ -24,3 +24,8 @@ it('Reverb solo admite las SPAs del dominio', function (string $origin, bool $al
 it('Reverb lleva las credenciales de Redis cuando escala', function () {
     expect(config('reverb.servers.reverb.scaling.server'))->toHaveKeys(['username', 'password']);
 });
+
+it('en los canales de Reverb solo emite el servidor, y con un límite por conexión', function () {
+    expect(config('reverb.apps.apps.0.accept_client_events_from'))->toBe('none')
+        ->and(config('reverb.apps.apps.0.rate_limiting.enabled'))->toBeTrue();
+});
