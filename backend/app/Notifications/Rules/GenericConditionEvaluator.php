@@ -12,8 +12,8 @@ use Maya\Messaging\Publishers\NotificationPublisher;
  * payload — no per-rule PHP code required.
  *
  * Recipients:
- *   - With `params.recipient_column` (see ConditionCatalog), one notification per matched row
- *     to the user in that column. Rows of users outside the rule's audience do not count.
+ *   - With `params.recipient_column` (see ConditionCatalog), one notification per person in that
+ *     column, with their own match count. Rows of users outside the rule's audience do not count.
  *   - Without it, the match count goes to the shared dashboard channel or, when the
  *     rule is limited to a group, to each of its members.
  *
@@ -59,15 +59,17 @@ final class GenericConditionEvaluator implements ScheduledNotificationRule
             return 0;
         }
 
-        // '' es el canal común del dashboard.
+        // Destinatario => coincidencias. '' es el canal común del dashboard.
         $recipients = $recipientCol !== null
-            ? $matches->filter(static fn (mixed $id): bool => is_string($id) && $id !== '')
-            : $members ?? [''];
+            ? $matches->filter(static fn (mixed $id): bool => is_string($id) && $id !== '')->countBy()->all()
+            : array_fill_keys($members ?? [''], $matches->count());
 
         $count = 0;
         $failure = null;
 
-        foreach ($recipients as $recipientId) {
+        foreach ($recipients as $recipientId => $matchCount) {
+            $recipientId = (string) $recipientId; // un id numérico vuelve como entero al ser clave
+
             try {
                 $publisher->send(
                     type: self::NOTIFICATION_TYPE,
@@ -75,7 +77,7 @@ final class GenericConditionEvaluator implements ScheduledNotificationRule
                     severity: $severity,
                     titleKey: 'notifications.'.self::NOTIFICATION_TYPE.'.title',
                     bodyKey: 'notifications.'.self::NOTIFICATION_TYPE.'.body',
-                    params: ['count' => $matches->count()],
+                    params: ['count' => $matchCount],
                     scope: $recipientId === '' ? 'dashboard' : 'user',
                     channels: ['app'],
                     app: 'dms',

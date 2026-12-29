@@ -238,6 +238,23 @@ it('runs a condition rule that is well written', function () {
     expect(array_column($this->transport->payloads, 'recipient_keycloak_id'))->toBe(['pendiente']);
 });
 
+it('sends each person one notification with their own match count', function () {
+    foreach (['ana', 'luis', 'ana', '42', 'ana'] as $reviewerId) {
+        DocumentReview::query()->forceCreate([
+            'id' => (string) Str::uuid(), 'document_id' => makeRuleDocument(), 'reviewer_id' => $reviewerId, 'stage' => 1, 'status' => 'pending',
+        ]);
+    }
+    activateNotificationRule(3, 'dms.generic_condition', ['recipient_column' => 'reviewer_id'], 'low', ['logic' => 'AND', 'items' => [
+        ['table' => 'document_reviews', 'field' => 'status', 'op' => 'eq', 'value' => 'pending'],
+    ]]);
+
+    $this->artisan('notifications:evaluate-rules')->assertSuccessful();
+
+    $sent = array_map(fn (array $payload) => [$payload['recipient_keycloak_id'], ((array) $payload['params'])['count']], $this->transport->payloads);
+    sort($sent);
+    expect($sent)->toBe([['42', 1], ['ana', 3], ['luis', 1]]);
+});
+
 it('leaves a trace of the rules it will never run', function (string $evaluator, string $cron, string $message) {
     activateNotificationRule(4, $evaluator, [], 'low', cron: $cron);
     Log::spy();
