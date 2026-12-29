@@ -767,31 +767,6 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
     }
 
     /**
-     * Indica si el usuario es autor (owner_id / created_by) o revisor asignado
-     * del documento. Usado para control de acceso al historial de auditoría.
-     */
-    public function isAuthorOrReviewer(string $documentId, string $userId): bool
-    {
-        $isAuthor = DB::table('documents')
-            ->join('entity_versions as document_head_ev', 'document_head_ev.id', '=', 'documents.head_entity_version_id')
-            ->where('documents.id', $documentId)
-            ->where(fn ($q) => $q
-                ->whereRaw(DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'owner_id').' = ?', [$userId])
-                ->orWhereRaw(DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'created_by').' = ?', [$userId])
-            )
-            ->exists();
-
-        if ($isAuthor) {
-            return true;
-        }
-
-        return DB::table('document_reviews')
-            ->where('document_id', $documentId)
-            ->where('reviewer_id', $userId)
-            ->exists();
-    }
-
-    /**
      * Mayor número de versión según {@see EntityVersion} (fuente canónica).
      */
     public function maxDocumentVersionNumber(string $documentId): int
