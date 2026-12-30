@@ -66,4 +66,28 @@ readonly class TemplateBlockPayloadDto
             'sort_order' => $this->sortOrder,
         ];
     }
+
+    /**
+     * Inversa de {@see self::toArray}: columnas de `template_blocks` a partir de un bloque
+     * guardado en un snapshot (los más antiguos no llevan todos los campos).
+     *
+     * @param  array<string, mixed>  $block
+     * @return array<string, mixed>
+     */
+    public static function columnsFromSnapshot(array $block, int $index = 0): array
+    {
+        $string = static fn (string $key, ?string $default): ?string => is_string($block[$key] ?? null) ? $block[$key] : $default;
+
+        return [
+            'title' => is_scalar($block['title'] ?? null) ? (string) $block['title'] : null,
+            'description' => $block['description'] ?? null,
+            'default_content' => $block['default_content'] ?? null,
+            'block_state' => $string('block_state', 'editable'),
+            'sort_order' => (int) ($block['sort_order'] ?? $index),
+            'block_type' => $string('block_type', 'content'),
+            'page_break_after' => (bool) ($block['page_break_after'] ?? false),
+            'theme_id' => $string('theme_id', null),
+            'apply_theme' => (bool) ($block['apply_theme'] ?? true),
+        ];
+    }
 }

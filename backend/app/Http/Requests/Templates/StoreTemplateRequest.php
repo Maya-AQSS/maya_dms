@@ -6,6 +6,7 @@ namespace App\Http\Requests\Templates;
 
 use App\DTOs\Templates\CreateTemplateDto;
 use App\Enums\TemplateVisibilityLevel;
+use App\Http\Requests\Concerns\ValidatesAssignableTheme;
 use App\Http\Requests\Templates\Concerns\ValidatesTemplateAcademicScope;
 use App\Models\Template;
 use App\Repositories\Contracts\TeamReadRepositoryInterface;
@@ -14,6 +15,7 @@ use Illuminate\Validation\Rule;
 
 class StoreTemplateRequest extends FormRequest
 {
+    use ValidatesAssignableTheme;
     use ValidatesTemplateAcademicScope;
 
     /**
@@ -99,7 +101,7 @@ class StoreTemplateRequest extends FormRequest
             'review_mode' => ['sometimes', 'string', 'in:sequential,parallel'],
             'document_review_mode' => ['sometimes', 'string', 'in:sequential,parallel'],
             'process_id' => ['required', 'uuid', 'exists:processes,id'],
-            'theme_id' => ['nullable', 'uuid', 'exists:themes,id'],
+            'theme_id' => ['nullable', 'bail', 'uuid', $this->assignableTheme()],
         ];
     }
 

@@ -7,9 +7,9 @@ namespace App\Services;
 use App\DTOs\TemplateBlocks\TemplateBlockPayloadDto;
 use App\DTOs\Templates\TemplateDto;
 use App\Enums\BlockType;
+use App\Enums\TemplateVisibilityLevel;
 use App\Events\TemplateStateChanged;
 use App\Models\Template;
-use App\Models\TemplateReviewer;
 use App\Repositories\Contracts\DocumentRepositoryInterface;
 use App\Repositories\Contracts\EntityVersionRepositoryInterface;
 use App\Repositories\Contracts\TemplateRepositoryInterface;
@@ -73,11 +73,8 @@ class TemplatePublishingService
     /**
      * Publica la plantilla con un snapshot y emite el evento de dominio TemplatePublished.
      *
-     * Si el actor es un revisor asignado en modo secuencial, verifica que todos los
-     * stages anteriores hayan aprobado antes de permitir la publicación. Esto garantiza
-     * que el endpoint /publish respeta el mismo orden de etapas que approveReview.
-     * Cuando el actor es el creador (publicación directa sin revisores), la validación
-     * se omite porque no existe ningún revisor con stage previo.
+     * Con validadores, solo se publica cuando todos han aprobado, sea quien sea el actor;
+     * sin validadores, el creador publica directamente, y solo si es personal.
      *
      * Devuelve TemplateDto; la presentación derivada se adjunta sobre el Model con
      * el callback `$beforeMap` antes de la conversión.
@@ -89,52 +86,31 @@ class TemplatePublishingService
         $published = $this->templateRepository->transaction(function () use ($templateId, $changelog, $actorId) {
             $template = $this->templateRepository->findOrFailForUpdate($templateId);
 
-            if (! in_array($template->status, ['draft', 'in_review'], true)) {
+            if (! in_array($template->status, ['draft', 'in_review', 'rejected'], true)) {
                 throw ValidationException::withMessages([
                     'status' => [__('validation.template_publish.state')],
                 ]);
             }
 
+            $this->assertSharedTemplateHasReviewers($templateId, $template->visibility_level);
+
+            // Fuera de revisión, los estados de los validadores son los del ciclo anterior.
+            $isValidated = $template->status === 'in_review'
+                ? $this->templateReviewerRepository->allReviewersApproved($templateId)
+                : $this->templateRepository->doesntHaveReviewers($templateId);
+            if (! $isValidated) {
+                throw ValidationException::withMessages([
+                    'reviewers' => [__('validation.template_publish.pending_reviewers')],
+                ]);
+            }
+
             $reviewer = $this->templateReviewerRepository->findReviewerForTemplate((string) $template->getKey(), $actorId);
 
-            $this->assertSequentialReviewerMayPublish($template, $reviewer);
-
             $this->templateReviewerRepository->loadRelationsForSnapshot($template);
-
-            if ($template->blocks->isEmpty()) {
-                throw ValidationException::withMessages([
-                    'blocks' => [__('validation.template_publish.min_blocks')],
-                ]);
-            }
-
-            $hasEditableBlock = $template->blocks->contains(
-                fn ($b) => in_array((string) $b->block_state, ['editable', 'modifiable'], true)
+            $this->assertBlocksArePublishable(
+                $template->blocks->map(fn ($b) => TemplateBlockPayloadDto::fromModel($b))->all(),
+                'validation.template_publish',
             );
-            if (! $hasEditableBlock) {
-                throw ValidationException::withMessages([
-                    'blocks' => [__('validation.template_publish.editable_block')],
-                ]);
-            }
-
-            $isEmptyContent = fn ($b) => is_null($b->default_content)
-                || (is_array($b->default_content) && count($b->default_content) === 0);
-            // Bloques estructurales sin cuerpo (hoja en blanco) exentos de "no vacío".
-            $requiresContent = fn ($b) => ! ($b->block_type instanceof BlockType)
-                || $b->block_type->requiresBodyContent();
-
-            $emptyEditableBlock = $template->blocks->first(
-                fn ($b) => in_array((string) $b->block_state, ['editable', 'modifiable'], true)
-                    && $isEmptyContent($b) && $requiresContent($b)
-            );
-
-            $emptyLockedBlock = $template->blocks->first(
-                fn ($b) => (string) $b->block_state === 'locked' && $isEmptyContent($b) && $requiresContent($b)
-            );
-            if ($emptyLockedBlock !== null) {
-                throw ValidationException::withMessages([
-                    'blocks' => [__('validation.template_publish.locked_not_empty')],
-                ]);
-            }
 
             $blocksSnapshot = $template->blocks
                 ->map(fn ($b) => TemplateBlockPayloadDto::fromModel($b)->toArray())
@@ -181,6 +157,7 @@ class TemplatePublishingService
                     'review_stages' => (int) $template->review_stages,
                     'review_mode' => (string) $template->review_mode,
                     'document_review_mode' => TemplateHeadSnapshot::resolveDocumentReviewMode($templateFields),
+                    'theme_id' => $template->theme_id !== null ? (string) $template->theme_id : null,
                     'status' => 'published',
                     'version' => $next,
                 ],
@@ -254,7 +231,7 @@ class TemplatePublishingService
                     body: 'Una plantilla que afecta a tus documentos "'.$updated->name.'" ha sido actualizada',
                     titleKey: 'notifications.template.version.affects_my_document.title',
                     bodyKey: 'notifications.template.version.affects_my_document.body',
-                    params: ['template_id' => (string) $updated->id, 'template_name' => $updated->name, 'version' => $next, 'document_id' => $ownerId],
+                    params: ['template_id' => (string) $updated->id, 'template_name' => $updated->name, 'version' => $next],
                     severity: 'medium',
                     metadata: ['template_id' => (string) $updated->id, 'version' => $next],
                 );
@@ -271,23 +248,58 @@ class TemplatePublishingService
     }
 
     /**
-     * En revisión secuencial, solo publica el revisor de la etapa pendiente activa.
+     * Una plantilla que ve alguien más que su autor tiene quien la valide y quien valide sus
+     * documentos. Puede ser el propio autor.
+     *
+     * @throws ValidationException
      */
-    private function assertSequentialReviewerMayPublish(Template $template, ?TemplateReviewer $reviewer): void
+    public function assertSharedTemplateHasReviewers(string $templateId, TemplateVisibilityLevel $visibility): void
     {
-        if ($reviewer === null || $template->review_mode !== 'sequential') {
+        if ($visibility === TemplateVisibilityLevel::Personal) {
             return;
         }
 
-        $minStage = $this->templateRepository->minPendingReviewStageForTemplate($template->id);
-        if ($minStage === null) {
-            return;
-        }
-
-        if ((int) $reviewer->stage !== $minStage) {
+        if ($this->templateRepository->doesntHaveReviewers($templateId)) {
             throw ValidationException::withMessages([
-                'stage' => [__('validation.template_review.sequential_order')],
+                'reviewers' => [__('validation.template_review.reviewers_required')],
             ]);
+        }
+
+        if ($this->templateRepository->doesntHaveDocumentReviewers($templateId)) {
+            throw ValidationException::withMessages([
+                'document_reviewers' => [__('validation.template_review.document_reviewers_required')],
+            ]);
+        }
+    }
+
+    /**
+     * Lo que debe cumplir el contenido para enviarse a validación o publicarse: es lo mismo
+     * por las dos vías.
+     *
+     * @param  list<TemplateBlockPayloadDto>  $blocks
+     * @param  string  $messages  Grupo de textos: `validation.template_review` o `validation.template_publish`.
+     *
+     * @throws ValidationException
+     */
+    public function assertBlocksArePublishable(array $blocks, string $messages): void
+    {
+        $hasEmpty = static fn (string $state): bool => array_any(
+            $blocks,
+            // Los estructurales sin cuerpo (hoja en blanco) pueden ir vacíos.
+            static fn (TemplateBlockPayloadDto $b): bool => (string) $b->blockState === $state
+                && ($b->defaultContent === null || $b->defaultContent === [])
+                && (! $b->blockType instanceof BlockType || $b->blockType->requiresBodyContent()),
+        );
+
+        $error = match (true) {
+            $blocks === [] => 'min_blocks',
+            ! array_any($blocks, static fn (TemplateBlockPayloadDto $b): bool => in_array((string) $b->blockState, ['editable', 'modifiable'], true)) => 'editable_block',
+            $hasEmpty('modifiable') => 'modifiable_not_empty',
+            $hasEmpty('locked') => 'locked_not_empty',
+            default => null,
+        };
+        if ($error !== null) {
+            throw ValidationException::withMessages(['blocks' => [__("{$messages}.{$error}")]]);
         }
     }
 }

@@ -101,6 +101,11 @@ class ThemeService implements ThemeServiceInterface
             throw new ConflictHttpException(__('theme.system_no_delete'));
         }
 
+        // Sin él, los documentos que lo usan perderían su aspecto, también los ya publicados.
+        if ($this->repository->isInUse($id)) {
+            throw new ConflictHttpException(__('theme.in_use'));
+        }
+
         $this->repository->delete($id);
     }
 

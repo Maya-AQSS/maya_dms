@@ -7,6 +7,7 @@ namespace Tests\Unit\Services;
 use App\DTOs\Documents\DocumentDto;
 use App\Models\Document;
 use App\Models\EntityVersion;
+use App\Models\Template;
 use App\Repositories\Contracts\AcademicHierarchyRepositoryInterface;
 use App\Repositories\Contracts\CommentRepositoryInterface;
 use App\Repositories\Contracts\DocumentBlockRepositoryInterface;
@@ -53,7 +54,8 @@ class DocumentServicePublishTest extends TestCase
         $doc->forceFill(['id' => 'doc-uuid']);
         $doc->setRelation('headVersion', $headEv);
 
-        $repo->shouldReceive('findOrFail')
+        $repo->shouldReceive('transaction')->andReturnUsing(static fn (callable $work): mixed => $work());
+        $repo->shouldReceive('findOrFailForUpdate')
             ->once()
             ->with('doc-uuid')
             ->andReturn($doc);
@@ -87,21 +89,18 @@ class DocumentServicePublishTest extends TestCase
         $doc = new Document;
         $doc->forceFill([
             'id' => 'doc-uuid',
-            'template_version_id' => null,
+            'template_version_id' => 'version-uuid',
             'template_id' => 'tpl-uuid',
         ]);
         $doc->setRelation('headVersion', $headEv);
 
-        $repo->shouldReceive('findOrFail')
+        $repo->shouldReceive('transaction')->andReturnUsing(static fn (callable $work): mixed => $work());
+        $repo->shouldReceive('findOrFailForUpdate')
             ->once()
             ->with('doc-uuid')
             ->andReturn($doc);
 
         $tplRepo = Mockery::mock(TemplateRepositoryInterface::class);
-        $tplRepo->shouldReceive('findForDocumentReviewCandidatesWithoutCatalogScope')
-            ->once()
-            ->with('tpl-uuid')
-            ->andReturn(null);
 
         $blockSvc = Mockery::mock(DocumentBlockService::class);
         $blockSvc->shouldReceive('assertMandatoryBlocksAreFilled')
@@ -113,7 +112,11 @@ class DocumentServicePublishTest extends TestCase
         $shareSvc = Mockery::mock(DocumentShareService::class);
         $stateSvc = Mockery::mock(DocumentStateService::class);
         $reviewSvc = Mockery::mock(DocumentReviewService::class);
+        $templateVersion = (new EntityVersion)->forceFill(['id' => 'version-uuid', 'snapshot_data' => ['reviewers' => ['document_reviewers' => []]]]);
         $entityVersionRepo = Mockery::mock(EntityVersionRepositoryInterface::class);
+        $entityVersionRepo->shouldReceive('findPublishedByIdForVersionable')->with('version-uuid', Template::class, 'tpl-uuid')->andReturn($templateVersion);
+        $entityVersionRepo->shouldReceive('findLatestPublishedForEntity')->with(Document::class, 'doc-uuid')->andReturn(null);
+        $entityVersionRepo->shouldReceive('findLatestPublishedForEntity')->with(Template::class, 'tpl-uuid')->andReturn($templateVersion);
 
         $blockRepo = Mockery::mock(DocumentBlockRepositoryInterface::class);
         $contextResolver = Mockery::mock(TemplateContextResolver::class);
@@ -140,8 +143,9 @@ class DocumentServicePublishTest extends TestCase
         $doc->forceFill(['id' => 'doc-uuid', 'current_version' => 1, 'submitted_at' => null, 'published_at' => null]);
         $doc->setRelation('headVersion', $headEv);
 
-        $repo->shouldReceive('findOrFail')
-            ->twice()
+        $repo->shouldReceive('transaction')->andReturnUsing(static fn (callable $work): mixed => $work());
+        $repo->shouldReceive('findOrFailForUpdate')
+            ->once()
             ->with('doc-uuid')
             ->andReturn($doc);
 
@@ -149,9 +153,6 @@ class DocumentServicePublishTest extends TestCase
             ->once()
             ->with('doc-uuid')
             ->andReturn(0);
-
-        $repo->shouldReceive('transaction')
-            ->andReturnUsing(fn ($cb) => $cb());
 
         // La relación headVersion ya está seteada en el modelo; la carga es no-op.
         $repo->shouldReceive('loadHeadVersion')

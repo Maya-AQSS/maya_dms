@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Concerns;
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Maya\Messaging\Events\BroadcastNotificationCreated;
 use Maya\Messaging\Publishers\NotificationPublisher;
@@ -24,7 +25,7 @@ trait NotifiesOwner
     /**
      * Publica una notificación de dominio (persistente + broadcast) para un
      * destinatario. El fallo de cualquiera de las dos vías se registra como
-     * warning sin interrumpir la transacción que la origina.
+     * warning sin interrumpir la operación que la origina.
      *
      * @param  array<string, mixed>  $params  Parámetros de interpolación i18n.
      * @param  array<string, mixed>  $metadata  Metadatos compartidos por persistencia y broadcast.
@@ -40,45 +41,58 @@ trait NotifiesOwner
         string $severity = 'info',
         array $metadata = [],
     ): void {
-        /** @var NotificationPublisher $publisher */
-        $publisher = $this->notificationPublisher;
+        $this->publishAfterCommit(
+            $recipientId,
+            $type,
+            title: $title,
+            body: $body,
+            titleKey: $titleKey,
+            bodyKey: $bodyKey,
+            params: $params,
+            severity: $severity,
+            metadata: $metadata,
+        );
 
-        try {
-            $publisher->send(
-                type: $type,
-                recipientId: $recipientId,
-                title: $title,
-                body: $body,
-                titleKey: $titleKey,
-                bodyKey: $bodyKey,
-                params: $params,
-                severity: $severity,
-                channels: ['app'],
-                metadata: $metadata,
-            );
-        } catch (\Throwable $e) {
-            Log::warning('notification.publish_failed', [
-                'error' => $e->getMessage(),
-                'type' => $type,
-                'recipient_id' => $recipientId,
-            ]);
-        }
+        DB::afterCommit(function () use ($recipientId, $type, $title, $body, $metadata): void {
+            try {
+                BroadcastNotificationCreated::dispatch(
+                    recipientId: $recipientId,
+                    app: MessagingConfig::appSlug(),
+                    type: $type,
+                    title: $title,
+                    body: $body,
+                    metadata: $metadata,
+                );
+            } catch (\Throwable $e) {
+                Log::warning('broadcast.dispatch_failed', [
+                    'error' => strtok($e->getMessage(), "\n"),
+                    'exception' => $e,
+                    'type' => $type,
+                    'recipient_id' => $recipientId,
+                ]);
+            }
+        });
+    }
 
-        try {
-            BroadcastNotificationCreated::dispatch(
-                recipientId: $recipientId,
-                app: MessagingConfig::appSlug(),
-                type: $type,
-                title: $title,
-                body: $body,
-                metadata: $metadata,
-            );
-        } catch (\Throwable $e) {
-            Log::warning('broadcast.dispatch_failed', [
-                'error' => $e->getMessage(),
-                'type' => $type,
-                'recipient_id' => $recipientId,
-            ]);
-        }
+    /**
+     * Publica la notificación persistente cuando se confirma la transacción en curso: no se
+     * avisa de algo que luego se deshace, ni queda abierta mientras responde el broker.
+     *
+     * @param  mixed  ...$message  Resto de argumentos con nombre de {@see NotificationPublisher::send()}.
+     */
+    private function publishAfterCommit(string $recipientId, string $type, mixed ...$message): void
+    {
+        DB::afterCommit(function () use ($recipientId, $type, $message): void {
+            try {
+                $this->notificationPublisher->send(...['type' => $type, 'recipientId' => $recipientId, 'channels' => ['app']] + $message);
+            } catch (\Throwable $e) {
+                Log::warning('notification.publish_failed', [
+                    'error' => strtok($e->getMessage(), "\n"),
+                    'exception' => $e,
+                    'type' => $type,
+                    'recipient_id' => $recipientId,
+                ]);
+            }
+        });
     }
 }

@@ -27,6 +27,11 @@ interface ProcessRepositoryInterface
     public function hasSubprocesses(string $processId): bool;
 
     /**
+     * Indica si el proceso es `$rootId` o cuelga de él, a cualquier nivel.
+     */
+    public function isInSubtreeOf(string $processId, string $rootId): bool;
+
+    /**
      * @return array{templates_count: int, documents_count: int, subprocess_count: int}
      */
     public function deletionCounts(string $processId): array;

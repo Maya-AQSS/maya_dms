@@ -57,7 +57,7 @@ return [
 
         'stack' => [
             'driver' => 'stack',
-            'channels' => explode(',', (string) env('LOG_STACK', 'single')),
+            'channels' => explode(',', (string) env('LOG_STACK', 'stderr')),
             'ignore_exceptions' => false,
         ],
 
@@ -139,8 +139,9 @@ return [
             'handler' => NullHandler::class,
         ],
 
+        // Adonde va todo si otro canal está mal configurado: un fichero del pod no lo lee nadie.
         'emergency' => [
-            'path' => storage_path('logs/laravel.log'),
+            'path' => 'php://stderr',
         ],
 
     ],

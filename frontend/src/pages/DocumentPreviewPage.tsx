@@ -279,7 +279,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
     (detail.owner_id === uid ||
       detail.created_by === uid ||
       detail.share_permission === 'edit' ||
-      hasPermission(DMS_PERMISSIONS.documentUpdate));
+      (detail.share_permission !== 'read' && hasPermission(DMS_PERMISSIONS.documentUpdate)));
   const canMutatePublished = canUpdate;
   const canReviewDocument = hasPermission(DMS_PERMISSIONS.documentReview);
   const isHistoricalSnapshot = versionSnapshot !== null;

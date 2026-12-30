@@ -212,7 +212,11 @@
     "noUsersFound": "No s'han trobat usuaris amb permís de revisió.",
     "removeTitle": "Eliminar {{name}}?",
     "removeFallbackName": "este validador",
-    "removeConfirmLabel": "Eliminar definitivament"
+    "removeConfirmLabel": "Eliminar definitivament",
+    "addSelf": "Afegir-me com a validador",
+    "missingTemplate": "Falta un validador de la plantilla: les plantilles compartides en necessiten almenys un, i pots ser tu.",
+    "missingDocument": "Falta un validador dels documents: les plantilles compartides en necessiten almenys un, i pots ser tu.",
+    "missingBoth": "Falten un validador de la plantilla i un altre dels documents: les plantilles compartides en necessiten almenys un de cada, i pots ser tu."
   },
   "index": {
     "autoTitle": "Índex automàtic",

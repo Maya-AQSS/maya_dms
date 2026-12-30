@@ -14,10 +14,8 @@ use Tests\Concerns\SeedsTemplatePublicationAnchor;
 use Tests\TestCase;
 
 /**
- * `TemplateRenderService::renderHtmlForVersion` debe renderizar el contenido
- * CONGELADO del snapshot (no el default_content vivo), manteniendo la estructura
- * de la plantilla viva. Bloques sin entrada en el snapshot caen a su
- * `default_content` de la plantilla actual, igual que hace DocumentRenderForVersionTest.
+ * Una versión publicada se renderiza solo con los bloques CONGELADOS en su snapshot,
+ * sin nada de la plantilla viva, igual que en DocumentRenderForVersionTest.
  */
 final class TemplateRenderForVersionTest extends TestCase
 {
@@ -38,7 +36,7 @@ final class TemplateRenderForVersionTest extends TestCase
         return ['type' => 'doc', 'content' => $this->bareNodes($text)];
     }
 
-    public function test_render_for_version_uses_snapshot_blocks_and_falls_back_to_default_content(): void
+    public function test_render_for_version_uses_only_the_blocks_of_its_snapshot(): void
     {
         $userId = (string) Str::uuid();
 
@@ -110,7 +108,7 @@ final class TemplateRenderForVersionTest extends TestCase
         $this->assertStringContainsString('FROZEN_SNAPSHOT_CONTENT', $html);
         // El default_content VIVO del bloque no debe aparecer (sobreescrito por snapshot).
         $this->assertStringNotContainsString('DEFAULT_FROZEN_LIVE', $html);
-        // Bloque ausente del snapshot → cae al default_content VIVO de la plantilla.
-        $this->assertStringContainsString('DEFAULT_NUEVO_LIVE', $html);
+        // Un bloque añadido después no es de esa versión.
+        $this->assertStringNotContainsString('DEFAULT_NUEVO_LIVE', $html);
     }
 }

@@ -227,7 +227,7 @@ stateDiagram-v2
     [*] --> Borrador : Crear desde plantilla (F-04.1)
 
     Borrador --> Borrador : Editar bloques (F-04.2)\nGuardar cambios (auto o manual)
-    Borrador --> EnRevision : Enviar a revisión\n[bloques obligatorios rellenos]\n[SoD: autor ≠ revisor]
+    Borrador --> EnRevision : Enviar a revisión\n[bloques obligatorios rellenos]
 
     note right of EnRevision
         Documento bloqueado para el autor.
@@ -262,7 +262,7 @@ stateDiagram-v2
 flowchart TD
     A([Autor envía a revisión]) --> B{¿N validadores configurados?}
 
-    B -- N = 0 --> C[Publicar directamente\nSnapshot + PDF Job]
+    B -- N = 0, plantilla personal --> C[Publicar directamente\nSnapshot + PDF Job]
     C --> Z([Documento Publicado])
 
     B -- N >= 1 --> D{¿Modo validación?}
@@ -410,7 +410,7 @@ flowchart LR
     subgraph Resultado
         I
         J[Jefe: no puede editar\nel documento — 403]
-        K[Profesor: autor para SoD\ncreator_id = profesor_id\nno puede rechazar asignación]
+        K[Profesor: autor del documento\ncreator_id = profesor_id\nno puede rechazar asignación]
     end
 
     I --> K

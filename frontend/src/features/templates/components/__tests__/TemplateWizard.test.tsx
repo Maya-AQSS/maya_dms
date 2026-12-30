@@ -6,6 +6,7 @@ import { TemplateWizard } from '../TemplateWizard';
 import {
   createTemplate,
   updateTemplate,
+  syncDocumentReviewers,
   syncTemplateValidators,
   submitTemplateForReview,
   publishTemplate,
@@ -359,6 +360,40 @@ describe('TemplateWizard Integration', () => {
       expect(screen.getAllByPlaceholderText(/Nombre de la plantilla/i)[0]).toBeTruthy(),
     );
   });
+
+  it('una compartida no pasa de «Usuarios» sin validadores, y el autor puede ponerse él', async () => {
+    (fetchMe as any).mockResolvedValue({
+      data: {
+        id: 'u1', email: null, name: 'Autora', locale: 'es',
+        permissions: ['template.show', 'template.assign-review', 'template.review', 'document.review', 'block.index', 'block.show'],
+      },
+    });
+    (fetchBlocks as any).mockResolvedValue({
+      data: [{ id: 'b1', template_id: 't1', title: 'B1', default_content: null, block_state: 'editable', sort_order: 0 }],
+    });
+    await renderWizard({ template: fullTemplate({ visibility_level: 'global' }) });
+    fireEvent.click(screen.getByRole('button', { name: /Bloques/ }));
+    await waitFor(() => {
+      expect(screen.getByText('B1')).toBeTruthy();
+      expect((screen.getByRole('button', { name: /Guardar y continuar →/ }) as HTMLButtonElement).disabled).toBe(false);
+    }, { timeout: 10000 });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar y continuar →/ }));
+    await waitFor(() => expect(screen.getByText('Validadores de la plantilla (0)')).toBeTruthy(), { timeout: 10000 });
+
+    fireEvent.click(screen.getByRole('button', { name: /Guardar y continuar →/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toMatch(/Faltan un validador de la plantilla y otro de los documentos.*puedes ser tú/);
+    fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
+
+    for (const list of ['Validadores de la plantilla', 'Validadores del documento']) {
+      fireEvent.click(screen.getByRole('button', { name: `Añadirme como validador: ${list}` }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: /Guardar y continuar →/ }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enviar a validar' })).toBeTruthy(), { timeout: 10000 });
+    expect(syncTemplateValidators).toHaveBeenCalledWith('t1', ['u1']);
+    expect(syncDocumentReviewers).toHaveBeenCalledWith('t1', ['u1']);
+  }, 15000);
 
   it('shows leave guard when dirty', async () => {
     await renderWizard();

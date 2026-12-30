@@ -88,6 +88,7 @@ function seedTemplateWithBlock(string $creatorId): array
         'changelog' => 'v1',
         'snapshot_data' => json_encode([
             'template' => ['id' => $templateId, 'visibility_level' => 'global', 'status' => 'published'],
+            'blocks' => [['id' => $blockId, 'title' => 'Bloque', 'block_state' => 'editable', 'sort_order' => 0]],
         ], JSON_THROW_ON_ERROR),
         'created_at' => now(),
         'updated_at' => now(),

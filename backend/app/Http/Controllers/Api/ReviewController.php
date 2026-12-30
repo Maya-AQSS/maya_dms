@@ -23,7 +23,8 @@ class ReviewController extends Controller
     ) {}
 
     /**
-     * Listar revisiones de un documento.
+     * Listar revisiones de un documento. Las de una copia de trabajo (con sus motivos de
+     * rechazo) solo las ve quien ve esa copia.
      */
     public function index(Request $request, string $documentId): AnonymousResourceCollection
     {
@@ -31,7 +32,9 @@ class ReviewController extends Controller
         $this->authorize('view', $document);
         $this->assertOptionalProcessContextMatches((string) $document->process_id);
 
-        $reviews = $this->documentService->listReviews($document->id);
+        $reviews = $request->user()->can('viewWorkingCopy', $document)
+            ? $this->documentService->listReviews($document->id)
+            : collect();
 
         return DocumentReviewResource::collection($reviews);
     }

@@ -7,6 +7,8 @@ namespace App\Console\Commands;
 use App\Models\DocumentBlock;
 use App\Models\TemplateBlock;
 use App\Support\MarkdownBlockRepair;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
 
@@ -18,15 +20,13 @@ use Illuminate\Database\Eloquent\Model;
  * Writes with saveQuietly() so it does NOT re-fire observers/audit events for
  * historical data. Use --dry-run first to review the impact.
  */
+#[Signature('blocks:repair-markdown
+    {--dry-run : Report what would change without writing}
+    {--include-codeblocks : Also convert codeBlocks whose text is prose-Markdown}
+    {--limit=0 : Max rows to scan per table (0 = all)}')]
+#[Description('Convierte markdown literal almacenado en bloques (TipTap) a nodos reales.')]
 final class RepairMarkdownBlocks extends Command
 {
-    protected $signature = 'blocks:repair-markdown
-        {--dry-run : Report what would change without writing}
-        {--include-codeblocks : Also convert codeBlocks whose text is prose-Markdown}
-        {--limit=0 : Max rows to scan per table (0 = all)}';
-
-    protected $description = 'Convierte markdown literal almacenado en bloques (TipTap) a nodos reales.';
-
     public function handle(): int
     {
         $dry = (bool) $this->option('dry-run');

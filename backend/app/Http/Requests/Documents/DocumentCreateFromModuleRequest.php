@@ -23,7 +23,12 @@ class DocumentCreateFromModuleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'module_id' => ['required', 'string'],
+            'module_id' => ['required', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
+                // Lo mismo que al crear un documento desde una plantilla.
+                if (! in_array($value, $this->user()->moduleIds, true)) {
+                    $fail('El módulo indicado no pertenece a tu contexto académico.');
+                }
+            }],
             'process_id' => ['required', 'uuid', 'exists:processes,id'],
             'template_version_id' => ['sometimes', 'nullable', 'uuid'],
             'delivery_deadline' => ['prohibited'],

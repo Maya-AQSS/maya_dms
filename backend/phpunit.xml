@@ -28,8 +28,6 @@
         <env name="APP_ENV" value="testing" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
-        <env name="BROADCAST_CONNECTION" value="null"/>
-        <env name="CACHE_STORE" value="array"/>
         <!-- DMS usa SQL específico de Postgres (GREATEST, json_extract) en repos.
              Los tests deben correr contra Postgres real, no SQLite. -->
         <env name="DB_CONNECTION" value="pgsql" force="true"/>
@@ -50,12 +48,28 @@
         <env name="DB_USERNAME" value="maya" force="true"/>
         <env name="DB_PASSWORD" value="secret" force="true"/>
         <env name="DB_URL" value="" force="true"/>
+        <!-- La suite no usa la cola, Reverb, los logs, RabbitMQ ni Redis del contenedor de desarrollo. Un
+             puerto cerrado falla al momento. También en <server>, que manda sobre <env> en env(). -->
+        <env name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <env name="BROADCAST_CONNECTION" value="null" force="true"/>
+        <env name="CACHE_STORE" value="array" force="true"/>
+        <env name="LOG_CHANNEL" value="null" force="true"/>
+        <env name="RABBITMQ_HOST" value="127.0.0.1" force="true"/>
+        <env name="RABBITMQ_PORT" value="1" force="true"/>
+        <env name="REDIS_HOST" value="127.0.0.1" force="true"/>
+        <env name="REDIS_PORT" value="1" force="true"/>
+        <server name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <server name="BROADCAST_CONNECTION" value="null" force="true"/>
+        <server name="CACHE_STORE" value="array" force="true"/>
+        <server name="LOG_CHANNEL" value="null" force="true"/>
+        <server name="RABBITMQ_HOST" value="127.0.0.1" force="true"/>
+        <server name="RABBITMQ_PORT" value="1" force="true"/>
+        <server name="REDIS_HOST" value="127.0.0.1" force="true"/>
+        <server name="REDIS_PORT" value="1" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
-        <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
-        <env name="LOG_CHANNEL" value="null" force="true"/>
     </php>
 </phpunit>

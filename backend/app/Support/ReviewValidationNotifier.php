@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use Closure;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Maya\Messaging\Publishers\NotificationPublisher;
 
@@ -39,14 +40,14 @@ final class ReviewValidationNotifier
                 continue;
             }
 
-            try {
-                $args = $buildArgs($recipientId);
-                $this->notificationPublisher->send(...$args);
-            } catch (\Throwable $e) {
-                $logContext = $row;
-                $logContext['error'] = $e->getMessage();
-                Log::warning('notification.publish_failed', $logContext);
-            }
+            // Tras confirmar la transacción, como en NotifiesOwner::publishAfterCommit().
+            DB::afterCommit(function () use ($row, $recipientId, $buildArgs): void {
+                try {
+                    $this->notificationPublisher->send(...$buildArgs($recipientId));
+                } catch (\Throwable $e) {
+                    Log::warning('notification.publish_failed', $row + ['error' => strtok($e->getMessage(), "\n"), 'exception' => $e]);
+                }
+            });
         }
     }
 }

@@ -9,10 +9,12 @@ use App\DTOs\Themes\CreateThemeDto;
 use App\DTOs\Themes\ThemeDto;
 use App\DTOs\Themes\ThemeResolvedDto;
 use App\DTOs\Themes\UpdateThemeDto;
+use App\Models\Template;
 use App\Models\Theme;
 use App\Repositories\Contracts\ThemeRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\LengthAwarePaginator as ConcretePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class ThemeRepository implements ThemeRepositoryInterface
@@ -102,16 +104,17 @@ class ThemeRepository implements ThemeRepositoryInterface
         if ($dto->name !== null) {
             $theme->name = $dto->name;
         }
-        if ($dto->description !== null) {
+        if ($dto->setDescription) {
             $theme->description = $dto->description;
         }
         // El estado NO se muta aquí: las transiciones pasan por
         // ThemeRepository::updateStatus() vía ThemeStateTransitions.
+        // Se puede enviar solo lo que cambia: lo demás se queda como estaba.
         if ($dto->palette !== null) {
-            $theme->palette = $dto->palette;
+            $theme->palette = array_replace((array) $theme->palette, $dto->palette);
         }
         if ($dto->typography !== null) {
-            $theme->typography = $dto->typography;
+            $theme->typography = array_replace((array) $theme->typography, $dto->typography);
         }
         if ($dto->layout !== null) {
             $theme->layout = $dto->layout;
@@ -119,9 +122,9 @@ class ThemeRepository implements ThemeRepositoryInterface
         if ($dto->accessibility !== null) {
             // El autor es inmutable (es el usuario creador): se preserva el
             // valor existente sea cual sea el que llegue en el payload.
-            $existingAuthor = ((array) $theme->accessibility)['author'] ?? 'CEEDCV';
-            $theme->accessibility = array_replace($dto->accessibility, [
-                'author' => $existingAuthor,
+            $existing = (array) $theme->accessibility;
+            $theme->accessibility = array_replace($existing, $dto->accessibility, [
+                'author' => $existing['author'] ?? 'CEEDCV',
             ]);
         }
         $theme->save();
@@ -141,7 +144,21 @@ class ThemeRepository implements ThemeRepositoryInterface
 
     public function delete(string $id): void
     {
-        Theme::query()->where('id', $id)->delete();
+        Theme::query()->find($id)?->delete(); // Por modelo: el observer deja constancia.
+    }
+
+    public function isInUse(string $id): bool
+    {
+        return DB::table('templates')->where('theme_id', $id)->whereNull('deleted_at')->exists()
+            || DB::table('template_blocks')->where('theme_id', $id)->whereNull('deleted_at')->exists()
+            // El tema está en `template.theme_id` o en el de cualquiera de sus bloques.
+            || DB::table('entity_versions')
+                ->join('templates', 'templates.id', '=', 'entity_versions.versionable_id')
+                ->whereNull('templates.deleted_at')
+                ->where('versionable_type', Template::class)
+                ->where('version_number', '>', 0)
+                ->whereRaw('snapshot_data::text LIKE ?', ['%'.$id.'%'])
+                ->exists();
     }
 
     public function clone(

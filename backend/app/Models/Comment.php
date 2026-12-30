@@ -6,6 +6,8 @@ namespace App\Models;
 
 use App\Support\DocumentHeadSnapshot;
 use App\Support\TemplateHeadSnapshot;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +18,17 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+#[Table(keyType: 'string', incrementing: false)]
+#[Fillable([
+    'commentable_type',
+    'commentable_id',
+    'commentable_version',
+    'blockable_type',
+    'blockable_id',
+    'parent_id',
+    'author_id',
+    'body',
+])]
 class Comment extends Model
 {
     use HasUuids, SoftDeletes;
@@ -45,17 +58,21 @@ class Comment extends Model
             }
 
             $userId = auth()->id();
-            $builder->where(function ($query) use ($userId) {
+            $headField = fn (string $field): string => DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', $field);
+            $builder->where(function ($query) use ($userId, $headField) {
                 $query->where('comments.author_id', $userId)
-                    ->orWhereExists(function ($subQuery) use ($userId) {
+                    ->orWhereExists(function ($subQuery) use ($userId, $headField) {
                         $subQuery->select(DB::raw(1))
                             ->from('documents')
                             ->join('entity_versions as document_head_ev', 'document_head_ev.id', '=', 'documents.head_entity_version_id')
                             ->whereColumn('documents.id', 'comments.commentable_id')
                             ->where('comments.commentable_type', Document::class)
-                            ->where(function ($docQuery) use ($userId) {
-                                $docQuery->whereRaw(DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'created_by').' = ?', [$userId])
-                                    ->orWhereRaw(DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'owner_id').' = ?', [$userId])
+                            ->where(function ($docQuery) use ($userId, $headField) {
+                                // Titular, como en DocumentPolicy::isTitular(): el autor solo cuenta si no hay otro.
+                                $docQuery->whereRaw(
+                                    "COALESCE(NULLIF({$headField('owner_id')}, ''), {$headField('created_by')}) = ?",
+                                    [$userId],
+                                )
                                     ->orWhereExists(function ($docShareQuery) use ($userId) {
                                         $docShareQuery->select(DB::raw(1))
                                             ->from('document_shares')
@@ -108,24 +125,9 @@ class Comment extends Model
         });
     }
 
-    protected $keyType = 'string';
-
-    public $incrementing = false;
-
     public const ALLOWED_COMMENTABLE_TYPES = [
         Document::class,
         Template::class,
-    ];
-
-    protected $fillable = [
-        'commentable_type',
-        'commentable_id',
-        'commentable_version',
-        'blockable_type',
-        'blockable_id',
-        'parent_id',
-        'author_id',
-        'body',
     ];
 
     protected function casts(): array

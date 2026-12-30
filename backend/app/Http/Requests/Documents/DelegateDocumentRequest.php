@@ -19,7 +19,7 @@ class DelegateDocumentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'new_owner_id' => ['required', 'string', 'uuid'],
+            'new_owner_id' => ['required', 'string', 'uuid', 'exists:users,id'],
         ];
     }
 }

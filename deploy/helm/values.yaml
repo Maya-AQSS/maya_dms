@@ -84,6 +84,10 @@ config:
   RABBITMQ_PORT: '5672'
   RABBITMQ_USER: maya_dms
   RABBITMQ_VHOST: /maya
+  # Con RabbitMQ colgado, cada petición que publica espera estos segundos varias veces. Sobran desde
+  # shared-messaging-laravel 0.24, que deja de intentarlo tras el primer fallo.
+  RABBITMQ_CONNECTION_TIMEOUT: '1'
+  RABBITMQ_RW_TIMEOUT: '1'
   REDIS_CACHE_DB: '5'
   REDIS_CLIENT: phpredis
   REDIS_DB: '4'
@@ -120,9 +124,9 @@ frontend:
     MAYA_PUBLIC_DASHBOARD_REVERB_PORT: '443'
     MAYA_PUBLIC_DASHBOARD_REVERB_SCHEME: https
     MAYA_PUBLIC_DASHBOARD_REVERB_APP_KEY: CHANGE-ME
-    MAYA_CSP: 'default-src ''self''; script-src ''self''; style-src ''self'' ''unsafe-inline''; img-src ''self'' data: blob:;
+    MAYA_CSP: 'default-src ''self''; script-src ''self''; style-src ''self'' ''unsafe-inline''; img-src ''self'' data: blob: https://api.dms.ceedcv;
       font-src ''self'' data:; connect-src ''self'' https://api.dms.ceedcv https://api.dashboard.ceedcv https://keycloak.ceedcv
-      wss://api.dms.ceedcv wss://api.dashboard.ceedcv; frame-src https://keycloak.ceedcv; frame-ancestors ''none''; base-uri ''self''; form-action
+      wss://api.dms.ceedcv wss://api.dashboard.ceedcv; frame-src blob: https://keycloak.ceedcv; frame-ancestors ''none''; base-uri ''self''; form-action
       ''self'''
     MAYA_PUBLIC_EDITOR_BACKEND: tiptap
 scheduler:

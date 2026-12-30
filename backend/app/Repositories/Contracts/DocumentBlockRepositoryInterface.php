@@ -24,11 +24,6 @@ interface DocumentBlockRepositoryInterface
     public function listByDocumentKeyedByTemplateBlock(string $documentId): Collection;
 
     /**
-     * @param  array<string, mixed>  $attributes
-     */
-    public function create(array $attributes): DocumentBlock;
-
-    /**
      * Inserta un bloque nuevo en un documento existente generando su UUID
      * (DocumentBlock no autogenera id). Usado por la reconciliación de versión.
      *
@@ -56,6 +51,15 @@ interface DocumentBlockRepositoryInterface
      * @return list<string>
      */
     public function findTemplateBlockIdsInUseByTemplate(string $templateId): array;
+
+    /**
+     * Los bloques guardados en el snapshot de una versión, como modelos sin persistir y con
+     * la misma clave que {@see findBlocksForDocumentWithRelations()}.
+     *
+     * @param  list<array<string, mixed>>  $blocks
+     * @return Collection<string, DocumentBlock>
+     */
+    public function blocksFromSnapshot(array $blocks): Collection;
 
     /**
      * Obtiene los bloques de un documento con sus relaciones.

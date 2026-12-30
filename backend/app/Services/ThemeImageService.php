@@ -6,17 +6,45 @@ namespace App\Services;
 
 use App\DTOs\Media\UploadedMediaDto;
 use App\Services\Contracts\ThemeImageServiceInterface;
+use App\Support\MediaType;
 use App\Support\Svg\ThemeSvgAllowedAttributes;
 use App\Support\Svg\ThemeSvgAllowedTags;
 use enshrined\svgSanitize\Sanitizer;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use League\Flysystem\FilesystemException;
+use Symfony\Component\HttpFoundation\IpUtils;
 
 class ThemeImageService extends MediaUploadService implements ThemeImageServiceInterface
 {
+    private const MAX_BYTES = 10 * 1024 * 1024;
+
+    /** Illustrator declara una decena de espacios de nombres. */
+    private const MAX_ENTITIES = 50;
+
+    private const RASTER = ['image/png', 'image/jpeg', 'image/webp'];
+
+    private const SPECIAL_IPV4 = [
+        '100.64.0.0/10', // CGNAT, usable como red de pods en K3s
+        '192.0.0.0/24', // protocolos
+        '192.0.2.0/24', '198.51.100.0/24', '203.0.113.0/24', // documentación
+        '192.88.99.0/24', // relés 6to4
+        '198.18.0.0/15', // pruebas de rendimiento
+        '224.0.0.0/4', // multicast
+    ];
+
+    /** Las únicas IPv6 de Internet: fuera quedan NAT64, mapeadas, locales y multicast. */
+    private const GLOBAL_IPV6 = '2000::/3';
+
+    private const SPECIAL_IPV6 = [
+        '2001::/23', // protocolos, con Teredo
+        '2001:db8::/32', '3fff::/20', // documentación
+        '2002::/16', // 6to4
+    ];
+
     protected function scopePrefix(): string
     {
         return 'themes';
@@ -26,32 +54,16 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
     // el FormRequest + content-type en la ingesta remota).
 
     /**
-     * DMS-B10b: los SVG se sanean con un allowlist (enshrined/svg-sanitize) en
-     * {@see sanitizeContent} y se persiste la versión limpia — en lugar del
-     * blocklist anterior, que era frágil ante vectores no enumerados. Aquí solo
-     * detectamos que el XML del SVG sea parseable (sanitize() falla en XML roto).
-     * PNG/JPEG/WEBP pasan sin inspección (magic bytes ya validados por el FormRequest).
-     * El MediaController además sirve cualquier SVG como attachment con CSP estricta.
-     */
-    protected function looksLikeSvg(string $content): bool
-    {
-        $head = ltrim(substr($content, 0, 512));
-
-        return $head !== ''
-            && (str_starts_with($head, '<?xml')
-                || stripos($head, '<svg') !== false);
-    }
-
-    /**
-     * Saneado allowlist del SVG: elimina scripts, handlers de eventos,
-     * referencias remotas y cualquier elemento/atributo fuera de la allowlist.
-     * Devuelve el SVG limpio (lo que se persiste). Rechaza solo XML no parseable.
+     * Devuelve lo que se persiste. Un PNG, JPEG o WebP reconocido por su contenido
+     * pasa tal cual; todo lo demás se trata como SVG y sale del saneador allowlist
+     * (enshrined/svg-sanitize), que elimina scripts, manejadores de eventos y
+     * referencias remotas, y rechaza lo que no sea un SVG.
      *
      * @throws ValidationException
      */
     protected function sanitizeContent(string $content): string
     {
-        if (! $this->looksLikeSvg($content)) {
+        if (in_array(MediaType::detect($content), self::RASTER, true)) {
             return $content;
         }
 
@@ -63,14 +75,57 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
         $sanitizer->setAllowedTags(new ThemeSvgAllowedTags);
         $sanitizer->setAllowedAttrs(new ThemeSvgAllowedAttributes);
 
-        $clean = $sanitizer->sanitize($content);
+        $clean = $sanitizer->sanitize($this->expandNamespaceEntities($content));
         if ($clean === false || trim($clean) === '') {
             throw ValidationException::withMessages([
-                'file' => __('validation.theme_image.svg_unsafe'),
+                'file' => stripos($content, '<svg') !== false
+                    ? __('validation.theme_image.svg_unsafe')
+                    : __('validation.theme_image.not_image'),
             ]);
         }
 
         return $clean;
+    }
+
+    /**
+     * Illustrator declara sus espacios de nombres como entidades del DOCTYPE y el
+     * saneador rechaza cualquier entidad. Se sustituyen aquí solo las `ns_*` cuyo
+     * valor es una URL http(s) sin comillas ni marcado: el saneador ve después el
+     * valor ya expandido y el resto de entidades se siguen rechazando.
+     *
+     * @throws ValidationException
+     */
+    private function expandNamespaceEntities(string $svg): string
+    {
+        if (preg_match('/<!DOCTYPE[^\[>]*\[(.*?)\]\s*>/s', $svg, $dtd) !== 1) {
+            return $svg;
+        }
+        if (substr_count($dtd[1], '<!ENTITY') > self::MAX_ENTITIES) {
+            throw ValidationException::withMessages(['file' => __('validation.theme_image.svg_unsafe')]);
+        }
+
+        preg_match_all(
+            '/<!ENTITY\s+(ns_[A-Za-z0-9_]+)\s+(["\'])(https?:\/\/[^"\'<>&%\s]*)\2\s*>/',
+            $dtd[1],
+            $entities,
+            PREG_SET_ORDER,
+        );
+
+        $replacements = [];
+        foreach ($entities as [, $name, , $value]) {
+            $replacements["&{$name};"] = $value;
+        }
+
+        // El tamaño se calcula antes de expandir: unos cientos de KB pueden dar cientos de MB.
+        $expandedBytes = strlen($svg);
+        foreach ($replacements as $reference => $value) {
+            $expandedBytes += substr_count($svg, $reference) * (strlen($value) - strlen($reference));
+        }
+        if ($expandedBytes > self::MAX_BYTES) {
+            throw ValidationException::withMessages(['file' => __('validation.theme_image.too_large')]);
+        }
+
+        return strtr($svg, $replacements);
     }
 
     /**
@@ -127,11 +182,9 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
         // CURLOPT_RESOLVE. Si Http no usa curl (entornos de test con fake), la
         // opción se ignora silenciosamente — el fallback es la validación previa.
         $pinnedIp = $ips[0];
-        // Si la IP es IPv6, envolverla en corchetes para la cabecera Host implícita.
-        $resolveEntries = [
-            sprintf('%s:443:%s', $host, $pinnedIp),
-            sprintf('%s:80:%s', $host, $pinnedIp),
-        ];
+        // La entrada lleva el puerto real: cURL ignora las de otro puerto y volvería a resolver.
+        $port = $parsed['port'] ?? ($scheme === 'https' ? 443 : 80);
+        $resolveEntries = [sprintf('%s:%d:%s', $host, $port, $pinnedIp)];
 
         // Descargar con timeout corto y SIN seguir redirects: un 30x podría apuntar
         // a un host privado tras pasar la validación inicial.
@@ -152,6 +205,8 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Exception $e) {
+            Log::warning('theme_image.download_failed', ['theme_id' => $themeId, 'host' => $host, 'exception' => $e]);
+
             throw ValidationException::withMessages(['url' => __('validation.theme_image.download_failed')]);
         }
 
@@ -161,24 +216,24 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
             throw ValidationException::withMessages(['url' => __('validation.theme_image.not_image')]);
         }
 
-        // Validar tamaño (≤10MB).
-        $body = $response->body();
-        if (strlen($body) > 10 * 1024 * 1024) {
+        // Guzzle guarda en disco lo que pasa de 2 MB: el tamaño se mira antes de traerlo a memoria.
+        if ($response->toPsrResponse()->getBody()->getSize() > self::MAX_BYTES) {
             throw ValidationException::withMessages(['url' => __('validation.theme_image.too_large')]);
         }
 
-        // Sanea contenido SVG con el allowlist y persiste la versión limpia (las
-        // imágenes raster pasan sin tocar). DMS-B10b: cubre también la ingesta remota.
-        $body = $this->sanitizeContent($body);
+        $body = $this->sanitizeContent($response->body());
 
         // Almacenar. Con `throw => true` en el disco, un fallo de IO en NFS sale
         // como FilesystemException; lo traducimos a ValidationException para no
-        // filtrar el path interno en la respuesta de error.
+        // filtrar el path interno en la respuesta de error, y lo registramos porque
+        // Laravel no registra los errores de validación.
         $uuid = (string) Str::uuid();
         $path = "themes/{$themeId}/{$uuid}";
         try {
             Storage::disk('media')->put($path, $body);
         } catch (FilesystemException $e) {
+            report($e);
+
             throw ValidationException::withMessages(['url' => __('validation.theme_image.storage_failed')]);
         }
 
@@ -245,12 +300,8 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
     }
 
     /**
-     * Una IP es "pública" si:
-     *  - es una IP válida,
-     *  - no está en rangos privados / reservados (RFC1918, loopback, link-local,
-     *    multicast, ULA fc00::/7, IPv6 link-local, ::1, ::, 0.0.0.0, etc.),
-     *  - no está en CGNAT 100.64.0.0/10 (RFC6598 — usable como pod CIDR en K3s),
-     *  - y no es uno de los catch-all peligrosos.
+     * Pública es la que no es privada ni reservada, tampoco para lo que filter_var da por bueno:
+     * los rangos especiales y las IPv6 que llevan dentro una IPv4 (NAT64, 6to4, Teredo, mapeadas).
      */
     private function isPublicIp(string $ip): bool
     {
@@ -258,44 +309,8 @@ class ThemeImageService extends MediaUploadService implements ThemeImageServiceI
             return false;
         }
 
-        $blocked = ['0.0.0.0', '::', '::1'];
-        if (in_array($ip, $blocked, true)) {
-            return false;
-        }
-
-        // IPv4-mapped IPv6 (::ffff:127.0.0.1) — extraer la parte v4 y revalidar.
-        if (str_starts_with($ip, '::ffff:')) {
-            $v4 = substr($ip, 7);
-            if (filter_var($v4, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                return false;
-            }
-
-            return $this->isPublicIpv4($v4);
-        }
-
-        // IPv4: aplicar también el corte CGNAT (RFC6598 100.64.0.0/10) que
-        // FILTER_FLAG_NO_PRIV_RANGE no cubre.
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
-            return $this->isPublicIpv4($ip);
-        }
-
-        return true;
-    }
-
-    /**
-     * Comprobaciones extra IPv4 que filter_var no cubre (CGNAT RFC6598).
-     */
-    private function isPublicIpv4(string $ip): bool
-    {
-        $long = ip2long($ip);
-        if ($long === false) {
-            return false;
-        }
-        // 100.64.0.0/10 — Shared Address Space (CGNAT).
-        if (($long & 0xFFC00000) === (ip2long('100.64.0.0') & 0xFFC00000)) {
-            return false;
-        }
-
-        return true;
+        return str_contains($ip, ':')
+            ? IpUtils::checkIp($ip, self::GLOBAL_IPV6) && ! IpUtils::checkIp($ip, self::SPECIAL_IPV6)
+            : ! IpUtils::checkIp($ip, self::SPECIAL_IPV4);
     }
 }

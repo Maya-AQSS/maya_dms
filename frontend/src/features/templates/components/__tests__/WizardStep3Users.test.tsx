@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import i18n from '../../../../i18n';
 import { WizardStep3Users } from '../WizardStep3Users';
@@ -172,6 +172,55 @@ describe('WizardStep3Users', () => {
     expect(defaultProps.onValidatorsChange).toHaveBeenCalledWith([
       { userId: 'u2', name: 'User 2', role: 'Staff' }
     ]);
+  });
+
+  describe('añadirse a uno mismo', () => {
+    const asAuthor = (permissions: string[]) =>
+      vi.mocked(fetchMe).mockResolvedValue({
+        data: { id: 'usr_step3', email: null, name: 'Autora', permissions, locale: 'es' },
+      });
+    const labels = () =>
+      screen.queryAllByRole('button', { name: /Añadirme como validador/ }).map((b) => b.getAttribute('aria-label'));
+
+    it('se ofrece en una compartida sin validadores, en cada lista', async () => {
+      asAuthor(['template.show', 'template.assign-review', 'template.review', 'document.review']);
+      await renderWithProfile(<WizardStep3Users {...defaultProps} visibilityLevel="global" validators={[]} />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Añadirme como validador: Validadores de la plantilla' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Añadirme como validador: Validadores del documento' }));
+
+      const self = [expect.objectContaining({ userId: 'usr_step3', name: 'Autora' })];
+      expect(defaultProps.onValidatorsChange).toHaveBeenCalledWith(self);
+      expect(defaultProps.onDocumentValidatorsChange).toHaveBeenCalledWith(self);
+    });
+
+    it('solo mientras la lista está vacía', async () => {
+      asAuthor(['template.show', 'template.assign-review', 'template.review', 'document.review']);
+      await renderWithProfile(<WizardStep3Users {...defaultProps} visibilityLevel="global" />);
+
+      expect(labels()).toEqual(['Añadirme como validador: Validadores del documento']);
+    });
+
+    it.each([
+      ['template.review', 'Validadores de la plantilla'],
+      ['document.review', 'Validadores del documento'],
+    ])('con solo %s, en «%s»', async (permission, list) => {
+      asAuthor(['template.show', 'template.assign-review', permission]);
+      await renderWithProfile(<WizardStep3Users {...defaultProps} visibilityLevel="global" validators={[]} />);
+
+      expect(labels()).toEqual([`Añadirme como validador: ${list}`]);
+    });
+
+    it('no en una personal, que no los necesita, ni sin permiso para asignarlos', async () => {
+      asAuthor(['template.show', 'template.assign-review', 'template.review', 'document.review']);
+      await renderWithProfile(<WizardStep3Users {...defaultProps} visibilityLevel="personal" validators={[]} />);
+      expect(labels()).toEqual([]);
+      cleanup();
+
+      asAuthor(['template.show', 'template.review', 'document.review']);
+      await renderWithProfile(<WizardStep3Users {...defaultProps} visibilityLevel="global" validators={[]} />);
+      expect(labels()).toEqual([]);
+    });
   });
 
   it('no excluye al creador: la búsqueda de candidatos no envía exclude_user_id', async () => {

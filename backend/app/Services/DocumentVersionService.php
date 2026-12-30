@@ -83,12 +83,8 @@ class DocumentVersionService
                 createdAt: $version->created_at?->toIso8601String(),
             );
         } catch (ModelNotFoundException) {
-            $entityVersion = $this->entityVersionRepository->findOrFail($versionId);
-
-            if ((string) $entityVersion->versionable_type !== Document::class
-                || (string) $entityVersion->versionable_id !== $documentId) {
-                throw new ModelNotFoundException;
-            }
+            $entityVersion = $this->entityVersionRepository->findPublishedByIdForVersionable($versionId, Document::class, $documentId)
+                ?? throw new ModelNotFoundException;
             $snapshotData = is_array($entityVersion->snapshot_data) ? $entityVersion->snapshot_data : [];
             $documentMeta = isset($snapshotData['document']) && is_array($snapshotData['document'])
                 ? $snapshotData['document']
@@ -126,7 +122,7 @@ class DocumentVersionService
     {
         $this->documentRepository->findOrFail($documentId);
 
-        $entityVersions = $this->entityVersionRepository->listPublishedForEntityOrdered(
+        $entityVersions = $this->entityVersionRepository->listPublishedWithoutBlocks(
             Document::class,
             $documentId,
         )->map(function ($v): DocumentVersionSummaryDto {

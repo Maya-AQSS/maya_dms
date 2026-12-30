@@ -10,6 +10,7 @@ use App\Models\JwtUser;
 use App\Models\Template;
 use App\Repositories\Contracts\TeamReadRepositoryInterface;
 use App\Repositories\Contracts\TemplateRepositoryInterface;
+use App\Rules\HttpsIframes;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Http\FormRequest;
@@ -105,7 +106,7 @@ class StoreDocumentRequest extends FormRequest
             ],
             // Paso de migración del wizard: contenido a precargar por template_block_id.
             'migrated_blocks' => ['sometimes', 'nullable', 'array'],
-            'migrated_blocks.*' => ['array'],
+            'migrated_blocks.*' => ['array', new HttpsIframes(isExistingContent: true)],
         ];
     }
 

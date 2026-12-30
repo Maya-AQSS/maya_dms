@@ -6,6 +6,7 @@ namespace App\Http\Requests\Templates;
 
 use App\DTOs\Templates\UpdateTemplateDto;
 use App\Enums\TemplateVisibilityLevel;
+use App\Http\Requests\Concerns\ValidatesAssignableTheme;
 use App\Http\Requests\Templates\Concerns\ResolvesTemplateForAuthorization;
 use App\Http\Requests\Templates\Concerns\ValidatesTemplateAcademicScope;
 use App\Repositories\Contracts\TeamReadRepositoryInterface;
@@ -17,6 +18,7 @@ use Illuminate\Validation\Validator;
 class UpdateTemplateRequest extends FormRequest
 {
     use ResolvesTemplateForAuthorization;
+    use ValidatesAssignableTheme;
     use ValidatesTemplateAcademicScope;
 
     /**
@@ -103,8 +105,8 @@ class UpdateTemplateRequest extends FormRequest
             'review_stages' => ['sometimes', 'integer', 'min:0'],
             'review_mode' => ['sometimes', 'string', 'in:sequential,parallel'],
             'document_review_mode' => ['sometimes', 'string', 'in:sequential,parallel'],
-            'theme_id' => ['sometimes', 'nullable', 'uuid', 'exists:themes,id'],
-            'created_by' => ['sometimes', 'string', 'uuid'],
+            'theme_id' => ['sometimes', 'nullable', 'bail', 'uuid', $this->assignableTheme($this->resolveTemplate()->theme_id)],
+            'created_by' => ['sometimes', 'string', 'uuid', 'exists:users,id'],
         ];
     }
 
@@ -114,6 +116,8 @@ class UpdateTemplateRequest extends FormRequest
             if ($v->errors()->isNotEmpty()) {
                 return;
             }
+
+            $this->validateResultingScope($v);
 
             $template = $this->resolveTemplate();
             $templateDeadline = $this->has('delivery_deadline')
@@ -175,6 +179,45 @@ class UpdateTemplateRequest extends FormRequest
             createdBy: $this->input('created_by'),
             setCreatedBy: $this->has('created_by'),
         );
+    }
+
+    /**
+     * Las reglas miran cada campo enviado, pero cambiar solo la visibilidad también cambia a quién
+     * llega la plantilla: se comprueba el ámbito con el que quedaría.
+     */
+    private function validateResultingScope(Validator $validator): void
+    {
+        $level = TemplateVisibilityLevel::tryFrom($this->effectiveVisibilityLevel());
+        $field = match ($level) {
+            TemplateVisibilityLevel::StudyType => 'study_type_id',
+            TemplateVisibilityLevel::Study => 'study_id',
+            TemplateVisibilityLevel::Module => 'module_id',
+            TemplateVisibilityLevel::Team => 'team_id',
+            default => null,
+        };
+        if ($field === null || ! $this->hasAny(['visibility_level', $field])) {
+            return;
+        }
+
+        $template = $this->resolveTemplate();
+        $current = $template->{$field};
+        $resulting = $this->has($field) ? $this->input($field) : $current;
+        if ($level === $template->visibility_level && $resulting === $current && $current !== null) {
+            return;
+        }
+
+        $user = $this->user();
+        $error = match (true) {
+            $resulting === null || $resulting === '' => __('validation.required', ['attribute' => str_replace('_', ' ', $field)]),
+            $field === 'study_type_id' && ! in_array($resulting, $user->studyTypeIds, true) => 'El tipo de estudio indicado no pertenece a tu contexto académico.',
+            $field === 'study_id' && ! in_array($resulting, $user->studyIds, true) => 'El estudio indicado no pertenece a tu contexto académico.',
+            $field === 'module_id' && ! in_array($resulting, $user->moduleIds, true) => 'El módulo indicado no pertenece a tu contexto académico.',
+            $field === 'team_id' && ! app(TeamReadRepositoryInterface::class)->isMember($resulting, (string) $user->getAuthIdentifier()) => 'No eres miembro del equipo indicado.',
+            default => null,
+        };
+        if ($error !== null) {
+            $validator->errors()->add($field, $error);
+        }
     }
 
     private function effectiveVisibilityLevel(): string

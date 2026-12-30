@@ -12,7 +12,9 @@ use App\Models\Concerns\HasPresentationAttributes;
 use App\Observers\TemplateObserver;
 use App\Policies\TemplatePolicy;
 use App\Support\TemplateHeadSnapshot;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
@@ -27,6 +31,12 @@ use Illuminate\Support\Facades\DB;
  * Ancla en proceso; metadatos de nombre, visibilidad, revisión, etc. en la versión cabezal ({@see EntityVersion}, número 0).
  */
 #[ObservedBy(TemplateObserver::class)]
+#[Table(keyType: 'string', incrementing: false)]
+#[Fillable([
+    'process_id',
+    'head_entity_version_id',
+    'theme_id',
+])]
 class Template extends Model
 {
     use HasAcademicOverlapScope, HasCommentingStatus, HasEntityVersionHead, HasPresentationAttributes, HasUuids, SoftDeletes;
@@ -166,84 +176,62 @@ class Template extends Model
 
     /**
      * Docente: niveles compartidos (no incluye plantillas personales ajenas).
+     *
+     * Aunque el cabezal esté en borrador (nueva versión en curso), el usuario ve la última
+     * versión publicada (overlay en TemplateController::show; el listado muestra HEAD con
+     * status='draft' que el frontend interpreta como "sólo lectura publicada").
      */
     private static function scopeSharedTemplatesForTeacher(Builder $shared, string $userId): void
     {
-        // Plantillas con al menos un snapshot publicado son visibles para no creadores/no revisores.
-        // Aunque el cabezal esté en borrador (nueva versión en curso), el usuario ve la última
-        // versión publicada (overlay en TemplateController::show; el listado muestra HEAD con
-        // status='draft' que el frontend interpreta como "sólo lectura publicada").
-        $shared->whereExists(function ($sub) {
-            $sub->select(DB::raw(1))
-                ->from('entity_versions as pub_snap')
-                ->whereColumn('pub_snap.versionable_id', 'templates.id')
-                ->where('pub_snap.versionable_type', self::class)
-                ->where('pub_snap.version_number', '>', 0)
-                ->where('pub_snap.status', 'published');
-        });
+        $published = fn (string $field): string => TemplateHeadSnapshot::jsonTemplateFieldExpression('pub_tpl', $field);
+        $sharedWith = "WHEN 'global' THEN true";
+        $bindings = [];
+        foreach ([
+            TemplateVisibilityLevel::StudyType->value => ['user_study_types', 'study_type_id'],
+            TemplateVisibilityLevel::Study->value => ['user_studies', 'study_id'],
+            TemplateVisibilityLevel::Module->value => ['user_course_modules', 'module_id'],
+            TemplateVisibilityLevel::Team->value => ['team_members', 'team_id'],
+        ] as $level => [$memberships, $scope]) {
+            $sharedWith .= " WHEN '{$level}' THEN EXISTS (SELECT 1 FROM {$memberships} m WHERE m.user_id = ? AND m.{$scope} = {$published($scope)})";
+            $bindings[] = $userId;
+        }
 
-        $shared->where(function (Builder $docente) use ($userId) {
-            $docente->where('template_head_ev.snapshot_data->template->visibility_level', TemplateVisibilityLevel::Global->value);
-
-            $docente->orWhere(function (Builder $st) use ($userId) {
-                $st->where('template_head_ev.snapshot_data->template->visibility_level', TemplateVisibilityLevel::StudyType->value)
-                    ->whereExists(function ($sub) use ($userId) {
-                        $sub->select(DB::raw(1))
-                            ->from('user_study_types')
-                            ->where('user_study_types.user_id', $userId)
-                            ->whereRaw(
-                                'user_study_types.study_type_id = '.TemplateHeadSnapshot::jsonTemplateFieldExpression('template_head_ev', 'study_type_id')
-                            );
-                    });
-            });
-
-            $docente->orWhere(function (Builder $s) use ($userId) {
-                $s->where('template_head_ev.snapshot_data->template->visibility_level', TemplateVisibilityLevel::Study->value)
-                    ->whereExists(function ($sub) use ($userId) {
-                        $sub->select(DB::raw(1))
-                            ->from('user_studies')
-                            ->where('user_studies.user_id', $userId)
-                            ->whereRaw(
-                                'user_studies.study_id = '.TemplateHeadSnapshot::jsonTemplateFieldExpression('template_head_ev', 'study_id')
-                            );
-                    });
-            });
-
-            $docente->orWhere(function (Builder $m) use ($userId) {
-                $m->where('template_head_ev.snapshot_data->template->visibility_level', TemplateVisibilityLevel::Module->value)
-                    ->whereExists(function ($sub) use ($userId) {
-                        $sub->select(DB::raw(1))
-                            ->from('user_course_modules')
-                            ->where('user_course_modules.user_id', $userId)
-                            ->whereRaw(
-                                'user_course_modules.module_id = '.TemplateHeadSnapshot::jsonTemplateFieldExpression('template_head_ev', 'module_id')
-                            );
-                    });
-            });
-
-            $docente->orWhere(function (Builder $gr) use ($userId) {
-                $gr->where('template_head_ev.snapshot_data->template->visibility_level', TemplateVisibilityLevel::Team->value)
-                    ->whereExists(function ($sub) use ($userId) {
-                        $sub->select(DB::raw(1))
-                            ->from('team_members')
-                            ->whereRaw(
-                                'team_members.team_id = '.TemplateHeadSnapshot::jsonTemplateFieldUuidExpression('template_head_ev', 'team_id')
-                            )
-                            ->where('team_members.user_id', $userId);
-                    });
-            });
-        });
+        // CASE lee la visibilidad una sola vez: el snapshot lleva dentro todos los bloques.
+        $shared->whereExists(fn (QueryBuilder $sub) => self::fromLatestPublishedVersion($sub, 'templates.id')
+            ->whereRaw("CASE {$published('visibility_level')} {$sharedWith} ELSE false END", $bindings));
     }
 
-    protected $keyType = 'string';
+    /**
+     * La plantilla, publicada para más gente que su autor.
+     */
+    public static function whereShared(Builder $query, string $templateIdColumn): void
+    {
+        $shared = array_filter(TemplateVisibilityLevel::cases(), fn (TemplateVisibilityLevel $level): bool => $level !== TemplateVisibilityLevel::Personal);
 
-    public $incrementing = false;
+        $query->whereExists(fn (QueryBuilder $sub) => self::fromLatestPublishedVersion($sub, $templateIdColumn)
+            ->whereIn(DB::raw(TemplateHeadSnapshot::jsonTemplateFieldExpression('pub_tpl', 'visibility_level')), $shared));
+    }
 
-    protected $fillable = [
-        'process_id',
-        'head_entity_version_id',
-        'theme_id',
-    ];
+    /**
+     * La última versión publicada (alias {@code pub_tpl}) decide quién ve la plantilla y los
+     * documentos hechos con ella, y no la copia de trabajo: un cambio cuenta cuando se publica.
+     * Si a la versión le falta ese dato, no se comparte.
+     */
+    private static function fromLatestPublishedVersion(QueryBuilder $sub, string $templateIdColumn): QueryBuilder
+    {
+        return $sub->select(DB::raw(1))
+            ->from('entity_versions as pub_tpl')
+            ->whereColumn('pub_tpl.versionable_id', $templateIdColumn)
+            ->where('pub_tpl.versionable_type', self::class)
+            ->where('pub_tpl.version_number', '>', 0)
+            ->where('pub_tpl.status', 'published')
+            ->whereNotExists(fn (QueryBuilder $newer) => $newer->select(DB::raw(1))
+                ->from('entity_versions as newer_tpl')
+                ->whereColumn('newer_tpl.versionable_id', 'pub_tpl.versionable_id')
+                ->where('newer_tpl.versionable_type', self::class)
+                ->where('newer_tpl.status', 'published')
+                ->whereColumn('newer_tpl.version_number', '>', 'pub_tpl.version_number'));
+    }
 
     public function getAttribute($key): mixed
     {
@@ -285,10 +273,14 @@ class Template extends Model
     /**
      * Número de la última publicación en {@see EntityVersion} (changelog y autores de esa fila en la misma tabla).
      *
-     * @param  mixed  $value  Ignorado (la columna ya no existe).
+     * @param  mixed  $value  El de {@see self::versionColumn()}, si la consulta lo traía.
      */
     public function getVersionAttribute(mixed $value): int
     {
+        if ($value !== null) {
+            return (int) $value;
+        }
+
         $max = EntityVersion::query()
             ->where('versionable_type', self::class)
             ->where('versionable_id', $this->getKey())
@@ -296,6 +288,17 @@ class Template extends Model
             ->max('version_number');
 
         return $max !== null ? (int) $max : 1;
+    }
+
+    /**
+     * Para los listados: evita la consulta por plantilla de {@see self::getVersionAttribute()}.
+     *
+     * @return Expression<string>
+     */
+    public static function versionColumn(): Expression
+    {
+        return DB::raw("COALESCE((SELECT MAX(ev.version_number) FROM entity_versions ev
+            WHERE ev.versionable_type = '".self::class."' AND ev.versionable_id = templates.id AND ev.status = 'published'), 1) AS version");
     }
 
     protected function casts(): array

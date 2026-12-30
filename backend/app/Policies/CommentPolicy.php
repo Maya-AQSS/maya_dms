@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Comentarios en bloques de plantilla o documento (y versiones vía commentable_version).
  *
- * - `comment-block.create`: crear; creador/titular, colaborador share `edit`, o revisor en `in_review`.
+ * - `comment-block.create`: crear; creador de la plantilla o titular del documento, colaborador share `edit`, o revisor en `in_review`.
  * - `comment-block.delete`: eliminar; mismo contexto (propio comentario u otros si eres creador/revisor).
  * - `update`: solo el autor del comentario (sin slug; la API aún no expone PUT).
  */
@@ -41,7 +41,7 @@ class CommentPolicy
     }
 
     /**
-     * Creador/titular, colaborador share `edit`, o revisor asignado en revisión.
+     * Creador de la plantilla o titular del documento, colaborador share `edit`, o revisor asignado en revisión.
      */
     public function mayParticipateInComments(JwtUser $user, Comment $comment): bool
     {
@@ -89,7 +89,7 @@ class CommentPolicy
         $userId = (string) $user->getAuthIdentifier();
         $documentPolicy = app(DocumentPolicy::class);
 
-        if ($userId === (string) $document->created_by || $userId === (string) $document->owner_id) {
+        if ($documentPolicy->isTitular($user, $document)) {
             return true;
         }
 

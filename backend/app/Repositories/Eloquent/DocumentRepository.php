@@ -44,6 +44,11 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
         return 'document_id';
     }
 
+    protected function entityClass(): string
+    {
+        return Document::class;
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
     /**
      * Busca un documento por su ID aplicando el scope `user_access`, o lanza ModelNotFoundException.
@@ -60,6 +65,16 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
             ->firstOrFail();
     }
 
+    /**
+     * Como {@see self::findOrFail}, con el documento bloqueado ({@see self::lock}).
+     */
+    public function findOrFailForUpdate(string $id): Document
+    {
+        $this->lock($id);
+
+        return $this->findOrFail($id);
+    }
+
     public function findOrFailForRefreshAfterMutation(string $id): Document
     {
         return Document::query()
@@ -70,11 +85,11 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
             ->firstOrFail();
     }
 
-    public function findWithBlocksAndThemeOrFail(string $id): Document
+    public function findWithBlocksOrFail(string $id): Document
     {
         $document = Document::query()
             ->withoutGlobalScope('user_access')
-            ->with(['blocks' => fn ($q) => $q->orderBy('sort_order'), 'template.theme'])
+            ->with(['blocks' => fn ($q) => $q->orderBy('sort_order')])
             ->whereKey($id)
             ->first();
 
@@ -100,17 +115,10 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
      */
     public function updateDocumentMetadata(Document $document, array $attributes): Document
     {
-        $deliveryDeadline = array_key_exists('delivery_deadline', $attributes)
-            ? $attributes['delivery_deadline']
-            : $document->delivery_deadline;
-
-        return $this->mergeHeadWorkingCopy($document, [
-            'title' => $attributes['title'] ?? $document->title,
-            'delivery_deadline' => $deliveryDeadline,
-            'study_type_id' => $attributes['study_type_id'] ?? $document->study_type_id,
-            'study_id' => $attributes['study_id'] ?? $document->study_id,
-            'module_id' => $attributes['module_id'] ?? $document->module_id,
-        ]);
+        // Solo lo enviado: un `null` explícito vacía el campo.
+        return $this->mergeHeadWorkingCopy($document, array_intersect_key($attributes, array_flip([
+            'title', 'delivery_deadline', 'study_type_id', 'study_id', 'module_id', 'team_id',
+        ])));
     }
 
     /**
@@ -129,18 +137,20 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
             return $document->fresh(['headVersion']);
         }
 
-        $document->loadMissing('headVersion');
-        $ev = $document->headVersion;
-        if ($ev === null) {
-            throw new RuntimeException('Documento sin versión cabezal en entity_versions.');
-        }
+        // El JSON se reescribe entero: hay que mezclar sobre lo que haya ahora, no sobre lo que
+        // se leyó al empezar la petición.
+        DB::transaction(function () use ($document, $headUpdates): void {
+            $this->lock((string) $document->getKey());
+            $ev = $this->findHead((string) $document->getKey()) ?? throw new RuntimeException('Documento sin versión cabezal en entity_versions.');
 
-        $normalized = $this->normalizeHeadSnapshotUpdates($headUpdates);
-        $ev->snapshot_data = DocumentHeadSnapshot::mergeDocumentKey($ev->snapshot_data ?? [], $normalized);
-        if (array_key_exists('status', $headUpdates)) {
-            $ev->status = (string) $headUpdates['status'];
-        }
-        $ev->save();
+            $normalized = $this->normalizeHeadSnapshotUpdates($headUpdates);
+            $ev->snapshot_data = DocumentHeadSnapshot::mergeDocumentKey($ev->snapshot_data ?? [], $normalized);
+            if (array_key_exists('status', $headUpdates)) {
+                $ev->status = (string) $headUpdates['status'];
+            }
+            $ev->save();
+            $this->markAsModified((string) $document->getKey());
+        });
 
         return $document->fresh(['headVersion']);
     }
@@ -360,7 +370,8 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
     public function findApproachingDeadline(int $days): Collection
     {
         $now = Date::now();
-        $deadlineStart = $now->copy();
+        // Los plazos se guardan a las 00:00: sin startOfDay, los que vencen hoy quedarían fuera.
+        $deadlineStart = $now->copy()->startOfDay();
         $deadlineEnd = $now->copy()->addDays($days);
 
         $deadlineExpression = DocumentHeadSnapshot::jsonDocumentFieldExpression('ev', 'delivery_deadline');
@@ -469,14 +480,14 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
     {
         $query = Document::withoutGlobalScopes(['join_head_document_entity_version'])
             ->join('entity_versions as document_head_ev', 'document_head_ev.id', '=', 'documents.head_entity_version_id')
-            ->select(['documents.*', 'owner_user.name as owner_name'])
+            ->select(['documents.*', 'owner_user.name as owner_name', ...Document::lifecycleColumns()])
             ->leftJoin('users as owner_user', function ($join) {
                 $join->whereRaw(
                     'owner_user.id = '.DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'owner_id')
                 );
             })
             ->withExists(['reviews as has_review_comments' => fn ($q) => $q->where('status', 'rejected')])
-            ->with(['template', 'templateVersion']);
+            ->with(['headVersion', 'template.headVersion', 'templateVersion']);
 
         if ($filter->processId !== null) {
             $query->where('documents.process_id', $filter->processId);
@@ -641,14 +652,14 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
     {
         $query = Document::withoutGlobalScopes(['join_head_document_entity_version'])
             ->join('entity_versions as document_head_ev', 'document_head_ev.id', '=', 'documents.head_entity_version_id')
-            ->select(['documents.*', 'owner_user.name as owner_name'])
+            ->select(['documents.*', 'owner_user.name as owner_name', ...Document::lifecycleColumns()])
             ->leftJoin('users as owner_user', function ($join) {
                 $join->whereRaw(
                     'owner_user.id = '.DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'owner_id')
                 );
             })
             ->withExists(['reviews as has_review_comments' => fn ($q) => $q->where('status', 'rejected')])
-            ->with(['template', 'templateVersion'])
+            ->with(['headVersion', 'template.headVersion', 'templateVersion'])
             ->orderByDesc('documents.created_at');
 
         if ($processId !== null) {
@@ -756,31 +767,6 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
     }
 
     /**
-     * Indica si el usuario es autor (owner_id / created_by) o revisor asignado
-     * del documento. Usado para control de acceso al historial de auditoría.
-     */
-    public function isAuthorOrReviewer(string $documentId, string $userId): bool
-    {
-        $isAuthor = DB::table('documents')
-            ->join('entity_versions as document_head_ev', 'document_head_ev.id', '=', 'documents.head_entity_version_id')
-            ->where('documents.id', $documentId)
-            ->where(fn ($q) => $q
-                ->whereRaw(DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'owner_id').' = ?', [$userId])
-                ->orWhereRaw(DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'created_by').' = ?', [$userId])
-            )
-            ->exists();
-
-        if ($isAuthor) {
-            return true;
-        }
-
-        return DB::table('document_reviews')
-            ->where('document_id', $documentId)
-            ->where('reviewer_id', $userId)
-            ->exists();
-    }
-
-    /**
      * Mayor número de versión según {@see EntityVersion} (fuente canónica).
      */
     public function maxDocumentVersionNumber(string $documentId): int
@@ -843,6 +829,7 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
         return DocumentVersion::query()
             ->where('document_id', $documentId)
             ->where('id', $versionId)
+            ->where('trigger_event', 'published')
             ->firstOrFail();
     }
 
@@ -870,6 +857,7 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
     {
         return DocumentVersion::query()
             ->where('document_id', $documentId)
+            ->where('trigger_event', 'published')
             ->orderByDesc('version_number')
             ->get();
     }
@@ -942,7 +930,9 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
         DocumentShare::query()
             ->where('document_id', $documentId)
             ->where('user_id', $userId)
-            ->delete();
+            ->get()
+            ->each
+            ->delete(); // Uno a uno: el observer deja constancia de la baja.
     }
 
     /**
@@ -1060,7 +1050,7 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
             ->whereRaw("{$ownerExpr} <> ''");
 
         if ($status === 'active') {
-            $query->whereRaw("{$statusExpr} IN (?, ?)", ['draft', 'in_review']);
+            $query->whereRaw("{$statusExpr} IN (?, ?, ?)", ['draft', 'in_review', 'rejected']);
         } else {
             $query->whereRaw("{$statusExpr} = ?", [$status]);
         }
@@ -1083,20 +1073,6 @@ class DocumentRepository extends AbstractVersionableEntityRepository implements 
         return Document::query()
             ->whereKey($id)
             ->firstOrFail();
-    }
-
-    /**
-     * Busca los bloques de un documento ordenados por sort_order, con solo columnas de contenido.
-     * Para uso en exportación/renderizado.
-     *
-     * @return Collection<int, DocumentBlock>
-     */
-    public function findBlocksForExport(string $documentId): Collection
-    {
-        return DocumentBlock::query()
-            ->where('document_id', $documentId)
-            ->orderBy('sort_order')
-            ->get(['content', 'sort_order']);
     }
 
     /**

@@ -137,6 +137,7 @@
     "errorNotFound": "Tema no trobat.",
     "errorServer": "Error del servidor.",
     "errorNetwork": "Error de connexió.",
+    "errorInUse": "El tema s'usa en alguna plantilla i no es pot eliminar. Arxiva'l perquè no es puga triar.",
     "errorUnknown": "Error desconegut."
   }
 }

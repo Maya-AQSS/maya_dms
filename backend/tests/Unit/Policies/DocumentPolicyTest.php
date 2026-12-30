@@ -14,11 +14,13 @@ use App\Policies\DocumentPolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Concerns\SeedsTemplatePublicationAnchor;
 use Tests\TestCase;
 
 class DocumentPolicyTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsTemplatePublicationAnchor;
 
     private DocumentPolicy $policy;
 
@@ -132,6 +134,12 @@ class DocumentPolicyTest extends TestCase
         $userId = '11111111-1111-1111-1111-111111111111';
         $user = $this->makeJwtUser($userId, ['document.review']);
         $doc = $this->makeDocument(createdBy: $userId, ownerId: $userId, status: 'in_review');
+        DocumentReview::query()->forceCreate([
+            'id' => (string) Str::uuid(),
+            'document_id' => $doc->id,
+            'reviewer_id' => 'cccccccc-cccc-cccc-cccc-cccccccccccc',
+            'stage' => 1,
+        ]);
 
         $this->assertFalse($this->policy->review($user, $doc));
     }
@@ -594,6 +602,7 @@ class DocumentPolicyTest extends TestCase
             'review_stages' => 0,
             'review_mode' => 'sequential',
         ]);
+        $this->seedCanonicalPublicationForTemplate($templateId, 1, $createdBy, []);
 
         $document = Document::query()->forceCreate([
             'id' => (string) Str::uuid(),

@@ -35,7 +35,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Con true, Laravel publica rutas /storage/{path}, que la app no usa.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

@@ -76,13 +76,18 @@ class UserProfileService implements UserProfileServiceInterface
                 'source' => 'fdw',
             ];
 
-            Cache::put($cacheKey, $profile, self::CACHE_TTL_SECONDS);
+            // Sin permisos puede ser que no se hayan podido leer: guardarlo dejaría al
+            // usuario sin ellos 15 minutos por un fallo de un instante.
+            if ($profile['permissions'] !== []) {
+                Cache::put($cacheKey, $profile, self::CACHE_TTL_SECONDS);
+            }
 
             return UserProfileDto::fromArray($profile);
         } catch (\Throwable $e) {
             Log::warning('FDW query failed, using JWT fallback', [
                 'user_id' => $userId,
-                'error' => $e->getMessage(),
+                'error' => strtok($e->getMessage(), "\n"),
+                'exception' => $e,
             ]);
 
             return $this->buildFallbackProfile($userId, $jwtProfile);

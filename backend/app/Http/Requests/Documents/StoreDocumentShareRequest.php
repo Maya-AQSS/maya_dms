@@ -19,7 +19,7 @@ class StoreDocumentShareRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'user_id' => ['required', 'string', 'max:255'],
+            'user_id' => ['required', 'string', 'max:255', 'exists:users,id'],
             'permission' => ['required', 'string', 'in:read,edit'],
         ];
     }

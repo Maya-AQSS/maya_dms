@@ -146,7 +146,7 @@ it('caches profile with key user_profile:{user_id} and 15 min TTL', function () 
         ->shouldReceive('findPermissionSlugsByUserId')
         ->once()
         ->with('user-uuid-123')
-        ->andReturn([]);
+        ->andReturn(['document.show']);
 
     Cache::shouldReceive('put')
         ->once()
@@ -282,12 +282,23 @@ it('invalidates cache for a specific user', function () {
 
 // ── Perfil completo incluye datos FDW + JWT + equipos ───────────────────
 
+it('does not cache a profile without permissions: they may not have been readable', function () {
+    Cache::shouldReceive('get')->once()->andReturnNull();
+    Cache::shouldReceive('put')->never();
+
+    $this->repository->shouldReceive('findById')->once()->andReturn($this->fdwUser);
+    $this->repository->shouldReceive('findTeamsByUserId')->once()->andReturn([]);
+    $this->resolvedPermissions->shouldReceive('findPermissionSlugsByUserId')->once()->andReturn([]);
+
+    expect($this->service->getProfile('user-uuid-123', JwtProfileDto::fromArray($this->jwtProfile))->toArray()['permissions'])->toBe([]);
+});
+
 it('returns empty scope lists when user has no hierarchy assigned in DB', function () {
     Cache::shouldReceive('get')->once()->andReturnNull();
 
     $this->repository->shouldReceive('findById')->once()->andReturn($this->fdwUser);
     $this->repository->shouldReceive('findTeamsByUserId')->once()->andReturn([]);
-    $this->resolvedPermissions->shouldReceive('findPermissionSlugsByUserId')->once()->andReturn([]);
+    $this->resolvedPermissions->shouldReceive('findPermissionSlugsByUserId')->once()->andReturn(['document.show']);
     Cache::shouldReceive('put')->once();
 
     $jwt = array_merge($this->jwtProfile, ['study_id' => 'ST-1', 'module_ids' => json_encode(['M-1', 'M-2'])]);
@@ -315,7 +326,7 @@ it('merges FDW data, JWT claims, and teams into complete profile', function () {
         ->shouldReceive('findPermissionSlugsByUserId')
         ->once()
         ->with('user-uuid-123')
-        ->andReturn([]);
+        ->andReturn(['document.show']);
 
     Cache::shouldReceive('put')->once();
 

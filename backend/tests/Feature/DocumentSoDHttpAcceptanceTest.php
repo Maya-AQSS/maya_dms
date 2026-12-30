@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
 use Maya\Auth\Contracts\JwksServiceInterface;
 use Maya\Messaging\Publishers\AuditPublisher;
 use Tests\Concerns\BuildsTestJwt;
+use Tests\Concerns\SeedsTemplatePublicationAnchor;
 use Tests\TestCase;
 
 /**
@@ -26,6 +27,7 @@ class DocumentSoDHttpAcceptanceTest extends TestCase
 {
     use BuildsTestJwt;
     use RefreshDatabase;
+    use SeedsTemplatePublicationAnchor;
 
     private function seedTemplateAndDocument(string $creatorId): array
     {
@@ -52,10 +54,14 @@ class DocumentSoDHttpAcceptanceTest extends TestCase
             'block_state' => 'editable',
             'sort_order' => 0,
         ]);
+        $version = $this->seedCanonicalPublicationForTemplate($templateId, 1, $creatorId, [
+            ['id' => $templateBlockId, 'title' => 'Bloque SoD', 'block_state' => 'editable', 'sort_order' => 0],
+        ], ['reviewers' => ['template_reviewers' => [], 'document_reviewers' => []]]);
 
         Document::query()->forceCreate([
             'id' => $documentId,
             'template_id' => $templateId,
+            'template_version_id' => $version['entity_version_id'],
             'title' => 'Documento SoD',
             'study_id' => null,
             'created_by' => $creatorId,
@@ -273,9 +279,14 @@ class DocumentSoDHttpAcceptanceTest extends TestCase
             'review_mode' => 'sequential',
         ]);
 
+        $version = $this->seedCanonicalPublicationForTemplate($templateId, 1, $creatorId, [], [
+            'reviewers' => ['template_reviewers' => [], 'document_reviewers' => []],
+        ]);
+
         Document::query()->forceCreate([
             'id' => $documentId,
             'template_id' => $templateId,
+            'template_version_id' => $version['entity_version_id'],
             'title' => 'Doc delegado',
             'study_id' => null,
             'created_by' => $creatorId,

@@ -20,44 +20,50 @@ final class ValidationDeadlineApproachingRule implements ScheduledNotificationRu
         private readonly DocumentRepositoryInterface $documentRepository,
     ) {}
 
-    public function evaluate(NotificationPublisher $publisher, array $params, string $severity, ?array $conditions = null): int
+    public function evaluate(NotificationPublisher $publisher, array $params, string $severity, RuleAudience $audience, ?array $conditions = null): int
     {
         $count = 0;
+        $failure = null;
         $days = (int) ($params['days'] ?? self::DAYS_THRESHOLD);
 
-        try {
-            $documents = $this->documentRepository->findApproachingDeadline($days);
+        $documents = $this->documentRepository->findApproachingDeadline($days);
 
-            foreach ($documents as $doc) {
-                try {
-                    $publisher->send(
-                        type: 'dms.validation_deadline_approaching',
-                        recipientId: $doc->ownerId,
-                        severity: $severity,
-                        titleKey: 'notifications.dms.validation_deadline_approaching.title',
-                        bodyKey: 'notifications.dms.validation_deadline_approaching.body',
-                        params: [
-                            'document_id' => $doc->documentId,
-                            'document_title' => $doc->title,
-                            'deadline' => $doc->deadline,
-                        ],
-                        scope: 'user',
-                        channels: ['app'],
-                        app: 'dms',
-                    );
-
-                    $count++;
-                } catch (\Throwable $e) {
-                    Log::warning('notifications.validation_deadline.document_processing_failed', [
-                        'document_id' => $doc->documentId,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
+        foreach ($documents as $doc) {
+            if (! $audience->includes($doc->ownerId)) {
+                continue;
             }
-        } catch (\Throwable $e) {
-            Log::error('notifications.validation_deadline.rule_failed', [
-                'error' => $e->getMessage(),
-            ]);
+
+            try {
+                $publisher->send(
+                    type: 'dms.validation_deadline_approaching',
+                    recipientId: $doc->ownerId,
+                    severity: $severity,
+                    titleKey: 'notifications.dms.validation_deadline_approaching.title',
+                    bodyKey: 'notifications.dms.validation_deadline_approaching.body',
+                    params: [
+                        'document_id' => $doc->documentId,
+                        'document_title' => $doc->title,
+                        'deadline' => $doc->deadline,
+                    ],
+                    scope: 'user',
+                    channels: ['app'],
+                    app: 'dms',
+                );
+
+                $count++;
+            } catch (\Throwable $e) {
+                $failure = $e;
+                Log::warning('notifications.validation_deadline.document_processing_failed', [
+                    'document_id' => $doc->documentId,
+                    'error' => strtok($e->getMessage(), "\n"),
+                    'exception' => $e,
+                ]);
+            }
+        }
+
+        // Si no ha salido ninguno, la regla no cuenta como ejecutada.
+        if ($count === 0 && $failure !== null) {
+            throw $failure;
         }
 
         return $count;

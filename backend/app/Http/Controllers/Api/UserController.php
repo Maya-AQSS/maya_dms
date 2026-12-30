@@ -55,7 +55,7 @@ class UserController extends Controller
      *
      * `search` es opcional; si se omite devuelve todos los candidatos (hasta per_page).
      *
-     * `exclude_user_id`: opcional; no devuelve ese usuario (p. ej. creador de la plantilla, SoD).
+     * `exclude_user_id`: opcional; no devuelve ese usuario. El autor de la plantilla también puede validar.
      *
      * Contexto académico opcional (según visibilidad de la plantilla):
      * `visibility_level`, `study_type_id`, `study_id`, `module_id`, `team_id`.
@@ -81,7 +81,7 @@ class UserController extends Controller
      *
      * `search` es opcional; si se omite devuelve todos los candidatos (hasta per_page).
      *
-     * `exclude_user_id`: opcional; no devuelve ese usuario (p. ej. creador de la plantilla, SoD).
+     * `exclude_user_id`: opcional; no devuelve ese usuario. El autor de la plantilla también puede validar.
      *
      * Contexto académico opcional (según visibilidad de la plantilla):
      * `visibility_level`, `study_type_id`, `study_id`, `module_id`, `team_id`.

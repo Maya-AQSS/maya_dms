@@ -48,7 +48,7 @@ class CommentController extends Controller
             return response()->json(['data' => [], 'meta' => ['commenting_open' => false]]);
         }
 
-        $perPage = min((int) $request->get('per_page', self::DEFAULT_PER_PAGE), self::MAX_PER_PAGE);
+        $perPage = max(1, min($request->integer('per_page', self::DEFAULT_PER_PAGE), self::MAX_PER_PAGE));
         $page = $this->commentService->listForResource(
             $resource->class,
             (string) $resource->model->id,
@@ -199,7 +199,7 @@ class CommentController extends Controller
             $this->authorize($ability, $model);
             $this->assertOptionalProcessContextMatches((string) $model->process_id);
 
-            return new CommentableResource($model, Document::class, $model->currentVersion());
+            return new CommentableResource($model, Document::class, Document::COMMENTS_VERSION);
         }
 
         return null;

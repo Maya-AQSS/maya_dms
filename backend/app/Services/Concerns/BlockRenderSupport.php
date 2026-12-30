@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\Concerns;
 
+use App\Constants\DocumentConstants;
 use App\Repositories\Contracts\ThemeRepositoryInterface;
+use App\Support\MediaBaseUrls;
 use Maya\Editor\Renderers\TiptapHtmlRenderer;
 
 /**
@@ -19,6 +21,27 @@ use Maya\Editor\Renderers\TiptapHtmlRenderer;
 trait BlockRenderSupport
 {
     abstract protected function themeRepository(): ThemeRepositoryInterface;
+
+    /**
+     * Datos del tema por id, o los de por defecto si no hay o ya no existe.
+     *
+     * @return array<string, mixed>
+     */
+    protected function resolveTheme(?string $themeId): array
+    {
+        $themeDto = $themeId !== null ? $this->themeRepository()->findThemeResolvedById($themeId) : null;
+        if ($themeDto === null) {
+            return DocumentConstants::DEFAULT_THEME;
+        }
+
+        return [
+            'palette' => $themeDto->palette ?: DocumentConstants::DEFAULT_THEME['palette'],
+            'typography' => $themeDto->typography ?: DocumentConstants::DEFAULT_THEME['typography'],
+            'layout' => $themeDto->layout ?: DocumentConstants::DEFAULT_THEME['layout'],
+            'accessibility' => $themeDto->accessibility ?: DocumentConstants::DEFAULT_THEME['accessibility'],
+            'brand_name' => $themeDto->brandName,
+        ];
+    }
 
     /**
      * Temas (palette/typography) referenciados por bloques cuyo `theme_id`
@@ -115,9 +138,9 @@ trait BlockRenderSupport
     protected function renderTiptapContent(array $content): string
     {
         if (array_is_list($content)) {
-            return TiptapHtmlRenderer::renderNodes($content);
+            return TiptapHtmlRenderer::renderNodes($content, MediaBaseUrls::all());
         }
 
-        return TiptapHtmlRenderer::renderDoc($content);
+        return TiptapHtmlRenderer::renderDoc($content, MediaBaseUrls::all());
     }
 }

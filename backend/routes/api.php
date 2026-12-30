@@ -79,7 +79,8 @@ Route::prefix('v1')->group(function () {
         Route::delete('/processes/{process}', [ProcessController::class, 'destroy'])->whereUuid('process');
 
         // Media — subida de imágenes para bloques BlockNote
-        Route::post('media', [MediaController::class, 'store']);
+        Route::post('media', [MediaController::class, 'store'])
+            ->middleware('throttle:60,1,media');
 
         // Themes — identidad visual reutilizable (logo, paleta, layout, accesibilidad)
         // que una plantilla puede aplicar a sus documentos.
@@ -109,9 +110,11 @@ Route::prefix('v1')->group(function () {
 
         // Verificación del theme: previsualización HTML (paged.js) y PDF de muestra.
         Route::get('themes/{theme}/preview', [ThemePreviewController::class, 'show'])
-            ->whereUuid('theme');
+            ->whereUuid('theme')
+            ->middleware('throttle:60,1,preview');
         Route::get('themes/{theme}/sample-pdf', [ThemePreviewController::class, 'samplePdf'])
-            ->whereUuid('theme');
+            ->whereUuid('theme')
+            ->middleware('throttle:30,1,export');
 
         // Plantillas
         // Combinación de validación UUID (develop) y actualización masiva de bloques (feature).
@@ -127,9 +130,11 @@ Route::prefix('v1')->group(function () {
 
         // Preview HTML themed de la plantilla (mismo Blade que documentos).
         Route::get('templates/{template}/preview', [TemplatePreviewController::class, 'show'])
-            ->whereUuid('template');
+            ->whereUuid('template')
+            ->middleware('throttle:60,1,preview');
         Route::get('templates/{template}/pdf', [TemplatePreviewController::class, 'pdf'])
-            ->whereUuid('template');
+            ->whereUuid('template')
+            ->middleware('throttle:30,1,export');
 
         Route::apiResource('templates.blocks', TemplateBlockController::class)
             ->shallow()
@@ -160,7 +165,8 @@ Route::prefix('v1')->group(function () {
         // Export PDF de una versión histórica de plantilla (síncrono, bajo demanda). Gate viewHistory.
         Route::get('templates/{template}/versions/{version}/pdf', [TemplateVersionController::class, 'downloadVersion'])
             ->whereUuid('template')
-            ->whereUuid('version');
+            ->whereUuid('version')
+            ->middleware('throttle:30,1,export');
 
         // Documentos — lookups y opciones (DocumentOptionsController)
         Route::get('documents/creation-options', [DocumentOptionsController::class, 'creationOptions']);
@@ -198,11 +204,14 @@ Route::prefix('v1')->group(function () {
 
         // Preview HTML themed (mismo HTML que más adelante alimentará a WeasyPrint).
         Route::get('documents/{document}/preview', [DocumentPreviewController::class, 'show'])
-            ->whereUuid('document');
+            ->whereUuid('document')
+            ->middleware('throttle:60,1,preview');
 
-        // Export a PDF/UA via WeasyPrint (síncrono, bajo demanda, efímero).
+        // Export a PDF/UA via WeasyPrint (síncrono, bajo demanda, efímero). Cada uno ocupa un
+        // proceso PHP hasta 60 s: todas las exportaciones comparten el límite por usuario.
         Route::get('documents/{document}/pdf', [DocumentExportController::class, 'download'])
-            ->whereUuid('document');
+            ->whereUuid('document')
+            ->middleware('throttle:30,1,export');
 
         Route::get('documents/{document}/blocks', [DocumentBlockController::class, 'index'])
             ->whereUuid('document');
@@ -222,7 +231,8 @@ Route::prefix('v1')->group(function () {
         // Export PDF de una versión histórica (síncrono, bajo demanda). Gate viewHistory.
         Route::get('documents/{document}/versions/{version}/pdf', [DocumentExportController::class, 'downloadVersion'])
             ->whereUuid('document')
-            ->whereUuid('version');
+            ->whereUuid('version')
+            ->middleware('throttle:30,1,export');
 
         Route::delete('documents/{document}/versions/{version}', [DocumentStateController::class, 'destroyVersion'])
             ->whereUuid('document')
@@ -284,7 +294,8 @@ Route::prefix('v1')->group(function () {
         // .docx export — secured by `view` on the target document.
         // (Import is client-side via the wizard's DocxBlockSplitter; no server endpoint.)
         Route::get('documents/{document}/export.docx', [DocumentDocxController::class, 'export'])
-            ->whereUuid('document');
+            ->whereUuid('document')
+            ->middleware('throttle:30,1,export');
         // Usuarios — búsqueda para asignación de revisores y compartición
         Route::get('/users', [UserController::class, 'index']);
         Route::get('/users/reviewer-candidates', [UserController::class, 'reviewerCandidates']);

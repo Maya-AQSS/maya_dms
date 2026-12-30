@@ -45,26 +45,23 @@ interface TemplateReviewerRepositoryInterface
      * Then inserts the given reviewer rows.
      *
      * @param  list<array{user_id: string, stage: int, status: string}>  $reviewers
+     * @return list<array{user_id: string, stage: int}> The ones it had.
      */
-    public function replaceTemplateReviewers(string $templateId, array $reviewers): void;
+    public function replaceTemplateReviewers(string $templateId, array $reviewers): array;
 
     /**
      * Deletes all document reviewers for the template and inserts the given rows.
      *
      * @param  list<array{user_id: string, stage: int}>  $documentReviewers
+     * @return list<array{user_id: string, stage: int}> The ones it had.
      */
-    public function replaceDocumentReviewers(string $templateId, array $documentReviewers): void;
+    public function replaceDocumentReviewers(string $templateId, array $documentReviewers): array;
 
     /**
      * Copies template reviewers and document reviewers from $source to $target.
      * Uses 'pending' status for template reviewers.
      */
     public function copyReviewersFromTemplate(Template $source, Template $target): void;
-
-    /**
-     * Returns true if the template has blocks.
-     */
-    public function templateHasBlocks(string $templateId): bool;
 
     /**
      * Loads blocks relation (ordered by sort_order) on the given template model.

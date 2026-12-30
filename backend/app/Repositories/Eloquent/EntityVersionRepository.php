@@ -63,6 +63,7 @@ class EntityVersionRepository implements EntityVersionRepositoryInterface
             ->whereKey($entityVersionId)
             ->where('versionable_type', $versionableType)
             ->where('status', 'published')
+            ->where('version_number', '>', 0)
             ->first();
     }
 
@@ -177,6 +178,19 @@ class EntityVersionRepository implements EntityVersionRepositoryInterface
             ->get();
     }
 
+    public function listPublishedWithoutBlocks(string $versionableType, string $versionableId): Collection
+    {
+        return EntityVersion::query()
+            ->select(['id', 'versionable_id', 'version_number', 'created_by', 'published_by', 'published_at', 'changelog', 'created_at'])
+            ->selectRaw("json_strip_nulls(json_build_object('template', snapshot_data->'template', 'document', snapshot_data->'document', 'reviewers', snapshot_data->'reviewers')) as snapshot_data")
+            ->where('versionable_type', $versionableType)
+            ->where('versionable_id', $versionableId)
+            ->where('status', 'published')
+            ->where('version_number', '>', 0)
+            ->orderBy('version_number')
+            ->get();
+    }
+
     /**
      * Metadatos de una versión publicada por id de entity_versions (consulta ligera).
      *
@@ -218,6 +232,7 @@ class EntityVersionRepository implements EntityVersionRepositoryInterface
             ->where('versionable_type', $versionableType)
             ->where('versionable_id', $versionableId)
             ->where('status', 'published')
+            ->where('version_number', '>', 0)
             ->first();
     }
 
@@ -274,37 +289,6 @@ class EntityVersionRepository implements EntityVersionRepositoryInterface
     public function transaction(callable $callback): mixed
     {
         return DB::transaction($callback);
-    }
-
-    public function findLatestPublishedIdsByVersionables(string $versionableType, array $versionableIds): array
-    {
-        if ($versionableIds === []) {
-            return [];
-        }
-
-        $maxVersions = EntityVersion::query()
-            ->where('versionable_type', $versionableType)
-            ->whereIn('versionable_id', $versionableIds)
-            ->where('status', 'published')
-            ->where('version_number', '>', 0)
-            ->groupBy('versionable_id')
-            ->select('versionable_id', DB::raw('MAX(version_number) as max_version'));
-
-        $rows = EntityVersion::query()->from('entity_versions as ev')
-            ->joinSub($maxVersions, 'mv', function ($join): void {
-                $join->on('ev.versionable_id', '=', 'mv.versionable_id')
-                    ->on('ev.version_number', '=', 'mv.max_version');
-            })
-            ->where('ev.versionable_type', $versionableType)
-            ->where('ev.status', 'published')
-            ->get(['ev.id', 'ev.versionable_id']);
-
-        $out = [];
-        foreach ($rows as $row) {
-            $out[(string) $row->versionable_id] = (string) $row->id;
-        }
-
-        return $out;
     }
 
     public function findLatestPublishedRowsByVersionables(string $versionableType, array $versionableIds): array

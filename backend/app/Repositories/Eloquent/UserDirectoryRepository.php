@@ -41,6 +41,8 @@ class UserDirectoryRepository implements UserDirectoryRepositoryInterface
 
         return $query
             ->select('id', 'name', 'email', 'employee_type')
+            ->orderBy('users.name')
+            ->orderBy('users.id')
             ->limit($limit)
             ->get()
             ->map(static fn (object $u): array => [
@@ -148,6 +150,8 @@ class UserDirectoryRepository implements UserDirectoryRepositoryInterface
 
         return $query
             ->select('users.id', 'users.name', 'users.email', 'users.employee_type')
+            ->orderBy('users.name')
+            ->orderBy('users.id')
             ->limit($limit)
             ->get()
             ->map(static fn (object $u): array => [

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use DateTimeImmutable;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Lcobucci\JWT\Configuration;
 use Lcobucci\JWT\Signer\Key\InMemory;
@@ -72,11 +74,11 @@ class JwtMiddlewareTest extends TestCase
         $this->withHeaders(['User-Agent' => 'TestClient/2.0'])
             ->getJson('/api/v1/me');
 
-        // El middleware compartido registra con `Log::log($level, ...)`, donde
-        // $level es 'warning' para fallos no-expiración (token ausente aquí).
+        // El nivel de un token ausente lo decide el paquete compartido: solo importa que se
+        // registre y con qué datos.
         $spy->shouldHaveReceived('log')
             ->with(
-                'warning',
+                Mockery::anyOf('info', 'warning'),
                 'JWT authentication failed',
                 Mockery::on(fn (array $context) => isset($context['ip'])
                     && $context['user_agent'] === 'TestClient/2.0'
@@ -88,23 +90,29 @@ class JwtMiddlewareTest extends TestCase
 
     public function test_auth_failure_does_not_log_full_token(): void
     {
-        $spy = Log::spy();
+        // Con la clave disponible el fallo es del token: si Keycloak no respondiera, sería una
+        // avería (503) y no un «JWT authentication failed».
+        [, $publicPem] = $this->generateRsaKeyPair();
+        $this->mock(JwksServiceInterface::class)
+            ->shouldReceive('getPublicKey')
+            ->andReturn($publicPem);
+        config(['auth.jwt_issuer' => 'test-issuer']);
+
+        $lines = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$lines): void {
+            $lines[] = $event->message.' '.json_encode($event->context, JSON_PARTIAL_OUTPUT_ON_ERROR);
+        });
 
         $token = 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QifQ.fakepayload.fakesig';
 
         $this->withHeaders(['Authorization' => "Bearer {$token}"])
-            ->getJson('/api/v1/me');
+            ->getJson('/api/v1/me')
+            ->assertStatus(401);
 
-        // El middleware compartido (maya-shared-auth-laravel) registra IP/UA/reason
-        // pero NUNCA el token completo. Validamos esa garantía de seguridad.
-        $spy->shouldHaveReceived('log')
-            ->with(
-                'warning',
-                'JWT authentication failed',
-                Mockery::on(fn (array $context) => ! array_key_exists('token', $context)
-                    && ! in_array($token, array_values($context), true)
-                )
-            );
+        // Se miran todas las líneas del log, no solo la del fallo de autenticación.
+        $log = implode("\n", $lines);
+        $this->assertStringContainsString('JWT authentication failed', $log);
+        $this->assertStringNotContainsString($token, $log);
     }
 
     // ── Escenario 2: firma RS256, iss, aud y exp validados correctamente ────────

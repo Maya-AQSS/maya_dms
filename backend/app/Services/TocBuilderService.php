@@ -8,6 +8,7 @@ use DOMDocument;
 use DOMElement;
 use DOMNode;
 use DOMXPath;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Construye el índice (tabla de contenidos) de un documento dentro de los
@@ -62,6 +63,8 @@ class TocBuilderService
 
         // Defensa DoS: no parseamos HTML patológicamente grande.
         if (strlen($bodyHtml) > self::MAX_HTML_BYTES) {
+            Log::warning('render.toc_omitted', ['reason' => 'html_too_large', 'bytes' => strlen($bodyHtml)]);
+
             return $bodyHtml;
         }
 
@@ -75,6 +78,8 @@ class TocBuilderService
         libxml_use_internal_errors($previous);
 
         if (! $loaded) {
+            Log::warning('render.toc_omitted', ['reason' => 'html_unreadable']);
+
             return $bodyHtml;
         }
 
@@ -128,6 +133,8 @@ class TocBuilderService
                         continue;
                     }
                     if ($headingEntries >= self::MAX_HEADING_ENTRIES) {
+                        Log::warning('render.toc_truncated', ['index_block_id' => $indexId, 'limit' => self::MAX_HEADING_ENTRIES]);
+
                         break 2;
                     }
                     $text = trim((string) $heading->textContent);

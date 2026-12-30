@@ -12,9 +12,11 @@ declare(strict_types=1);
 
 $corsDomain = env('CORS_REGEX_DOMAIN', 'localhost');
 $corsDomainEscaped = preg_quote($corsDomain, '#');
+// En desarrollo entran además localhost, los contenedores y las direcciones sin TLS.
+$isLocal = in_array(env('APP_ENV', 'production'), ['local', 'testing'], true);
 $additional = array_filter(array_map(
     'trim',
-    explode(',', (string) env('CORS_ADDITIONAL_ORIGINS', 'http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176'))
+    explode(',', (string) env('CORS_ADDITIONAL_ORIGINS', $isLocal ? 'http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176' : ''))
 ));
 
 return [
@@ -25,13 +27,15 @@ return [
 
     'allowed_origins' => $additional,
 
-    'allowed_origins_patterns' => [
+    'allowed_origins_patterns' => $isLocal ? [
         // Acepta cualquier subdominio del dominio configurado (cubre todos los slots).
         '#^https?://[\w.-]+\.'.$corsDomainEscaped.'(:\d+)?$#',
         // Localhost con cualquier puerto.
         '#^http://localhost(:\d+)?$#',
         // Hostnames de servicio Docker (maya_authorization.localhost, etc.).
         '#^https?://maya_(authorization|dashboard|dms|logs|audit)\.localhost(:\d+)?$#',
+    ] : [
+        '#^https://[\w.-]+\.'.$corsDomainEscaped.'(:\d+)?$#',
     ],
 
     'allowed_headers' => ['*'],

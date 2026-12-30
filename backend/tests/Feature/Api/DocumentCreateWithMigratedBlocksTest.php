@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\BlockState;
 use App\Enums\TemplateVisibilityLevel;
+use App\Models\Document;
 use App\Models\Template;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Events\RouteMatched;
@@ -143,4 +144,18 @@ it('creates editable block empty when no migrated content is provided', function
         ->first();
 
     expect($editableRow->content)->toBeNull();
+});
+
+it('rejects migrated content for blocks that the template version does not have', function () {
+    $s = seedPublishedTemplateWithEditableAndLocked(test()->userId);
+    $unknown = (string) Str::uuid();
+
+    $this->postJson('/api/v1/documents', [
+        'template_version_id' => $s['template_version_id'],
+        'process_id' => '00000000-0000-0000-0000-000000000001',
+        'title' => 'Nueva programación',
+        'migrated_blocks' => [$unknown => [['type' => 'paragraph']]],
+    ])->assertUnprocessable()->assertJsonValidationErrors(['migrated_blocks', 'unknown_template_block_ids' => $unknown]);
+
+    expect(Document::query()->withoutGlobalScopes()->count())->toBe(0);
 });

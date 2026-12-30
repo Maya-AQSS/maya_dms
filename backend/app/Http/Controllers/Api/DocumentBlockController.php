@@ -27,13 +27,14 @@ class DocumentBlockController extends Controller
      *
      * Lista los bloques de un documento.
      */
-    public function index(string $document): AnonymousResourceCollection
+    public function index(Request $request, string $document): AnonymousResourceCollection
     {
         $doc = $this->documentService->findModelOrFail($document);
         $this->authorize('listDocumentBlocks', $doc);
         $this->assertOptionalProcessContextMatches((string) $doc->process_id);
 
-        $blocks = $this->documentService->blocksForDisplay((string) $doc->id);
+        $published = $this->documentService->publishedVersionServedTo($request->user(), $doc);
+        $blocks = $this->documentService->blocksForDisplay((string) $doc->id, $published);
 
         return DocumentBlockResource::collection($blocks);
     }

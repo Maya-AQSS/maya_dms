@@ -6,7 +6,9 @@ namespace App\Models;
 
 use App\Models\Concerns\PurgesBlockComments;
 use App\Observers\DocumentBlockObserver;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,25 +16,21 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[ObservedBy(DocumentBlockObserver::class)]
+#[Table(keyType: 'string', incrementing: false)]
+#[Fillable([
+    'document_id',
+    'template_block_id',
+    'content',
+    'is_filled',
+    'last_edited_by',
+    'locked_by',
+    'locked_at',
+    'sort_order',
+])]
 class DocumentBlock extends Model
 {
     use PurgesBlockComments;
     use SoftDeletes;
-
-    protected $keyType = 'string';
-
-    public $incrementing = false;
-
-    protected $fillable = [
-        'document_id',
-        'template_block_id',
-        'content',
-        'is_filled',
-        'last_edited_by',
-        'locked_by',
-        'locked_at',
-        'sort_order',
-    ];
 
     protected function casts(): array
     {

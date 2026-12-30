@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Services;
 
 use App\Services\TocBuilderService;
-use PHPUnit\Framework\TestCase;
+use Illuminate\Support\Facades\Log;
+use Tests\TestCase;
 
 /**
  * Tests del TocBuilderService. Modelo: las entradas del índice son los TÍTULOS
@@ -132,5 +133,18 @@ class TocBuilderServiceTest extends TestCase
 
         $this->assertStringContainsString('doc-toc__item--h1', $out);
         $this->assertStringNotContainsString('doc-toc__item--h2', $out);
+    }
+
+    public function test_leaves_a_trace_when_the_index_is_omitted_or_truncated(): void
+    {
+        Log::spy();
+        $blocks = [$this->indexBlock('idx'), $this->contentBlock('a')];
+
+        $this->svc()->build($this->section('idx', 'index').$this->section('a', 'content', str_repeat('<h2>T</h2>', 1001)), $blocks);
+        Log::shouldHaveReceived('warning')->with('render.toc_truncated', ['index_block_id' => 'idx', 'limit' => 1000]);
+
+        $tooLarge = $this->section('idx', 'index').$this->section('a', 'content', '<h2>T</h2>'.str_repeat('a', 4 * 1024 * 1024));
+        $this->assertSame($tooLarge, $this->svc()->build($tooLarge, $blocks));
+        Log::shouldHaveReceived('warning')->with('render.toc_omitted', ['reason' => 'html_too_large', 'bytes' => strlen($tooLarge)]);
     }
 }

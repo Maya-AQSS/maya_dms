@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -13,20 +15,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * PK compuesta (`user_id`, `comment_id`). La persistencia irá por repositorio
  * en pasos posteriores (upsert idempotente al marcar como leído).
  */
+#[Table('comment_reads', incrementing: false, timestamps: false)]
+#[Fillable([
+    'user_id',
+    'comment_id',
+    'read_at',
+])]
 class CommentRead extends Model
 {
-    protected $table = 'comment_reads';
-
-    public $incrementing = false;
-
-    public $timestamps = false;
-
-    protected $fillable = [
-        'user_id',
-        'comment_id',
-        'read_at',
-    ];
-
     protected function casts(): array
     {
         return [

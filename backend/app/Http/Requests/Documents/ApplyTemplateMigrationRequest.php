@@ -7,6 +7,7 @@ namespace App\Http\Requests\Documents;
 use App\DTOs\Documents\ApplyTemplateMigrationDto;
 use App\Http\Requests\Documents\Concerns\ResolvesDocumentForAuthorization;
 use App\Models\Template;
+use App\Rules\HttpsIframes;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -39,7 +40,7 @@ class ApplyTemplateMigrationRequest extends FormRequest
                 ),
             ],
             'migrated_blocks' => ['sometimes', 'nullable', 'array'],
-            'migrated_blocks.*' => ['array'],
+            'migrated_blocks.*' => ['array', new HttpsIframes(isExistingContent: true)],
             'removed_block_actions' => ['sometimes', 'nullable', 'array'],
             'removed_block_actions.*' => ['string', 'in:delete,keep'],
         ];

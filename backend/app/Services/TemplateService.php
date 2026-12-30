@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\DTOs\TemplateBlocks\TemplateBlockPayloadDto;
 use App\DTOs\Templates\CreateTemplateDto;
 use App\DTOs\Templates\FilterTemplatesDto;
 use App\DTOs\Templates\SyncUsersDto;
@@ -19,7 +20,6 @@ use App\Events\OwnershipTransferred;
 use App\Models\EntityVersion;
 use App\Models\JwtUser;
 use App\Models\Template;
-use App\Repositories\Contracts\AcademicHierarchyRepositoryInterface;
 use App\Repositories\Contracts\DocumentBlockRepositoryInterface;
 use App\Repositories\Contracts\EntityVersionRepositoryInterface;
 use App\Repositories\Contracts\TemplateBlockRepositoryInterface;
@@ -29,19 +29,17 @@ use App\Repositories\Contracts\TemplateVersionRepositoryInterface;
 use App\Repositories\Contracts\UserDirectoryRepositoryInterface;
 use App\Services\Concerns\NotifiesOwner;
 use App\Services\Contracts\TemplateServiceInterface;
-use App\Support\AcademicScopeContext;
-use App\Support\AcademicScopeNormalizer;
 use App\Support\TemplateHeadSnapshot;
 use App\Support\TemplateVersionSnapshotParser;
 use App\Support\WorkingRevisionConflictResolver;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Maya\Http\Pagination\PaginatedDto;
 use Maya\Messaging\Publishers\NotificationPublisher;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class TemplateService implements TemplateServiceInterface
 {
@@ -57,7 +55,6 @@ class TemplateService implements TemplateServiceInterface
         private readonly TemplateReviewService $templateReviewService,
         private readonly TemplateReviewerAssignmentService $templateReviewerAssignmentService,
         private readonly DocumentBlockRepositoryInterface $documentBlockRepository,
-        private readonly AcademicHierarchyRepositoryInterface $academicHierarchyRepository,
         private readonly UserDirectoryRepositoryInterface $userDirectoryRepository,
         private readonly EntityVersionDestroyService $entityVersionDestroyService,
         private readonly TemplateVersionBlockLayerResolver $templateVersionBlockLayerResolver,
@@ -149,7 +146,7 @@ class TemplateService implements TemplateServiceInterface
     /**
      * Envía el borrador a revisión. Solo el creador de la plantilla puede ejecutar esta acción.
      *
-     * - Sin revisores asignados → publica automáticamente.
+     * - Sin revisores asignados → publica automáticamente; solo las personales.
      * - Con revisores → resetea sus estados a `pending` (necesario para rondas
      *   sucesivas: en draft post-rechazo los estados quedan visibles para el autor,
      *   y solo se limpian al reenviar) y transiciona a `in_review`.
@@ -244,7 +241,7 @@ class TemplateService implements TemplateServiceInterface
      */
     public function listPublishedVersionSummaries(string $templateId): array
     {
-        return $this->entityVersionRepository->listPublishedForEntityOrdered(Template::class, $templateId)
+        return $this->entityVersionRepository->listPublishedWithoutBlocks(Template::class, $templateId)
             ->map(function (EntityVersion $v): TemplateVersionSummaryDto {
                 $snapshotData = is_array($v->snapshot_data) ? $v->snapshot_data : [];
                 $authorId = TemplateVersionSnapshotParser::authorId($snapshotData)
@@ -324,7 +321,7 @@ class TemplateService implements TemplateServiceInterface
      */
     public function paginateFiltered(
         TemplateFilterDto $filter,
-        string $viewerId,
+        JwtUser $viewer,
         ?callable $beforeMap = null,
     ): PaginatedDto {
         $paginator = $this->templateRepository->paginateFiltered($filter);
@@ -333,7 +330,7 @@ class TemplateService implements TemplateServiceInterface
 
         if ($templates->isNotEmpty()) {
             $this->attachLatestPublishedVersionMeta($templates);
-            $this->overlayPublishedSnapshotForNonOwners($templates, $viewerId);
+            $this->overlayPublishedVersionForReaders($templates, $viewer);
             if ($beforeMap !== null) {
                 $beforeMap($templates);
             }
@@ -393,44 +390,32 @@ class TemplateService implements TemplateServiceInterface
         );
     }
 
-    public function overlayPublishedSnapshotForNonOwners(Collection $templates, string $viewerId): void
+    /**
+     * En el listado, quien no ve la copia de trabajo recibe los metadatos de la última
+     * publicación, igual que en la ficha (en lote, sin una consulta por plantilla).
+     *
+     * @param  Collection<int, Template>  $templates
+     */
+    private function overlayPublishedVersionForReaders(Collection $templates, JwtUser $viewer): void
     {
-        // Only process draft/in_review/rejected templates that the viewer doesn't own.
-        $candidates = $templates->filter(
-            fn (Template $t) => in_array($t->status, ['draft', 'in_review', 'rejected'], true)
-                && (string) $t->created_by !== $viewerId,
+        $reviewerTemplateIds = $this->templateReviewerRepository->findTemplateIdsWithReviewer(
+            $templates->where('status', 'in_review')->map(fn (Template $t): string => (string) $t->getKey())->values()->all(),
+            (string) $viewer->getAuthIdentifier(),
         );
-
-        if ($candidates->isEmpty()) {
+        $readers = $templates->reject(fn (Template $t): bool => $viewer->can('viewWorkingCopy', [
+            $t,
+            isset($reviewerTemplateIds[(string) $t->getKey()]),
+        ]));
+        if ($readers->isEmpty()) {
             return;
         }
 
-        $candidateIds = $candidates->map(fn (Template $t) => (string) $t->getKey())->all();
-
-        // Exclude templates where viewer is an active reviewer (they see real content).
-        $reviewerTemplateIds = $this->templateReviewerRepository->findTemplateIdsWithReviewer($candidateIds, $viewerId);
-
-        $nonOwnerIds = array_values(array_filter(
-            $candidateIds,
-            fn (string $id) => ! isset($reviewerTemplateIds[$id]),
-        ));
-
-        if (empty($nonOwnerIds)) {
-            return;
-        }
-
-        // Batch-load the latest published EntityVersion per template.
         $publishedByTemplate = $this->entityVersionRepository->findLatestPublishedEntityVersionsByVersionableIds(
             Template::class,
-            $nonOwnerIds,
+            $readers->map(fn (Template $t): string => (string) $t->getKey())->values()->all(),
         );
-
-        foreach ($candidates as $template) {
-            $id = (string) $template->getKey();
-            if (isset($reviewerTemplateIds[$id])) {
-                continue;
-            }
-            $published = $publishedByTemplate->get($id);
+        foreach ($readers as $template) {
+            $published = $publishedByTemplate->get((string) $template->getKey());
             if ($published !== null) {
                 $template->setRelation('headVersion', $published);
             }
@@ -477,13 +462,11 @@ class TemplateService implements TemplateServiceInterface
 
     /**
      * Actualiza una plantilla con los atributos dados.
-     * Recibe el modelo ya resuelto para evitar una query redundante.
      *
      * @param  callable(Template): void|null  $beforeMap
      */
     public function update(Template $template, UpdateTemplateDto $dto, ?callable $beforeMap = null): TemplateDto
     {
-        $previousCreatedBy = (string) $template->created_by;
         $attributes = [];
 
         if ($dto->setName) {
@@ -529,37 +512,56 @@ class TemplateService implements TemplateServiceInterface
             $attributes['created_by'] = $dto->createdBy;
         }
 
-        $ownershipTransferred = $dto->setCreatedBy
-            && $dto->createdBy !== null
-            && (string) $dto->createdBy !== $previousCreatedBy;
+        [$updated, $previousCreatedBy] = $this->templateRepository->transaction(function () use ($template, $dto, $attributes): array {
+            $this->templateRepository->lock((string) $template->getKey());
+            $template = $this->templateRepository->findOrFailWithoutCatalogScope((string) $template->getKey());
 
-        if ($ownershipTransferred) {
-            $visibility = $attributes['visibility_level'] ?? $template->visibility_level;
-            $level = $visibility instanceof TemplateVisibilityLevel
-                ? $visibility
-                : TemplateVisibilityLevel::tryFrom((string) $visibility);
-
-            // Solo las plantillas personales pueden arrastrar contexto académico del
-            // titular anterior (restos que no aplican). El ámbito de visibilidad
-            // study_type/study/module/team es propiedad de la plantilla, no del owner.
-            if ($level === TemplateVisibilityLevel::Personal) {
-                $attributes['study_type_id'] = null;
-                $attributes['study_id'] = null;
-                $attributes['module_id'] = null;
-                $attributes['team_id'] = null;
+            // Ceder la propiedad se puede en cualquier estado.
+            if (array_diff_key($attributes, ['created_by' => true]) !== []
+                && ! in_array($template->status, ['draft', 'rejected', 'published'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => [__('validation.template.edit_state')],
+                ]);
             }
-        }
 
-        $this->assertTemplateMetadataInvariants(
-            (string) ($attributes['name'] ?? $template->name),
-            $attributes['delivery_deadline'] ?? $template->delivery_deadline,
-            $attributes['visibility_level'] ?? $template->visibility_level,
-            $attributes['document_delivery_deadline'] ?? $template->document_delivery_deadline,
-        );
+            $previousCreatedBy = (string) $template->created_by;
 
-        $updated = $this->templateRepository->update($template, $attributes);
+            if ($this->transfersOwnership($dto, $previousCreatedBy)) {
+                $visibility = $attributes['visibility_level'] ?? $template->visibility_level;
+                $level = $visibility instanceof TemplateVisibilityLevel
+                    ? $visibility
+                    : TemplateVisibilityLevel::tryFrom((string) $visibility);
 
-        if ($ownershipTransferred) {
+                // Solo las plantillas personales pueden arrastrar contexto académico del
+                // titular anterior (restos que no aplican). El ámbito de visibilidad
+                // study_type/study/module/team es propiedad de la plantilla, no del owner.
+                if ($level === TemplateVisibilityLevel::Personal) {
+                    $attributes['study_type_id'] = null;
+                    $attributes['study_id'] = null;
+                    $attributes['module_id'] = null;
+                    $attributes['team_id'] = null;
+                }
+            }
+
+            // La unión conserva los `null` enviados: vaciar un plazo obligatorio es un error.
+            $resulting = $attributes + $template->only(['name', 'delivery_deadline', 'visibility_level', 'document_delivery_deadline']);
+            $this->assertTemplateMetadataInvariants(
+                (string) $resulting['name'],
+                $resulting['delivery_deadline'],
+                $resulting['visibility_level'],
+                $resulting['document_delivery_deadline'],
+            );
+
+            // Una publicada se edita sin volver a validarla: abrirla a más gente pide lo mismo que publicarla.
+            $newVisibility = TemplateVisibilityLevel::tryFrom((string) ($attributes['visibility_level'] ?? ''));
+            if ($template->status === 'published' && $newVisibility !== null && $newVisibility !== $template->visibility_level) {
+                $this->templatePublishingService->assertSharedTemplateHasReviewers((string) $template->getKey(), $newVisibility);
+            }
+
+            return [$this->templateRepository->update($template, $attributes), $previousCreatedBy];
+        });
+
+        if ($this->transfersOwnership($dto, $previousCreatedBy)) {
             $request = request();
             $actorId = (string) (Auth::id() ?? '');
             $newOwnerId = (string) $dto->createdBy;
@@ -606,6 +608,11 @@ class TemplateService implements TemplateServiceInterface
         return $this->toDto($updated, $beforeMap);
     }
 
+    private function transfersOwnership(UpdateTemplateDto $dto, string $currentCreatorId): bool
+    {
+        return $dto->setCreatedBy && $dto->createdBy !== null && (string) $dto->createdBy !== $currentCreatorId;
+    }
+
     /**
      * Elimina una plantilla de forma recuperable.
      *
@@ -617,36 +624,38 @@ class TemplateService implements TemplateServiceInterface
      */
     public function destroy(string $templateId, string $actorId): bool
     {
-        $template = $this->templateRepository->findOrFail($templateId);
+        return $this->templateRepository->transaction(function () use ($templateId, $actorId): bool {
+            $template = $this->templateRepository->findOrFailForUpdate($templateId);
 
-        $latestPublished = $this->entityVersionRepository->findLatestPublishedForEntity(Template::class, $templateId);
-        if ($latestPublished !== null) {
-            $this->templateRepository->loadHeadVersion($template);
-            $head = $template->headVersion;
+            $latestPublished = $this->entityVersionRepository->findLatestPublishedForEntity(Template::class, $templateId);
+            if ($latestPublished !== null) {
+                $this->templateRepository->loadHeadVersion($template);
+                $head = $template->headVersion;
 
-            if ($head !== null && (int) $head->version_number === 0 && in_array((string) $head->status, ['draft', 'in_review'], true)) {
-                // Published version exists + working draft → discard draft, restore published.
-                $this->destroyVersion($templateId, (string) $head->id, $actorId);
+                if ($head !== null && (int) $head->version_number === 0 && in_array((string) $head->status, ['draft', 'in_review', 'rejected'], true)) {
+                    // Published version exists + working draft → discard draft, restore published.
+                    $this->destroyVersion($templateId, (string) $head->id, $actorId);
+
+                    return false;
+                }
+
+                throw ValidationException::withMessages([
+                    'template' => [__('validation.template.delete_published')],
+                ]);
+            }
+
+            if ($this->templateRepository->templateHasDocuments($templateId)) {
+                if ($template->status !== 'archived') {
+                    $this->templatePublishingService->transitionStatus($template, 'archived', $actorId);
+                }
 
                 return false;
             }
 
-            throw ValidationException::withMessages([
-                'template' => [__('validation.template.delete_published')],
-            ]);
-        }
+            $this->templateRepository->delete($template);
 
-        if ($this->templateRepository->templateHasDocuments($templateId)) {
-            if ($template->status !== 'archived') {
-                $this->templatePublishingService->transitionStatus($template, 'archived', $actorId);
-            }
-
-            return false;
-        }
-
-        $this->templateRepository->delete($template);
-
-        return true;
+            return true;
+        });
     }
 
     /**
@@ -693,20 +702,24 @@ class TemplateService implements TemplateServiceInterface
      */
     public function startNewRevisionCycle(string $templateId, string $actorId, ?callable $beforeMap = null): TemplateDto
     {
-        $template = $this->templateRepository->findOrFail($templateId);
+        $draft = $this->templateRepository->transaction(function () use ($templateId, $actorId): Template {
+            $template = $this->templateRepository->findOrFailForUpdate($templateId);
 
-        if ($template->status !== 'published') {
-            throw ValidationException::withMessages([
-                'status' => [__('validation.template.new_version_state')],
-            ]);
-        }
+            if ($template->status !== 'published') {
+                throw ValidationException::withMessages([
+                    'status' => [__('validation.template.new_version_state')],
+                ]);
+            }
 
-        return $this->toDto($this->templatePublishingService->transitionStatus(
-            $template,
-            'draft',
-            $actorId,
-            ['created_by' => $actorId],
-        ), $beforeMap);
+            return $this->templatePublishingService->transitionStatus(
+                $template,
+                'draft',
+                $actorId,
+                ['created_by' => $actorId],
+            );
+        });
+
+        return $this->toDto($draft, $beforeMap);
     }
 
     /**
@@ -716,8 +729,8 @@ class TemplateService implements TemplateServiceInterface
      */
     public function destroyVersion(string $templateId, string $versionId, string $actorId, ?callable $beforeMap = null): TemplateDto
     {
-        $restored = $this->templateRepository->transaction(function () use ($templateId, $versionId) {
-            $template = $this->templateRepository->findOrFail($templateId);
+        $restored = $this->templateRepository->transaction(function () use ($templateId, $versionId, $actorId) {
+            $template = $this->templateRepository->findOrFailForUpdate($templateId);
             $this->templateRepository->loadHeadVersion($template);
             $head = $template->headVersion;
 
@@ -730,6 +743,7 @@ class TemplateService implements TemplateServiceInterface
                 notCurrentMessage: 'Solo se puede descartar la versión de trabajo actual de la plantilla.',
                 statusMessage: 'Solo se pueden descartar versiones no publicadas (draft/in_review/rejected).',
                 noPublishedMessage: 'No existe una versión publicada a la que restaurar.',
+                blockIdKey: 'id',
             );
 
             $publishedTemplate = isset($publishedSnapshot['template']) && is_array($publishedSnapshot['template'])
@@ -738,7 +752,7 @@ class TemplateService implements TemplateServiceInterface
 
             // Domain-specific restoration (blocks + reviewers) remains here.
             $this->restoreTemplateBlocksFromPublishedSnapshot($template, $publishedSnapshot);
-            $this->restoreReviewersFromPublishedSnapshotIfPresent($template, $publishedSnapshot);
+            $this->restoreReviewersFromPublishedSnapshotIfPresent($template, $publishedSnapshot, $actorId);
 
             // Refresca campos delegados críticos para consistencia con el snapshot restaurado.
             $currentCreatorId = (string) $template->created_by;
@@ -747,6 +761,8 @@ class TemplateService implements TemplateServiceInterface
                 'created_by' => isset($publishedTemplate['created_by']) && is_string($publishedTemplate['created_by'])
                     ? $publishedTemplate['created_by']
                     : $currentCreatorId,
+                // Columna de la plantilla, no del cabezal. Las versiones antiguas no la guardaron.
+                ...array_intersect_key($publishedTemplate, ['theme_id' => true]),
             ]);
 
             $this->templateRepository->loadReviewers($template, withDocumentReviewers: true);
@@ -762,43 +778,17 @@ class TemplateService implements TemplateServiceInterface
      */
     private function restoreTemplateBlocksFromPublishedSnapshot(Template $template, array $publishedSnapshot): void
     {
-        $blocks = isset($publishedSnapshot['blocks']) && is_array($publishedSnapshot['blocks'])
-            ? $publishedSnapshot['blocks']
-            : [];
         $templateId = (string) $template->getKey();
         $publishedBlockIds = [];
 
-        foreach ($blocks as $index => $block) {
-            if (! is_array($block)) {
-                continue;
-            }
-
-            $snapshotId = isset($block['id']) && is_string($block['id']) && $block['id'] !== ''
-                ? $block['id']
-                : null;
-            $blockId = $snapshotId ?? (string) Str::uuid();
+        foreach ($publishedSnapshot['blocks'] as $index => $block) {
+            $blockId = $block['id'];
             $publishedBlockIds[] = $blockId;
 
-            $rawTitle = $block['title'] ?? null;
-            $title = match (true) {
-                $rawTitle === null => null,
-                is_string($rawTitle) => $rawTitle,
-                is_scalar($rawTitle) => (string) $rawTitle,
-                default => null,
-            };
-
-            $values = [
+            $this->templateBlockRepository->upsertByIdForTemplate($blockId, [
                 'template_id' => $templateId,
-                'title' => $title,
-                'description' => array_key_exists('description', $block) ? $block['description'] : null,
-                'default_content' => array_key_exists('default_content', $block) ? $block['default_content'] : null,
-                'block_state' => isset($block['block_state']) && is_string($block['block_state'])
-                    ? $block['block_state']
-                    : 'editable',
-                'sort_order' => isset($block['sort_order']) ? (int) $block['sort_order'] : (int) $index,
-            ];
-
-            $this->templateBlockRepository->upsertByIdForTemplate($blockId, $values);
+                ...TemplateBlockPayloadDto::columnsFromSnapshot($block, (int) $index),
+            ]);
         }
 
         $blockIdsInUseByDocuments = $this->documentBlockRepository
@@ -812,7 +802,7 @@ class TemplateService implements TemplateServiceInterface
     /**
      * @param  array<string, mixed>  $publishedSnapshot
      */
-    private function restoreReviewersFromPublishedSnapshotIfPresent(Template $template, array $publishedSnapshot): void
+    private function restoreReviewersFromPublishedSnapshotIfPresent(Template $template, array $publishedSnapshot, string $actorId): void
     {
         if (! array_key_exists('reviewers', $publishedSnapshot) || ! is_array($publishedSnapshot['reviewers'])) {
             return;
@@ -839,7 +829,8 @@ class TemplateService implements TemplateServiceInterface
                 'status' => 'pending',
             ];
         }
-        $this->templateReviewerRepository->replaceTemplateReviewers($templateId, $filteredTemplateReviewers);
+        $previous = $this->templateReviewerRepository->replaceTemplateReviewers($templateId, $filteredTemplateReviewers);
+        $this->templateReviewerAssignmentService->auditChange($templateId, $actorId, 'template_reviewers', $previous, $filteredTemplateReviewers);
 
         $filteredDocumentReviewers = [];
         foreach ($documentReviewers as $index => $row) {
@@ -853,7 +844,8 @@ class TemplateService implements TemplateServiceInterface
                     : $index + 1,
             ];
         }
-        $this->templateReviewerRepository->replaceDocumentReviewers($templateId, $filteredDocumentReviewers);
+        $previous = $this->templateReviewerRepository->replaceDocumentReviewers($templateId, $filteredDocumentReviewers);
+        $this->templateReviewerAssignmentService->auditChange($templateId, $actorId, 'document_reviewers', $previous, $filteredDocumentReviewers);
     }
 
     /**
@@ -900,6 +892,7 @@ class TemplateService implements TemplateServiceInterface
                 'review_stages' => $this->cloneTemplateReviewStages($kind, $templateMeta, $source),
                 'review_mode' => $this->cloneTemplateReviewMode($kind, $templateMeta, $source),
                 'document_review_mode' => $this->cloneTemplateDocumentReviewMode($kind, $templateMeta, $source),
+                'theme_id' => $this->cloneTemplateNullableFk($kind, $templateMeta, $source, 'theme_id'),
             ]);
 
             $this->templateRepository->insertBlocksFromPublishedSnapshot((string) $target->getKey(), $published['blocks']);
@@ -971,6 +964,7 @@ class TemplateService implements TemplateServiceInterface
                 'review_stages' => $source->review_stages,
                 'review_mode' => $source->review_mode,
                 'document_review_mode' => $this->resolveStoredDocumentReviewModeForClone($source),
+                'theme_id' => $source->theme_id,
             ]);
 
             $this->templateRepository->replicateBlocks($source, $target);
@@ -1291,38 +1285,6 @@ class TemplateService implements TemplateServiceInterface
     }
 
     /**
-     * Normaliza los atributos de actualización contra el scope de la plantilla.
-     *
-     * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
-     */
-    private function normalizeUpdateAttributesAgainstTemplateScope(Template $template, array $attributes): array
-    {
-        $visibilityValue = $this->normalizeTemplateVisibilityLevelValue($template->visibility_level);
-        $visibilityLevel = TemplateVisibilityLevel::from($visibilityValue);
-
-        $ctx = new AcademicScopeContext(
-            visibilityLevel: $visibilityLevel,
-            templateStudyTypeId: is_string($template->study_type_id) && $template->study_type_id !== '' ? $template->study_type_id : null,
-            templateStudyId: is_string($template->study_id) && $template->study_id !== '' ? $template->study_id : null,
-            templateModuleId: is_string($template->module_id) && $template->module_id !== '' ? $template->module_id : null,
-            entityStudyTypeId: is_string($template->study_type_id) && $template->study_type_id !== '' ? $template->study_type_id : null,
-            entityStudyId: is_string($template->study_id) && $template->study_id !== '' ? $template->study_id : null,
-            entityModuleId: is_string($template->module_id) && $template->module_id !== '' ? $template->module_id : null,
-            onModuleConflict: 'La plantilla debe mantenerse en el mismo módulo.',
-            onStudyConflict: 'La plantilla debe mantenerse en el mismo estudio.',
-            onModuleStudyMismatch: 'El módulo debe pertenecer al mismo estudio de la plantilla.',
-            onModuleTypeMismatch: 'El módulo debe pertenecer a un estudio del mismo tipo que la plantilla.',
-            onStudyTypeMismatch: 'El estudio debe pertenecer al mismo tipo de estudio de la plantilla.',
-            onModuleNotFound: 'El módulo seleccionado no existe.',
-            onStudyModuleMismatch: 'El estudio indicado no corresponde con el módulo seleccionado.',
-            strictTemplateIds: true,
-        );
-
-        return AcademicScopeNormalizer::normalize($this->academicHierarchyRepository, $ctx, $attributes);
-    }
-
-    /**
      * Sincroniza los revisores de la plantilla normativa.
      */
     public function syncReviewers(string $templateId, SyncUsersDto $dto): void
@@ -1349,44 +1311,18 @@ class TemplateService implements TemplateServiceInterface
             && $this->templateReviewerRepository->existsReviewerForTemplate($templateId, $userId);
     }
 
-    /**
-     * Determina si el viewer debe recibir el snapshot publicado o el contenido vivo,
-     * y si es revisor asignado activo. Encapsula la lógica de branching del show()
-     * del TemplateController — espejo de DocumentService::resolveDocumentViewerContext().
-     *
-     * @return array{serve_published_snapshot: bool, is_assigned_reviewer: bool}
-     */
-    public function resolveTemplateViewerContext(Template $model, string $templateId, string $viewerId): array
+    public function publishedVersionServedTo(JwtUser $viewer, Template $template): ?EntityVersion
     {
-        // Admin de SOLO LECTURA: ve el contenido VIVO de cualquier plantilla (sin forzar el
-        // snapshot publicado). No se le trata como creador ni revisor: no puede mutar nada.
-        $viewer = auth()->user();
-        if ($viewer instanceof JwtUser && $viewer->canReadAll()) {
-            $isAssignedReviewer = $model->status === 'in_review'
-                && $this->templateReviewerRepository->existsReviewerForTemplate($templateId, $viewerId);
-
-            return [
-                'serve_published_snapshot' => false,
-                'is_assigned_reviewer' => $isAssignedReviewer,
-            ];
+        if ($viewer->can('viewWorkingCopy', $template)) {
+            return null;
         }
 
-        $isCreator = (string) $model->created_by === $viewerId;
-        $isAssignedReviewer = false;
-        $servePublishedSnapshot = false;
-
-        if (! $isCreator && in_array($model->status, ['draft', 'in_review', 'rejected'], true)) {
-            $isAssignedReviewer = $model->status === 'in_review'
-                && $this->templateReviewerRepository->existsReviewerForTemplate($templateId, $viewerId);
-
-            if (! $isAssignedReviewer) {
-                $servePublishedSnapshot = true;
-            }
+        $published = $this->findLatestPublishedVersion((string) $template->id);
+        // Sin snapshot legible no hay nada que servir: nunca se cae a la copia de trabajo.
+        if (! is_array($published?->snapshot_data)) {
+            throw new NotFoundHttpException;
         }
 
-        return [
-            'serve_published_snapshot' => $servePublishedSnapshot,
-            'is_assigned_reviewer' => $isAssignedReviewer,
-        ];
+        return $published;
     }
 }

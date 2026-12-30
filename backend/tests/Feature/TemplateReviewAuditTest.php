@@ -163,12 +163,8 @@ class TemplateReviewAuditTest extends TestCase
     }
 
     /**
-     * Plantilla global en borrador: usada para el flujo submit→approve→publish, porque
-     * tras publicar el revisor sigue viéndola por la rama de catálogo publicado (una
-     * personal dejaría de ser visible para el revisor y rompería findOrFail al limpiar
-     * el snapshot de submission). Al ser no-personal, requiere validador de documento.
-     *
-     * @param  list<string>  $reviewerIds
+     * Plantilla global en borrador, para el flujo submit→approve→publish. Al ser no personal,
+     * requiere validador de documento.
      */
     private function seedGlobalDraftTemplate(string $creatorId, array $reviewerIds): string
     {

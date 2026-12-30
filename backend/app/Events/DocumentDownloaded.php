@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Events;
 
+use App\Http\Controllers\Api\DocumentDocxController;
 use App\Http\Controllers\Api\DocumentExportController;
 use Illuminate\Foundation\Events\Dispatchable;
 use Maya\Messaging\Contracts\AuditableEvent;
@@ -11,9 +12,9 @@ use Maya\Messaging\Listeners\RecordAuditableEvent;
 use Maya\Messaging\Support\MessagingConfig;
 
 /**
- * Hecho de negocio: un usuario ha descargado el PDF de un documento (el HEAD
- * publicado o el snapshot de una versión histórica). Disparado desde
- * {@see DocumentExportController}; el wildcard del
+ * Hecho de negocio: un usuario ha descargado un documento en PDF (el HEAD
+ * publicado o el snapshot de una versión histórica) o en Word. Disparado desde
+ * {@see DocumentExportController} y {@see DocumentDocxController}; el wildcard del
  * package shared-messaging ({@see RecordAuditableEvent})
  * publica al exchange `maya.audit` tras commit.
  */

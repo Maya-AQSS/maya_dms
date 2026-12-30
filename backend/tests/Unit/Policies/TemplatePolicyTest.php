@@ -8,14 +8,18 @@ use App\Enums\TemplateVisibilityLevel;
 use App\Models\JwtUser;
 use App\Models\Template;
 use App\Policies\TemplatePolicy;
+use App\Services\Contracts\TemplateServiceInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Tests\Concerns\SeedsTemplatePublicationAnchor;
 use Tests\TestCase;
 
 class TemplatePolicyTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsTemplatePublicationAnchor;
 
     private TemplatePolicy $policy;
 
@@ -141,23 +145,7 @@ class TemplatePolicyTest extends TestCase
             visibilityLevel: TemplateVisibilityLevel::Personal->value,
         );
 
-        DB::table('entity_versions')->insert([
-            'id' => (string) Str::uuid(),
-            'versionable_type' => Template::class,
-            'versionable_id' => $template->id,
-            'version_number' => 1,
-            'base_version_id' => null,
-            'change_set' => null,
-            'status' => 'published',
-            'created_by' => $creatorId,
-            'published_by' => $creatorId,
-            'published_at' => now(),
-            'changelog' => 'v1',
-            'snapshot_data' => json_encode(['template' => ['id' => $template->id]], JSON_THROW_ON_ERROR),
-            'is_snapshot_immutable' => 1,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $this->seedPublishedTemplateSnapshot($template, $creatorId);
 
         $peer = $this->makeJwtUser($peerId, ['template.show']);
 
@@ -430,10 +418,12 @@ class TemplatePolicyTest extends TestCase
         $this->assertFalse($this->policy->viewHistory($noSlug, $template));
     }
 
-    public function test_publish_allows_creator_without_reviewers_even_if_non_personal(): void
+    /** La política dice quién puede pedirlo; que a una compartida le faltan validadores lo explica el servicio. */
+    public function test_publish_lets_the_creator_ask_but_a_shared_template_needs_reviewers(): void
     {
         $creatorId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
         $user = $this->makeJwtUser($creatorId);
+        auth()->setUser($user);
         $template = $this->makeTemplate(
             createdBy: $creatorId,
             status: 'draft',
@@ -441,6 +431,11 @@ class TemplatePolicyTest extends TestCase
         );
 
         $this->assertTrue($this->policy->publish($user, $template));
+
+        $this->expectExceptionObject(ValidationException::withMessages([
+            'reviewers' => [__('validation.template_review.reviewers_required')],
+        ]));
+        app(TemplateServiceInterface::class)->publishWithSnapshot((string) $template->id, 'Sin validadores', $creatorId);
     }
 
     public function test_publish_denied_for_creator_when_template_has_reviewers(): void
@@ -551,20 +546,6 @@ class TemplatePolicyTest extends TestCase
      */
     private function seedPublishedTemplateSnapshot(Template $template, string $createdBy): void
     {
-        DB::table('entity_versions')->insert([
-            'id' => (string) Str::uuid(),
-            'versionable_type' => Template::class,
-            'versionable_id' => $template->id,
-            'version_number' => 1,
-            'status' => 'published',
-            'is_snapshot_immutable' => 1,
-            'created_by' => $createdBy,
-            'published_by' => $createdBy,
-            'published_at' => now(),
-            'changelog' => 'v1',
-            'snapshot_data' => json_encode(['template' => ['id' => $template->id]], JSON_THROW_ON_ERROR),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $this->seedCanonicalPublicationForTemplate((string) $template->id, 1, $createdBy, []);
     }
 }

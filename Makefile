@@ -1,4 +1,4 @@
-.PHONY: install up down restart logs shell-backend shell-frontend migrate seed test lint reverb pdf-poc pdf-a11y-check
+.PHONY: install up down restart logs shell-backend shell-frontend migrate seed test lint queue-logs queue-failed reverb pdf-poc pdf-a11y-check
 
 # ─── Setup inicial ────────────────────────────────────────────
 install:
@@ -74,12 +74,12 @@ lint:
 	docker compose exec backend ./vendor/bin/pint
 	docker compose exec frontend npx biome check --write ./src
 
-# ─── Horizon (RabbitMQ queue monitor) ────────────────────────
-horizon:
-	docker compose exec backend php artisan horizon
+# ─── Colas ────────────────────────────────────────────────────
+queue-logs:
+	docker compose logs -f queue-worker
 
-horizon-status:
-	docker compose exec backend php artisan horizon:status
+queue-failed:
+	docker compose exec backend php artisan queue:failed
 
 # ─── Reverb (WebSocket server) ────────────────────────────────
 reverb:

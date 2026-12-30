@@ -56,7 +56,7 @@ class DocumentReviewService
     public function approveReview(string $documentId, string $reviewId, string $actorId, ?string $publicationChangelog = null): DocumentDto
     {
         $approved = $this->documentRepository->transaction(function () use ($documentId, $reviewId, $actorId, $publicationChangelog) {
-            $document = $this->documentRepository->findOrFail($documentId);
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
 
             if ($document->status !== 'in_review') {
                 throw ValidationException::withMessages([
@@ -226,7 +226,7 @@ class DocumentReviewService
     public function rejectReview(string $documentId, string $reviewId, string $actorId, ?string $reason = null): DocumentDto
     {
         $rejected = $this->documentRepository->transaction(function () use ($documentId, $reviewId, $actorId, $reason) {
-            $document = $this->documentRepository->findOrFail($documentId);
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
 
             if ($document->status !== 'in_review') {
                 throw ValidationException::withMessages([

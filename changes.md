@@ -429,3 +429,46 @@ PRESERVADAS (con veredicto definitivo):
 - **Endpoint(s) afectado(s)**: GET media firmada (show).
 - **Impacto en cliente**: observable sí (texto del error; códigos HTTP intactos).
 - **Decidido por**: security review F6.
+
+## [LARAVEL-13] Reglas y respuestas que cambian en documentos, plantillas y auditoría
+- **Fecha**: 2026-12-28
+- **Severidad**: MEDIUM
+- **Qué cambió**:
+  - `POST /documents`: `template_version_id` tiene que ser la última versión publicada de la plantilla; si no, 422.
+  - Envío y publicación de un documento, y `GET /documents/{id}/reviewers`: si su versión de plantilla no define
+    validadores, valen los de la última publicada, salvo que el documento ya se publicara así con ella. Si no se
+    puede saber quién valida, 422.
+  - La visibilidad y el ámbito de una plantilla cuentan al publicarla, no al guardarlos en la copia de trabajo.
+  - Comentarios: tras ceder un documento, su autor solo ve los suyos y no puede comentar. Los borrados llegan con
+    `body` vacío.
+  - Guardar un bloque con un marco (`iframe`) que no sea `https:`: 422.
+  - Descartar un borrador cuya versión publicada no se puede leer: 422, y se conserva el borrador.
+  - Subir una imagen con un `context_id` mal formado: 422 (antes, 500). Asignar validadores sin poder leer los
+    permisos: 503 (antes, 422).
+  - Vistas previas: 60 por minuto y usuario; después, 429.
+  - Auditoría: se añaden las bajas de compartidos, los cambios de validadores, las descargas en Word, la vida de
+    los temas y los rechazos al publicar, ceder o enviar a validación lo que es de otra persona.
+  - `notifications:evaluate-rules`: una condición solo puede mirar los campos de `ConditionCatalog`, los que ofrece
+    el dashboard; con otro, la regla falla y queda en el log. `max_rows` no pasa de 1000. Se aplica la audiencia
+    de la regla: fuera de ella no se avisa a nadie.
+- **Endpoint(s) afectado(s)**: los citados, bajo `/api/v1`.
+- **Impacto en cliente**: ninguno en el frontend, que ya crea con la última versión y no edita la visibilidad de
+  una plantilla publicada.
+
+## [LARAVEL-13] Una plantilla compartida tiene siempre validador; el titular puede validar su documento
+- **Fecha**: 2026-12-30
+- **Severidad**: MEDIUM
+- **Qué cambió**:
+  - `POST /templates/{id}/submit-review`, `/publish` y la última aprobación piden lo mismo a una plantilla compartida
+    (visibilidad distinta de `personal`): al menos un validador de la plantilla y otro de sus documentos, que pueden
+    ser su autor. Si falta, 422 en `errors.reviewers` o `errors.document_reviewers`.
+  - `PATCH /templates/{id}`: abrir a más gente una plantilla ya publicada pide lo mismo. En borrador se puede cambiar
+    la visibilidad sin tenerlos: se comprueba al enviarla.
+  - Los dos mensajes dicen qué falta y que puede ser uno mismo, en castellano, valenciano e inglés.
+  - Una plantilla personal se sigue publicando sin validadores. Las compartidas que ya estaban publicadas sin ellos
+    siguen publicadas y en uso: se les piden al publicar otra versión o una copia.
+  - Documentos, sin cambios en la API: aprueba o rechaza quien está en la lista de validadores, también si es el
+    titular. La documentación lo prohibía.
+- **Endpoint(s) afectado(s)**: los citados, bajo `/api/v1`.
+- **Impacto en cliente**: el asistente ya pedía los dos validadores. Ahora ofrece un botón para añadirse uno mismo.
+- **Decidido por**: el dueño del proyecto.

@@ -71,7 +71,7 @@ function seedPublishedGlobalTemplate(string $creatorId): string
         'versionable_id' => $templateId,
         'version_number' => 1,
         'status' => 'published',
-        'snapshot_data' => ['template' => ['name' => 'Plantilla publicada']],
+        'snapshot_data' => ['template' => ['name' => 'Plantilla publicada', 'visibility_level' => TemplateVisibilityLevel::Global->value]],
         'changelog' => 'v1',
         'created_by' => $creatorId,
         'published_at' => now(),

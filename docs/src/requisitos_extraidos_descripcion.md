@@ -27,7 +27,7 @@
 |----|-----------|---------|
 | RF-DESC-008 | Máquina de Estados del Documento | Borrador → En Revisión → Publicado. Al publicarse nueva versión, la anterior se conserva en historial. **[NOTA D-33]** Si la plantilla define publicación manual, se añade estado intermedio **"Validado"**: Borrador → En Revisión → Validado → Publicado. Solo el creador puede pulsar "Publicar". Si publicación automática (default), se mantiene el flujo de 3 estados. |
 | RF-DESC-009 | Borrador editable por autor | Solo el autor edita en estado Borrador. |
-| RF-DESC-010 | En Revisión bloqueado + feedback | Bloqueado para el autor. El revisor lee y añade feedback. **[NOTA D-02]** El revisor **solo puede comentar**, aceptar o rechazar. No puede editar contenido. **[NOTA D-05]** La revisión es **opcional**: si no se asigna revisor, se puede publicar directamente. |
+| RF-DESC-010 | En Revisión bloqueado + feedback | Bloqueado para el autor. El revisor lee y añade feedback. **[NOTA D-02]** El revisor **solo puede comentar**, aceptar o rechazar. No puede editar contenido. **[NOTA D-05]** La revisión es **opcional**: si no se asigna revisor, se puede publicar directamente. **Decidido el 30-12-2026:** una plantilla compartida siempre tiene al menos un validador, que puede ser su autor; solo una personal se publica sin ninguno. |
 | RF-DESC-011 | Publicado inmutable y vigente | Versión oficial, inmutable. Las anteriores se conservan. |
 
 ### Jerarquía y Agrupación
@@ -91,7 +91,7 @@
 | RNF-DESC-004 | Idioma: Español (base) | Preparado para i18n en frontend (React) y backend (Laravel lang) para lenguas cooficiales futuras. |
 | RNF-DESC-005 | SSO Zero-Click JWT | Login desde dashboard corporativo. Laravel valida firma (Zero Trust). Datos de usuario vía FDW Solo Lectura. |
 | RNF-DESC-006 | Auditoría física (PDF) | PDF con Hash criptográfico o QR + fecha + autor + versión. Evita falsificaciones impresas. |
-| RNF-DESC-007 | Segregación de Funciones (SoD) | Autor ≠ Aprobador. Policies estrictas. Prevención IDOR: no confiar en IDs del frontend. |
+| RNF-DESC-007 | Segregación de Funciones (SoD) | Autor ≠ Aprobador. Policies estrictas. Prevención IDOR: no confiar en IDs del frontend. **Decidido el 30-12-2026:** el autor sí puede validar lo suyo si está en la lista de validadores. |
 | RNF-DESC-008 | Anti-DoS en búsquedas | Sin Full-Text Search en JSON. Filtros estáticos indexados en B-Tree. |
 | RNF-DESC-009 | PDF generado asíncronamente (Jobs/Queues) | Colas de trabajos para notificaciones y PDFs. Respuesta HTTP < 50ms. |
 | RNF-DESC-010 | Rendimiento FDW | Prohibidos JOINs complejos hacia tabla externa. Usar caché o payload del token para datos de sesión. |
@@ -118,7 +118,7 @@
 | ID | Restricción | Detalle |
 |----|-------------|---------|
 | R-DESC-001 | Audit Trail inmutable | Acciones de publicación/aprobación con estampa de tiempo del servidor (nunca del cliente). Append-Only. |
-| R-DESC-002 | SoD estricta | `user_id` creador ≠ `reviewer_id` aprobador, independientemente de rol. |
+| R-DESC-002 | SoD estricta | `user_id` creador ≠ `reviewer_id` aprobador, independientemente de rol. **Decidido el 30-12-2026:** el autor sí puede validar lo suyo si está en la lista de validadores. |
 | R-DESC-003 | Zero Trust / Prevención IDOR | Backend no confía en IDs del frontend. Toda consulta cruzada con permisos del JWT. Global Scopes. |
 | R-DESC-004 | Rendimiento FDW acotado | Sin JOINs complejos hacia tabla foránea. Caché/token para datos de sesión. |
 | R-DESC-005 | Inviolabilidad del PDF | QR/Hash criptográfico en cada página del PDF vinculable a la BD. **[NOTA RF-DEPT-054/D-25]** Diferido a post-MVP. El PDF inicial será simple (sin QR ni cabecera corporativa). |
@@ -130,7 +130,7 @@
 
 | ID | Tema | Tipo | Impacto | Acción |
 |----|------|------|---------|--------|
-| SH-DESC-001 | Matriz de Roles Exacta (RBAC) | Dato faltante | Alto | ~~Solicitar al cliente nomenclatura exacta de roles corporativos que viajan en el JWT.~~ **[PARCIALMENTE RESUELTO por D-23, RESUELTO por D-31]** En el MVP no se implementa RBAC completo. 4 roles conocidos: Profesor, Jefe de Departamento, Jefe de Estudios, Dirección (RF-DEPT-049). Se implementan **políticas por usuario** (no por rol). Desde el día 1: validación SoD mínima `creator_id ≠ reviewer_id` (RF-DEPT-074). RBAC completo con roles granulares se difiere a **V2**. |
+| SH-DESC-001 | Matriz de Roles Exacta (RBAC) | Dato faltante | Alto | ~~Solicitar al cliente nomenclatura exacta de roles corporativos que viajan en el JWT.~~ **[PARCIALMENTE RESUELTO por D-23, RESUELTO por D-31]** En el MVP no se implementa RBAC completo. 4 roles conocidos: Profesor, Jefe de Departamento, Jefe de Estudios, Dirección (RF-DEPT-049). Se implementan **políticas por usuario** (no por rol). Desde el día 1: validación SoD mínima `creator_id ≠ reviewer_id` (RF-DEPT-074). RBAC completo con roles granulares se difiere a **V2**. **Decidido el 30-12-2026:** el autor sí puede validar lo suyo si está en la lista de validadores. |
 | SH-DESC-002 | Infraestructura de Colas | ~~Dato faltante~~ | ~~Medio~~ | **[✅ RESUELTO por D-24]** RabbitMQ como sistema de colas. La app solo emite eventos a RabbitMQ; no muestra notificaciones in-app. |
 | SH-DESC-003 | Motor de Renderizado PDF | ~~Supuesto~~ | ~~Medio~~ | **[✅ RESUELTO por D-25]** Puppeteer/Chromium headless. Generación asíncrona (Job en cola). PDFs cacheados, regenerados si el documento cambia. |
 | SH-DESC-004 | Destino de Notificaciones | ~~Supuesto~~ | ~~Bajo~~ | **[✅ RESUELTO por D-24/D-27]** Confirmado: Maya PD solo emite evento a RabbitMQ. La app NO muestra notificaciones. La visualización de notificaciones la gestiona una herramienta externa. |

@@ -49,4 +49,6 @@ return [
     'process_context' => [
         'mismatch' => 'The process context does not match the resource.',
     ],
+
+    'permissions_unavailable' => 'Permissions could not be read. Try again in a few minutes.',
 ];

@@ -11,8 +11,9 @@ use App\Models\Concerns\HasPresentationAttributes;
 use App\Observers\DocumentObserver;
 use App\Policies\DocumentPolicy;
 use App\Support\DocumentHeadSnapshot;
-use App\Support\TemplateHeadSnapshot;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -30,8 +31,22 @@ use Illuminate\Support\Facades\DB;
  * Ancla en proceso/plantilla; metadatos de título, ámbito, titularidad y estado del ciclo en la versión cabezal ({@see EntityVersion}, número 0).
  */
 #[ObservedBy(DocumentObserver::class)]
+#[Table(keyType: 'string', incrementing: false)]
+#[Fillable([
+    'template_id',
+    'template_version_id',
+    'process_id',
+    'head_entity_version_id',
+])]
 class Document extends Model
 {
+    /**
+     * Los comentarios de un documento no se separan por versión, al contrario que los de una
+     * plantilla: todos se han guardado siempre con la 1. Separarlos ocultaría los que ya hay en
+     * las revisiones en curso.
+     */
+    public const int COMMENTS_VERSION = 1;
+
     use HasAcademicOverlapScope, HasCommentingStatus, HasEntityVersionHead, HasPresentationAttributes, HasUuids, SoftDeletes;
 
     /**
@@ -136,7 +151,9 @@ class Document extends Model
                     $subQuery->select(DB::raw(1))
                         ->from('document_shares')
                         ->whereColumn('document_shares.document_id', 'documents.id')
-                        ->where('user_id', $userId);
+                        ->where('user_id', $userId)
+                        // Un compartido de solo lectura no da pie a escribir.
+                        ->where('permission', 'edit');
                 })
                 ->orWhere(function ($q) use ($userId) {
                     // Any assigned reviewer (any status) can see the document while in_review.
@@ -171,8 +188,6 @@ class Document extends Model
      */
     private static function wherePublishedNonPersonalCatalogExists(Builder $query): void
     {
-        $visibilityExpr = TemplateHeadSnapshot::jsonTemplateFieldExpression('catalog_tpl_head_ev', 'visibility_level');
-
         $query->whereExists(function ($sub) {
             $sub->select(DB::raw(1))
                 ->from('entity_versions as pub_snap')
@@ -180,18 +195,8 @@ class Document extends Model
                 ->where('pub_snap.versionable_type', self::class)
                 ->where('pub_snap.version_number', '>', 0)
                 ->where('pub_snap.status', 'published');
-        })->whereExists(function ($sub) use ($visibilityExpr) {
-            $sub->select(DB::raw(1))
-                ->from('templates as catalog_tpl')
-                ->join(
-                    'entity_versions as catalog_tpl_head_ev',
-                    'catalog_tpl_head_ev.id',
-                    '=',
-                    'catalog_tpl.head_entity_version_id'
-                )
-                ->whereColumn('catalog_tpl.id', 'documents.template_id')
-                ->whereRaw("{$visibilityExpr} != 'personal'");
         });
+        Template::whereShared($query, 'documents.template_id');
     }
 
     protected static function delegatedAttributes(): array
@@ -247,33 +252,29 @@ class Document extends Model
 
         $builder->join('entity_versions as document_head_ev', 'document_head_ev.id', '=', 'documents.head_entity_version_id');
 
-        // Precompute aggregate columns to avoid N+1 accessor queries on list endpoints.
-        $type = addslashes(self::class);
-        $statusExpr = DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'status');
-        $builder->addSelect([
-            DB::raw("GREATEST(1, COALESCE((
-                SELECT MAX(ev.version_number)
-                FROM entity_versions ev
-                WHERE ev.versionable_type = '{$type}'
-                  AND ev.versionable_id = documents.id
-                  AND ev.status = 'published'
-            ), 0)) AS current_version"),
-            DB::raw("CASE WHEN {$statusExpr} = 'draft' THEN NULL
-                ELSE COALESCE(
-                    (SELECT MIN(dr.created_at) FROM document_reviews dr WHERE dr.document_id = documents.id),
-                    (SELECT ev.published_at FROM entity_versions ev
-                     WHERE ev.versionable_type = '{$type}' AND ev.versionable_id = documents.id
-                       AND ev.status = 'published'
-                     ORDER BY ev.version_number ASC LIMIT 1)
-                )
-            END AS submitted_at"),
-            DB::raw("CASE WHEN {$statusExpr} != 'published' THEN NULL
-                ELSE (SELECT ev.published_at FROM entity_versions ev
-                      WHERE ev.versionable_type = '{$type}' AND ev.versionable_id = documents.id
-                        AND ev.status = 'published'
-                      ORDER BY ev.version_number DESC LIMIT 1)
-            END AS published_at"),
-        ]);
+        $builder->addSelect(self::lifecycleColumns());
+    }
+
+    /**
+     * Versión y fechas del ciclo, para que sus accesores no consulten por cada documento. No miran
+     * el estado: lo aplican los accesores, sobre la copia que se sirva a cada usuario.
+     *
+     * @return list<Expression<string>>
+     */
+    public static function lifecycleColumns(): array
+    {
+        $published = "FROM entity_versions ev
+            WHERE ev.versionable_type = '".self::class."' AND ev.versionable_id = documents.id AND ev.status = 'published'
+              AND ev.version_number > 0"; // La 0 es la copia de trabajo, que publicada no lleva fecha.
+
+        return [
+            DB::raw("GREATEST(1, COALESCE((SELECT MAX(ev.version_number) {$published}), 0)) AS current_version"),
+            DB::raw("COALESCE(
+                (SELECT MIN(dr.created_at) FROM document_reviews dr WHERE dr.document_id = documents.id),
+                (SELECT ev.published_at {$published} ORDER BY ev.version_number ASC LIMIT 1)
+            ) AS submitted_at"),
+            DB::raw("(SELECT ev.published_at {$published} ORDER BY ev.version_number DESC LIMIT 1) AS published_at"),
+        ];
     }
 
     /**
@@ -321,17 +322,6 @@ class Document extends Model
         });
     }
 
-    protected $keyType = 'string';
-
-    public $incrementing = false;
-
-    protected $fillable = [
-        'template_id',
-        'template_version_id',
-        'process_id',
-        'head_entity_version_id',
-    ];
-
     public function getAttribute($key): mixed
     {
         if (in_array($key, DocumentHeadSnapshot::DELEGATED_ATTRIBUTES, true)) {
@@ -354,11 +344,6 @@ class Document extends Model
         };
     }
 
-    public function currentVersion(): int
-    {
-        return $this->current_version;
-    }
-
     /**
      * Número de versión publicada canónica ({@see EntityVersion}), con convención «1» antes de la primera publicación.
      *
@@ -371,7 +356,7 @@ class Document extends Model
         // column whenever the model is loaded via a query that includes the scope
         // (e.g. DocumentRepository::findOrFail). Reading it here avoids the extra
         // Eloquent subquery below. The fallback executes only when the model was
-        // loaded without the global scope (e.g. findWithBlocksAndThemeOrFail which
+        // loaded without the global scope (e.g. findWithBlocksOrFail which
         // strips `user_access` but does NOT add the aggregate selects).
         if (array_key_exists('current_version', $this->attributes)) {
             return max(1, (int) $this->attributes['current_version']);
@@ -395,12 +380,12 @@ class Document extends Model
      */
     public function getSubmittedAtAttribute(mixed $value): ?Carbon
     {
-        if (array_key_exists('submitted_at', $this->attributes)) {
-            return $this->attributes['submitted_at'] !== null ? Date::parse($this->attributes['submitted_at']) : null;
-        }
-
         if ($this->status === 'draft') {
             return null;
+        }
+
+        if (array_key_exists('submitted_at', $this->attributes)) {
+            return $this->attributes['submitted_at'] !== null ? Date::parse($this->attributes['submitted_at']) : null;
         }
 
         $reviewFirst = DB::table('document_reviews')
@@ -416,6 +401,7 @@ class Document extends Model
                 ->where('versionable_type', self::class)
                 ->where('versionable_id', $this->getKey())
                 ->where('status', 'published')
+                ->where('version_number', '>', 0)
                 ->orderBy('version_number')
                 ->first();
 
@@ -432,12 +418,12 @@ class Document extends Model
      */
     public function getPublishedAtAttribute(mixed $value): ?Carbon
     {
-        if (array_key_exists('published_at', $this->attributes)) {
-            return $this->attributes['published_at'] !== null ? Date::parse($this->attributes['published_at']) : null;
-        }
-
         if ($this->status !== 'published') {
             return null;
+        }
+
+        if (array_key_exists('published_at', $this->attributes)) {
+            return $this->attributes['published_at'] !== null ? Date::parse($this->attributes['published_at']) : null;
         }
 
         $ev = EntityVersion::query()

@@ -110,6 +110,19 @@ class ProcessRepository implements ProcessRepositoryInterface
             ->exists();
     }
 
+    public function isInSubtreeOf(string $processId, string $rootId): bool
+    {
+        // UNION (sin ALL) termina aunque ya hubiera un ciclo guardado.
+        return DB::selectOne(<<<'SQL'
+            WITH RECURSIVE ancestors(id) AS (
+                SELECT ?::uuid
+                UNION
+                SELECT p.process_parent_id FROM processes p JOIN ancestors a ON a.id = p.id WHERE p.process_parent_id IS NOT NULL
+            )
+            SELECT EXISTS (SELECT 1 FROM ancestors WHERE id = ?::uuid) AS found
+            SQL, [$processId, $rootId])->found;
+    }
+
     /**
      * Conteo de dependientes afectados por el borrado, sobre TODAS las filas
      * (sin scopes de visibilidad por usuario), porque el borrado las afecta a todas.

@@ -22,7 +22,7 @@ use Illuminate\Support\Carbon;
  *
  * Los assets de imagen se resuelven igual que en el Blade `documents.render`:
  *   - preview (iframe blob): `data:` URI base64.
- *   - PDF (WeasyPrint): `file://` del filesystem del contenedor.
+ *   - PDF: `file://`, que {@see MediaInliner} incrusta al llamar a WeasyPrint.
  */
 class CoverRenderService
 {

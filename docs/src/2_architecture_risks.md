@@ -140,7 +140,7 @@ C4Container
 | **R** Repudiation | Usuario niega haber realizado acción crítica (publicación, rechazo) | 🟠 ALTA | Audit Trail en tabla separada con `user_id` del JWT y timestamp de servidor; registrar IP y User-Agent |
 | **I** Info Disclosure | Payload del token expone datos sensibles si se logea sin sanitizar | 🟡 MEDIA | Nunca loguear el token completo; solo loguear `sub` (user ID) y `exp`; headers JWT filtrados en logs |
 | **D** DoS | Flood de requests con tokens inválidos satura validación criptográfica | 🟠 ALTA | Rate limiting por IP en el middleware antes de validación; circuit breaker para el JWKS endpoint |
-| **E** Elevation of Privilege | Token con claims de rol inexistente eleva privilegios en Maya PD | 🔴 CRÍTICA | MVP usa Policies por usuario (`creator_id ≠ reviewer_id`), no por rol del token; en V2 validar roles contra whitelist |
+| **E** Elevation of Privilege | Token con claims de rol inexistente eleva privilegios en Maya PD | 🔴 CRÍTICA | MVP usa Policies por usuario (valida quien está en la lista de validadores), no por rol del token; en V2 validar roles contra whitelist |
 
 **Decisión arquitectónica:** El JWKS endpoint del dashboard corporativo debe cachearse localmente (TTL: 1h) para evitar dependencia en tiempo real y resistir caídas del sistema externo.
 
@@ -172,7 +172,7 @@ C4Container
 | **R** Repudiation | Revisor niega haber aprobado/rechazado un documento | 🟠 ALTA | Registro en `audit_log` de cada transición de estado con `reviewer_id`, timestamp servidor y hash del documento en ese momento |
 | **I** Info Disclosure | Endpoint de listado retorna documentos de otros usuarios/departamentos | 🔴 CRÍTICA | Global Scope activo siempre; tests automatizados que verifican que user B no ve documentos de user A |
 | **D** DoS | Búsqueda sin filtros sobre tabla de documentos con JSONB voluminoso | 🟠 ALTA | Búsqueda solo por metadatos indexados (B-Tree en `study_id`, `year`, `status`); prohibir queries sobre contenido JSONB sin filtro previo (Restricción 6) |
-| **E** Elevation of Privilege | Usuario intenta aprobar su propio documento (violación SoD) | 🔴 CRÍTICA | Policy `ReviewDocumentPolicy`: `authorize('review', $doc)` retorna 403 si `$doc->creator_id === auth()->id()`; test unitario obligatorio |
+| **E** Elevation of Privilege | Usuario intenta aprobar un documento sin estar en su lista de validadores | 🔴 CRÍTICA | `DocumentPolicy::review()` retorna 403 a quien no está en la lista, también al titular; test obligatorio. El titular puede estar en ella (decidido el 30-12-2026): si es el único validador nadie más revisa el documento, y queda en la auditoría quién lo envió y quién lo aprobó |
 
 ---
 
@@ -304,7 +304,7 @@ HTTP Response (JSON)
 
 | Capa | Responsabilidad | Invocado por |
 |------|----------------|--------------|
-| `Policy` | Autorización: ¿puede este usuario hacer esta acción sobre este recurso? SoD `creator_id ≠ reviewer_id` | Controller (vía `authorize()`) o Service |
+| `Policy` | Autorización: ¿puede este usuario hacer esta acción sobre este recurso? Valida solo quien está en la lista de validadores | Controller (vía `authorize()`) o Service |
 | `Event / Listener` | Emitir eventos de dominio a RabbitMQ tras acciones críticas | Service |
 | `Job` | Procesar tareas asíncronas (PDF, notificaciones) | Service (dispatch) o Event Listener |
 | `Global Scope` | Filtrado IDOR automático en todos los Eloquent Models | Repository (automático vía Eloquent) |
@@ -393,7 +393,7 @@ app/
 
 ### ADR-04 — Policies por Usuario en MVP (vs. RBAC completo)
 **Decisión:** Control de acceso mediante Laravel Policies por usuario; sin roles granulares del JWT en MVP.
-**Motivo:** Los roles vendrán de la BD corporativa en un proyecto futuro ("Roles"); en MVP no están disponibles. SoD `creator_id ≠ reviewer_id` es innegociable desde día 1.
+**Motivo:** Los roles vendrán de la BD corporativa en un proyecto futuro ("Roles"); en MVP no están disponibles. Valida solo quien está en la lista de validadores, donde puede estar el propio autor (decidido el 30-12-2026).
 **Trade-off:** Las Policies deben reescribirse en V2 para incorporar roles; diseñar las Policies con interfaz clara para facilitar extensión.
 
 ### ADR-05 — Caché Redis para FDW y Jerarquía (vs. Queries Directas)
@@ -413,7 +413,7 @@ app/
 
 | Severidad | Cantidad | Ejemplos principales |
 |-----------|----------|---------------------|
-| 🔴 CRÍTICA | 11 | IDOR en API, SoD bypass, token forjado, FDW full-scan, URL PDF pública, tampering en audit_log |
+| 🔴 CRÍTICA | 11 | IDOR en API, aprobar sin ser validador, token forjado, FDW full-scan, URL PDF pública, tampering en audit_log |
 | 🟠 ALTA | 9 | DoS en BD, XSS en bloques, Job PDF no autorizado, lock WebSocket flood, FDW info disclosure |
 | 🟡 MEDIA | 3 | Token payload en logs, canal presencia, Chromium sandbox |
 

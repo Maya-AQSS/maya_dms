@@ -49,4 +49,6 @@ return [
     'process_context' => [
         'mismatch' => 'El context de procés no coincidix amb el recurs.',
     ],
+
+    'permissions_unavailable' => 'No s\'han pogut llegir els permisos. Torna a intentar-ho en uns minuts.',
 ];

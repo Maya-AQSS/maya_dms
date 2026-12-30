@@ -8,7 +8,6 @@ use App\DTOs\Templates\UpdateTemplateDto;
 use App\Events\OwnershipTransferred;
 use App\Models\EntityVersion;
 use App\Models\Template;
-use App\Repositories\Contracts\AcademicHierarchyRepositoryInterface;
 use App\Repositories\Contracts\DocumentBlockRepositoryInterface;
 use App\Repositories\Contracts\EntityVersionRepositoryInterface;
 use App\Repositories\Contracts\TemplateBlockRepositoryInterface;
@@ -95,6 +94,9 @@ final class TemplateServiceOwnershipTransferNotificationTest extends TestCase
         $updated->setRelation('headVersion', $updatedHead);
 
         $templateRepo = Mockery::mock(TemplateRepositoryInterface::class);
+        $templateRepo->shouldReceive('transaction')->andReturnUsing(static fn (callable $work): mixed => $work());
+        $templateRepo->shouldReceive('lock')->once();
+        $templateRepo->shouldReceive('findOrFailWithoutCatalogScope')->once()->andReturn($template);
         $templateRepo->shouldReceive('update')->once()->andReturn($updated);
 
         $userDirectory = Mockery::mock(UserDirectoryRepositoryInterface::class);
@@ -125,7 +127,6 @@ final class TemplateServiceOwnershipTransferNotificationTest extends TestCase
             Mockery::mock(TemplateReviewService::class),
             Mockery::mock(TemplateReviewerAssignmentService::class),
             Mockery::mock(DocumentBlockRepositoryInterface::class),
-            Mockery::mock(AcademicHierarchyRepositoryInterface::class),
             $userDirectory,
             // EntityVersionDestroyService y TemplateVersionBlockLayerResolver son
             // `final` (no mockeables): instancias reales con deps mockeadas — no se
