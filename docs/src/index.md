@@ -23,7 +23,7 @@ features:
 
   - icon: 🔄
     title: Ciclo de Vida ISO 9001
-    details: Máquina de estados Borrador → En Revisión → Publicado con 0-N validadores configurables (síncrono o asíncrono), Segregación de Funciones y Audit Trail Append-Only inmutable.
+    details: Máquina de estados Borrador → En Revisión → Publicado con validadores configurables por plantilla (síncrono o asíncrono), aprobación solo por quien está en la lista y Audit Trail Append-Only inmutable.
 
   - icon: 📄
     title: PDF Oficial Asíncrono

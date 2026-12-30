@@ -88,6 +88,8 @@
 
 **Respuesta provisional:** Tanto plantillas como documentos pueden pasar por revision si se les asigna un revisor. Si no se asigna revisor, se publican directamente.
 
+**Decidido el 30-12-2026:** una plantilla compartida siempre tiene al menos un validador, que puede ser su autor; solo una personal se publica sin ninguno.
+
 ---
 
 ### D-06 — Número de validadores: ¿1 o N?
@@ -482,6 +484,8 @@ Respuesta provisional: el dashboard SÍ muestra información sobre validaciones 
 
 Respuesta provisional: se implementa una validación en el backend que asegura que el `creator_id` del documento no puede ser igual al `reviewer_id` que aprueba la validación. Esto garantiza la segregación de funciones (SoD) mínima requerida por ISO 9001, incluso sin un sistema RBAC completo. De esta manera, se cumple con los requisitos normativos sin limitar las acciones de los usuarios por roles específicos. Por el momento seran politicas referidas al usuario posteriormente en la V2 ya implementaremos roles para cada accion de la app, pero la validacion de que el creador no pueda auto-validarse se implementa desde el inicio para asegurar el cumplimiento normativo.
 
+**Decidido el 30-12-2026:** el autor sí puede validar lo suyo si está en la lista de validadores.
+
 ---
 
 ### D-32 🟡 — "Tabla rellenable" como bloque especial futuro: ¿es la misma tabla predefinida?
@@ -580,6 +584,8 @@ D-05 dice que plantillas pueden tener revisión si se asigna revisor. Pero:
 - ¿Se genera nueva versión al publicar la plantilla tras revisión (v1.0 → v2.0)?
 
 Respuesta provisional: Sí, se utiliza el mismo sistema de 0-N validadores para plantillas que para documentos, permitiendo tanto validación síncrona como asíncrona. Los validadores de una plantilla son configurados por el creador de la plantilla durante su creación o edición, pudiendo seleccionar a los usuarios que actuarán como validadores. Si una plantilla está en revisión, se pueden seguir creando documentos a partir de su última versión publicada, pero no a partir de la versión en revisión hasta que esta sea aprobada y publicada. Al publicar una nueva versión de la plantilla tras revisión (por ejemplo, v1.0 → v2.0), se genera automáticamente una nueva versión en el sistema, manteniendo un historial de versiones para trazabilidad y auditoría.
+
+**Decidido el 30-12-2026:** una plantilla compartida siempre tiene al menos un validador, que puede ser su autor; solo una personal se publica sin ninguno.
 
 ---
 

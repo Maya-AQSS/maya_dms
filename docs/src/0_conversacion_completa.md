@@ -281,6 +281,8 @@ Vamos a pasar esta pantalla unificada por nuestros tres filtros para garantizar 
 * **Segregación de Funciones (Segregation of Duties - SoD):** Este es un principio de auditoría vital. Al tener un panel unificado, el riesgo de que un coordinador intente (por error o malicia) aprobar su *propio* documento aumenta.
 * **Regla estricta en Laravel:** Debemos programar un *Gate* o *Policy* en el backend que dicte una regla inquebrantable: `user_id` (el creador) y `reviewer_id` (el que aprueba) jamás pueden ser la misma persona para un mismo documento, incluso si el usuario tiene el rol de "Súper-Revisor". Si un jefe de departamento hace su propia programación, debe ser validada por otro par o por dirección.
 
+> **Decidido el 30-12-2026:** el autor sí puede validar lo suyo si está en la lista de validadores.
+
 ### 3. UX: Simplificación Extrema
 
 * **Jerarquía Visual Inmediata:** Si mezclamos todo, el diseño UI debe gritar qué es cada cosa sin necesidad de leer.
