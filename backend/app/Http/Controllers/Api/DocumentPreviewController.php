@@ -33,7 +33,10 @@ class DocumentPreviewController extends Controller
         // previewMode = true → el Blade carga paged.js para paginación A4 en
         // el navegador. El export PDF (DocumentPdfService) sigue invocando
         // `renderHtml($id)` sin flag → false por defecto.
-        $html = $this->renderer->renderHtml($document, previewMode: true);
+        $published = $this->documentService->publishedVersionServedTo(request()->user(), $model);
+        $html = $published === null
+            ? $this->renderer->renderHtml($document, previewMode: true)
+            : $this->renderer->renderHtmlForVersion($document, $published->snapshot_data, previewMode: true);
 
         return response($html, 200, PreviewHeaders::forHtml());
     }

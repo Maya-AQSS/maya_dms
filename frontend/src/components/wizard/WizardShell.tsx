@@ -30,7 +30,7 @@ type Props<Id extends string> = {
  * Cabecera + stepper + cuerpo común a los wizards de plantillas y documentos.
  *
  * Contrato de altura:
- *   - Root con altura fija `100vh - 4rem` (descontando AppLayout topbar).
+ *   - Root con altura fija `100vh` menos la barra superior y el padding de `<main>`.
  *   - Header / banner / stepper son `shrink-0`.
  *   - El `children` recibe un wrapper `flex-1 overflow-hidden flex flex-col min-h-0`,
  *     por lo que sus hijos directos pueden usar `flex-1 min-h-0` para llenar el alto
@@ -53,7 +53,7 @@ export function WizardShell<Id extends string>({
   children,
 }: Props<Id>) {
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-transparent">
+    <div className="flex flex-col h-[calc(100vh-var(--topbar-h,0px)-3rem)] bg-transparent">
       <div className="shrink-0">
         <PageTitle
           title={title}
@@ -107,7 +107,7 @@ function WizardStepper<Id extends string>({
           ? 'bg-odoo-purple text-text-inverse'
           : isDone
             ? 'bg-success text-text-inverse'
-            : 'border border-ui-border text-text-muted';
+            : 'border border-ui-border dark:border-ui-dark-border text-text-muted';
 
         const labelCls = isActive
           ? 'text-odoo-purple'
@@ -123,7 +123,7 @@ function WizardStepper<Id extends string>({
               type="button"
               onClick={goToStep}
               className={`flex items-center gap-3 focus:outline-none transition-all group ${
-                isPending ? 'opacity-50 cursor-default' : 'cursor-pointer hover:scale-105'
+                isPending ? 'opacity-50 cursor-default' : 'cursor-pointer '
               }`}
               disabled={isPending}
             >
@@ -133,7 +133,7 @@ function WizardStepper<Id extends string>({
                 {isDone && !isActive ? '✓' : i + 1}
               </span>
               <span className="text-left hidden lg:block">
-                <span className={`block text-xs font-black uppercase tracking-widest ${labelCls}`}>
+                <span className={`block text-xs font-semibold ${labelCls}`}>
                   {s.label}
                 </span>
                 {s.sub ? (
@@ -144,7 +144,7 @@ function WizardStepper<Id extends string>({
             {i < steps.length - 1 && (
               <div
                 className={`flex-1 h-0.5 mx-4 rounded-full ${
-                  completedSteps.includes(s.id) ? 'bg-success' : 'bg-ui-border'
+                  completedSteps.includes(s.id) ? 'bg-success' : 'bg-ui-border dark:bg-ui-dark-border'
                 }`}
               />
             )}

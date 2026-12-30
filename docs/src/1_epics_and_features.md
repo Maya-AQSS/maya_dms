@@ -25,13 +25,13 @@
 
 ## EPIC-01: Autenticación, Sesión y Control de Acceso
 
-> Garantizar que solo usuarios autenticados por el sistema corporativo accedan a Maya PD, sin duplicar datos de usuarios, y que las políticas de segregación de funciones (SoD) se apliquen desde el día 1.
+> Garantizar que solo usuarios autenticados por el sistema corporativo accedan a Maya PD, sin duplicar datos de usuarios, y que solo valide quien está en la lista de validadores.
 
 | Feature ID | Feature | Prioridad MoSCoW |
 | --- | --- | --- |
 | F-01.1 | Middleware Laravel de validación de JWT corporativo: verificación de firma criptográfica, extracción de claims de sesión, rechazo 401 si token inválido o expirado | MUST |
 | F-01.2 | Consulta del perfil de usuario activo vía FDW PostgreSQL: nombre, rol declarativo y datos de sesión sin replicar en BD local; caché de payload JWT | MUST |
-| F-01.3 | Implementación de Policies de Laravel por usuario para control de acceso a recursos: restricción SoD `creator_id ≠ reviewer_id` en documentos y plantillas | MUST |
+| F-01.3 | Implementación de Policies de Laravel por usuario para control de acceso a recursos: solo valida un documento o una plantilla quien está en su lista de validadores, donde puede estar el propio autor (decidido el 30-12-2026) | MUST |
 | F-01.4 | Global Scopes en todos los Eloquent Models para prevención de IDOR: todas las consultas filtradas por permisos extraídos del JWT autenticado, sin confiar en IDs del frontend | MUST |
 
 ---
@@ -58,7 +58,7 @@
 | F-03.2 | Editor de plantillas de 2 paneles: panel izquierdo con outline navegable de bloques, panel derecho con propiedades del bloque (estado, flag obligatorio, descripción) + editor BlockNote | MUST |
 | F-03.3 | Gestión de estados de bloque en plantilla: Editable (default, CRUD completo), Modificable (editable no borrable, genera diff visual al revisor), Bloqueado (inmutable); flag `obligatorio/opcional` por bloque; selección múltiple para cambio masivo de estado | MUST |
 | F-03.4 | Versionado de plantillas mediante patrón Snapshot en PostgreSQL: clonación de registros, UUID único e inmutable por bloque, mensaje de changelog obligatorio al publicar | MUST |
-| F-03.5 | Ciclo de vida de plantillas (Borrador → En Revisión → Publicado) con 0-N validadores configurables por plantilla; toggle síncrono/asíncrono; rechazo reinicia todas las validaciones; publicación automática (default) o manual | MUST |
+| F-03.5 | Ciclo de vida de plantillas (Borrador → En Revisión → Publicado) con 0-N validadores configurables por plantilla, al menos uno si es compartida, que puede ser su autor (decidido el 30-12-2026); toggle síncrono/asíncrono; rechazo reinicia todas las validaciones; publicación automática (default) o manual | MUST |
 | F-03.6 | Asignación de plantillas a usuarios o grupos: el creador puede asignar una plantilla para que aparezca en el catálogo del destinatario | SHOULD |
 | F-03.7 | Configuración de plazo de entrega a nivel de plantilla (campo opcional); los documentos creados sobre la plantilla heredan el plazo | SHOULD |
 
@@ -87,7 +87,7 @@
 | --- | --- | --- |
 | F-05.1 | Compartición de documentos: el autor principal selecciona colaboradores manualmente y asigna permisos de edición o solo lectura por colaborador; solo el autor principal puede enviar a revisión | MUST |
 | F-05.2 | Bloqueo colaborativo en tiempo real vía WebSocket (Laravel Reverb/Echo + Pusher): lock a nivel de bloque con mensaje "Bloqueado por usuario X", timeout de 5 min, heartbeat para detectar desconexiones, canal de presencia con usuarios activos visibles | SHOULD |
-| F-05.3 | Delegación de documentos: usuario con permisos superior (Jefe de Estudios) crea borrador y lo asigna a un profesor; el profesor es el autor para SoD y trazabilidad; el profesor no puede rechazar la asignación; el superior no puede editar el documento tras asignarlo | MUST |
+| F-05.3 | Delegación de documentos: usuario con permisos superior (Jefe de Estudios) crea borrador y lo asigna a un profesor; el profesor es el autor a efectos de trazabilidad; el profesor no puede rechazar la asignación; el superior no puede editar el documento tras asignarlo | MUST |
 
 ---
 
@@ -97,7 +97,7 @@
 
 | Feature ID | Feature | Prioridad MoSCoW |
 | --- | --- | --- |
-| F-06.1 | Flujo de revisión con N validadores (0-N por plantilla): validación síncrona (orden estricto, N no ve hasta que N-1 aprueba) o asíncrona (notificación simultánea, cualquier orden); sin revisor asignado el autor publica directamente | MUST |
+| F-06.1 | Flujo de revisión con N validadores (0-N por plantilla, al menos uno si es compartida): validación síncrona (orden estricto, N no ve hasta que N-1 aprueba) o asíncrona (notificación simultánea, cualquier orden); sin revisor asignado, solo posible con una plantilla personal, el autor publica directamente | MUST |
 | F-06.2 | Panel de comentarios por bloque (Drawer lateral derecho): comentarios atados al UUID del bloque, visibles al revisor sin contaminar el editor; botón "Marcar como resuelto" con Soft Delete en BD | MUST |
 | F-06.3 | Diff visual en bloques "Modificables" editados por el docente: el revisor ve el contenido original vs. el modificado (track changes); si el revisor aprueba, los cambios se aceptan implícitamente | MUST |
 | F-06.4 | Rechazo de documento: cualquier validador puede rechazar; el documento vuelve a Borrador y TODAS las validaciones se reinician desde cero; historial de rechazos visible en auditoría | MUST |

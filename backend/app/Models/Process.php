@@ -5,32 +5,28 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Observers\ProcessObserver;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[ObservedBy(ProcessObserver::class)]
+#[Table('processes', keyType: 'string', incrementing: false)]
+#[Fillable([
+    'code',
+    'name',
+    'alias',
+    'icon',
+    'color',
+    'description',
+    'process_parent_id',
+])]
 class Process extends Model
 {
     use SoftDeletes;
-
-    protected $table = 'processes';
-
-    public $incrementing = false;
-
-    protected $keyType = 'string';
-
-    protected $fillable = [
-        'code',
-        'name',
-        'alias',
-        'icon',
-        'color',
-        'description',
-        'process_parent_id',
-    ];
 
     public function templates(): HasMany
     {

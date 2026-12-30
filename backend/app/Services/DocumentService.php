@@ -31,6 +31,7 @@ use App\Models\Document;
 use App\Models\DocumentBlock;
 use App\Models\DocumentVersion;
 use App\Models\EntityVersion;
+use App\Models\JwtUser;
 use App\Models\Template;
 use App\Repositories\Contracts\AcademicHierarchyRepositoryInterface;
 use App\Repositories\Contracts\CommentRepositoryInterface;
@@ -55,8 +56,6 @@ use App\Support\VersionSubmissionCycles;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Maya\Http\Pagination\PaginatedDto;
 use Maya\Messaging\Publishers\NotificationPublisher;
@@ -163,24 +162,16 @@ class DocumentService implements DocumentServiceInterface
     {
         $this->templateRepository->findOrFail($dto->templateId);
 
-        if ($dto->templateVersionId !== null) {
-            $ev = $this->entityVersionRepository->findPublishedByIdForVersionable(
-                $dto->templateVersionId,
-                Template::class,
-                $dto->templateId,
-            );
-            if ($ev === null) {
-                throw ValidationException::withMessages([
-                    'template_version_id' => [__('validation.template_version.invalid')],
-                ]);
-            }
-        } else {
-            $ev = $this->entityVersionRepository->findLatestPublishedForEntity(Template::class, $dto->templateId);
-            if ($ev === null) {
-                throw ValidationException::withMessages([
-                    'template_id' => [__('validation.template.no_published')],
-                ]);
-            }
+        $ev = $this->entityVersionRepository->findLatestPublishedForEntity(Template::class, $dto->templateId);
+        if ($ev === null) {
+            throw ValidationException::withMessages([
+                'template_id' => [__('validation.template.no_published')],
+            ]);
+        }
+        if ($dto->templateVersionId !== null && $dto->templateVersionId !== (string) $ev->id) {
+            throw ValidationException::withMessages([
+                'template_version_id' => [__('validation.template_version.not_latest')],
+            ]);
         }
 
         $snapshot = $this->documentBlockService->templatePublicationDefinitionRowsFromEntityVersion((string) $ev->id);
@@ -191,6 +182,7 @@ class DocumentService implements DocumentServiceInterface
         }
 
         $migrated = $dto->migratedBlockContent ?? [];
+        $this->documentBlockService->assertMigratedBlocksExist($snapshot, $migrated);
 
         $blockRows = collect($snapshot)
             ->sortBy(fn ($b) => $b['sort_order'] ?? 0)
@@ -432,26 +424,27 @@ class DocumentService implements DocumentServiceInterface
      */
     public function update(string $documentId, array $attributes, ?callable $beforeMap = null): DocumentDto
     {
-        $document = $this->documentRepository->findOrFail($documentId);
-
-        if (! in_array($document->status, ['draft', 'rejected'], true)) {
-            throw ValidationException::withMessages([
-                'status' => [__('validation.document.edit_state')],
-            ]);
-        }
-
         unset($attributes['delivery_deadline']);
 
-        $merged = $this->normalizeUpdateAttributesAgainstDocumentAndTemplate($document, $attributes);
-        $this->assertDocumentMetadataInvariantsForMutation(
-            is_string($merged['title'] ?? null) ? $merged['title'] : (string) $document->title,
-            $merged['delivery_deadline'] ?? $document->delivery_deadline,
-        );
+        $updated = $this->documentRepository->transaction(function () use ($documentId, $attributes): Document {
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
 
-        return $this->toDto(
-            $this->documentRepository->updateDocumentMetadata($document, $merged),
-            $beforeMap,
-        );
+            if (! in_array($document->status, ['draft', 'rejected'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => [__('validation.document.edit_state')],
+                ]);
+            }
+
+            $merged = $this->normalizeUpdateAttributesAgainstDocumentAndTemplate($document, $attributes);
+            $this->assertDocumentMetadataInvariantsForMutation(
+                is_string($merged['title'] ?? null) ? $merged['title'] : (string) $document->title,
+                $merged['delivery_deadline'] ?? $document->delivery_deadline,
+            );
+
+            return $this->documentRepository->updateDocumentMetadata($document, $merged);
+        });
+
+        return $this->toDto($updated, $beforeMap);
     }
 
     /**
@@ -461,26 +454,28 @@ class DocumentService implements DocumentServiceInterface
      */
     public function delete(string $documentId, string $actorId): void
     {
-        $document = $this->documentRepository->findOrFail($documentId);
+        $this->documentRepository->transaction(function () use ($documentId, $actorId): void {
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
 
-        $latestPublished = $this->entityVersionRepository->findLatestPublishedForEntity(Document::class, $documentId);
-        if ($latestPublished !== null) {
-            $this->documentRepository->loadHeadVersion($document);
-            $head = $document->headVersion;
+            $latestPublished = $this->entityVersionRepository->findLatestPublishedForEntity(Document::class, $documentId);
+            if ($latestPublished !== null) {
+                $this->documentRepository->loadHeadVersion($document);
+                $head = $document->headVersion;
 
-            if ($head !== null && (int) $head->version_number === 0 && in_array((string) $head->status, ['draft', 'in_review'], true)) {
-                // Published version exists + working draft → discard draft, restore published.
-                $this->destroyVersion($documentId, (string) $head->id, $actorId);
+                if ($head !== null && (int) $head->version_number === 0 && in_array((string) $head->status, ['draft', 'in_review', 'rejected'], true)) {
+                    // Published version exists + working draft → discard draft, restore published.
+                    $this->destroyVersion($documentId, (string) $head->id, $actorId);
 
-                return;
+                    return;
+                }
+
+                throw ValidationException::withMessages([
+                    'document' => [__('validation.document.delete_published')],
+                ]);
             }
 
-            throw ValidationException::withMessages([
-                'document' => [__('validation.document.delete_published')],
-            ]);
-        }
-
-        $this->documentRepository->delete($document);
+            $this->documentRepository->delete($document);
+        });
     }
 
     /**
@@ -497,11 +492,14 @@ class DocumentService implements DocumentServiceInterface
 
         $templateIds = $templates->pluck('id')->map(fn ($id) => (string) $id)->values()->all();
 
-        // Batch: one query for the latest published version of each template.
-        $publishedById = $this->entityVersionRepository->findLatestPublishedIdsByVersionables(
+        // Se ofrece la última versión publicada, con sus datos y no los del borrador en curso.
+        $publishedById = $this->entityVersionRepository->findLatestPublishedEntityVersionsByVersionableIds(
             Template::class,
             $templateIds,
         );
+        $templates = $templates
+            ->filter(fn (Template $template): bool => $publishedById->has((string) $template->id))
+            ->each(fn (Template $template) => $template->setRelation('headVersion', $publishedById->get((string) $template->id)));
 
         // Batch: one query for all distinct team names.
         $teamIds = $templates->pluck('team_id')->filter()->map(fn ($id) => (string) $id)->unique()->values()->all();
@@ -509,15 +507,9 @@ class DocumentService implements DocumentServiceInterface
 
         $options = [];
         foreach ($templates as $template) {
-            $templateId = (string) $template->id;
-            $publishedVersionId = $publishedById[$templateId] ?? null;
-            if ($publishedVersionId === null) {
-                continue;
-            }
-
             $options[] = new CreationOptionDto(
                 templateId: (string) $template->id,
-                templateVersionId: $publishedVersionId,
+                templateVersionId: (string) $template->headVersion->id,
                 processId: (string) $template->process_id,
                 name: (string) $template->name,
                 description: $template->description,
@@ -610,9 +602,9 @@ class DocumentService implements DocumentServiceInterface
         return $this->migration->templateVersionStatus($documentId);
     }
 
-    public function migrationPayload(string $sourceDocumentId): DocumentMigrationPayloadDto
+    public function migrationPayload(string $sourceDocumentId, ?EntityVersion $published = null): DocumentMigrationPayloadDto
     {
-        return $this->migration->migrationPayload($sourceDocumentId);
+        return $this->migration->migrationPayload($sourceDocumentId, $published?->snapshot_data);
     }
 
     /**
@@ -662,10 +654,11 @@ class DocumentService implements DocumentServiceInterface
      */
     public function paginate(
         DocumentFilterDto $filter,
-        string $viewerId,
+        JwtUser $viewer,
         ?callable $beforeMap = null,
         ?JwtProfileDto $jwtProfile = null,
     ): PaginatedDto {
+        $viewerId = (string) $viewer->getAuthIdentifier();
         $academicFilter = $this->academicListFilterResolver->resolve(
             $filter,
             $viewerId,
@@ -683,6 +676,7 @@ class DocumentService implements DocumentServiceInterface
             if ($beforeMap !== null) {
                 $beforeMap($documents);
             }
+            $this->presentation->overlayPublishedVersionForReaders($documents, $viewer);
         }
 
         return PaginatedDto::fromPaginator(
@@ -707,9 +701,9 @@ class DocumentService implements DocumentServiceInterface
      *
      * @return list<BlockDisplayDto>
      */
-    public function blocksForDisplay(string $documentId): array
+    public function blocksForDisplay(string $documentId, ?EntityVersion $published = null): array
     {
-        return $this->documentBlockService->blocksForDisplay($documentId);
+        return $this->documentBlockService->blocksForDisplay($documentId, $published?->snapshot_data);
     }
 
     /**
@@ -746,20 +740,24 @@ class DocumentService implements DocumentServiceInterface
      */
     public function startNewRevisionCycle(string $documentId, string $actorId, ?callable $beforeMap = null): DocumentDto
     {
-        $document = $this->documentRepository->findOrFail($documentId);
+        $draft = $this->documentRepository->transaction(function () use ($documentId, $actorId): Document {
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
 
-        if ($document->status !== 'published') {
-            throw ValidationException::withMessages([
-                'status' => [__('validation.document.new_version_state')],
+            if ($document->status !== 'published') {
+                throw ValidationException::withMessages([
+                    'status' => [__('validation.document.new_version_state')],
+                ]);
+            }
+
+            return $this->documentStateService->transition($documentId, 'draft', $actorId, [
+                // Igual que en plantillas: quien abre la nueva versión pasa a ser el
+                // editor titular del ciclo en curso, evitando dobles editores en borrador.
+                'owner_id' => $actorId,
+                'created_by' => $actorId,
             ]);
-        }
+        });
 
-        return $this->toDto($this->documentStateService->transition($documentId, 'draft', $actorId, [
-            // Igual que en plantillas: quien abre la nueva versión pasa a ser el
-            // editor titular del ciclo en curso, evitando dobles editores en borrador.
-            'owner_id' => $actorId,
-            'created_by' => $actorId,
-        ]), $beforeMap);
+        return $this->toDto($draft, $beforeMap);
     }
 
     /**
@@ -812,7 +810,40 @@ class DocumentService implements DocumentServiceInterface
             strictTemplateIds: false,
         );
 
-        return AcademicScopeNormalizer::normalize($this->academicHierarchyRepository, $ctx, $attributes);
+        $normalized = AcademicScopeNormalizer::normalize($this->academicHierarchyRepository, $ctx, $attributes);
+        $this->assertTeamFitsTemplate($document, $visibilityLevel, $normalized);
+
+        return $normalized;
+    }
+
+    /**
+     * Las mismas reglas que al crear el documento ({@see TemplateContextResolver}): el equipo solo
+     * se elige con una plantilla global, y en lugar de un contexto académico.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function assertTeamFitsTemplate(Document $document, TemplateVisibilityLevel $level, array $attributes): void
+    {
+        if (! array_key_exists('team_id', $attributes) || $attributes['team_id'] === $document->team_id) {
+            return;
+        }
+
+        $hasAcademicContext = array_filter([
+            ...$document->only(['study_type_id', 'study_id', 'module_id']),
+            ...array_intersect_key($attributes, array_flip(['study_type_id', 'study_id', 'module_id'])),
+        ]) !== [];
+        $error = match ($level) {
+            TemplateVisibilityLevel::Global => $hasAcademicContext ? 'global_team_or_context' : null,
+            TemplateVisibilityLevel::Team => 'team_same_team',
+            TemplateVisibilityLevel::Personal => 'personal_no_context_change',
+            TemplateVisibilityLevel::Module => 'module_no_team',
+            TemplateVisibilityLevel::Study => 'study_no_team',
+            TemplateVisibilityLevel::StudyType => 'study_type_no_team',
+        };
+        // Quitar el equipo solo choca con una plantilla de equipo, que es de quien lo hereda.
+        if ($error !== null && ($attributes['team_id'] !== null || $level === TemplateVisibilityLevel::Team)) {
+            throw ValidationException::withMessages(['team_id' => [__("validation.template_context.{$error}")]]);
+        }
     }
 
     /**
@@ -916,7 +947,7 @@ class DocumentService implements DocumentServiceInterface
     public function destroyVersion(string $documentId, string $versionId, string $actorId): Document
     {
         return $this->documentRepository->transaction(function () use ($documentId, $versionId) {
-            $document = $this->documentRepository->findOrFail($documentId);
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
             $this->documentRepository->loadHeadVersion($document);
             $head = $document->headVersion;
 
@@ -929,14 +960,11 @@ class DocumentService implements DocumentServiceInterface
                 notCurrentMessage: 'Solo se puede descartar la versión de trabajo actual del documento.',
                 statusMessage: 'Solo se pueden descartar versiones no publicadas (draft/in_review/rejected).',
                 noPublishedMessage: 'No existe una versión publicada a la que restaurar.',
+                blockIdKey: 'template_block_id',
             );
 
-            $publishedBlocks = isset($publishedSnapshot['blocks']) && is_array($publishedSnapshot['blocks'])
-                ? $publishedSnapshot['blocks']
-                : [];
-
             // Domain-specific restoration (blocks + reviews + status sync) remains here.
-            $this->restorePublishedDocumentBlocks($documentId, $publishedBlocks);
+            $this->restorePublishedDocumentBlocks($documentId, $publishedSnapshot['blocks']);
             $this->documentRepository->deleteReviewsForDocument($documentId);
 
             // Re-sincroniza estado de cabecera delegado tras restaurar snapshot.
@@ -961,17 +989,7 @@ class DocumentService implements DocumentServiceInterface
 
         $seenTemplateBlockIds = [];
         foreach ($publishedBlocks as $index => $row) {
-            if (! is_array($row)) {
-                continue;
-            }
-
-            $templateBlockId = isset($row['template_block_id']) && is_string($row['template_block_id']) && $row['template_block_id'] !== ''
-                ? $row['template_block_id']
-                : null;
-            if ($templateBlockId === null) {
-                continue;
-            }
-
+            $templateBlockId = $row['template_block_id'];
             $seenTemplateBlockIds[] = $templateBlockId;
 
             $payload = [
@@ -991,8 +1009,8 @@ class DocumentService implements DocumentServiceInterface
                 continue;
             }
 
-            $this->documentBlockRepository->create([
-                'id' => (string) Str::uuid(),
+            // La fila puede seguir ahí, borrada en el borrador que se descarta: se recupera.
+            $this->documentBlockRepository->insertDocumentBlock([
                 'document_id' => $documentId,
                 'template_block_id' => $templateBlockId,
                 ...$payload,
@@ -1014,26 +1032,26 @@ class DocumentService implements DocumentServiceInterface
     public function submitToReview(string $documentId, string $actorId, string $changelog, ?callable $beforeMap = null): DocumentDto
     {
         $normalizedChangelog = VersionSubmissionChangelog::normalize($changelog);
-        $document = $this->documentRepository->findOrFail($documentId);
 
-        if (! in_array($document->status, ['draft', 'rejected'], true)) {
-            throw ValidationException::withMessages([
-                'status' => [__('validation.document.submit_state')],
-            ]);
-        }
+        $model = $this->documentRepository->transaction(function () use ($documentId, $actorId, $normalizedChangelog): Document {
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
 
-        $this->documentBlockService->assertMandatoryBlocksAreFilled($documentId);
+            if (! in_array($document->status, ['draft', 'rejected'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => [__('validation.document.submit_state')],
+                ]);
+            }
 
-        $model = $this->documentRepository->transaction(function () use ($documentId, $actorId, $document, $normalizedChangelog): Document {
+            $this->documentBlockService->assertMandatoryBlocksAreFilled($documentId);
+
             $this->documentRepository->deleteReviewsForDocument($documentId);
             $this->documentRepository->updateHeadVersionChangelog($documentId, $normalizedChangelog);
 
             $candidates = $this->reviewerResolution->resolveReviewCandidatesFromTemplateVersion($document);
 
             if ($candidates === []) {
-                // No resolvable reviewer pool for this document → auto-publish regardless of
-                // visibility level. The template may simply have no validators configured, which
-                // is a valid state (e.g. personal use, or a coordinator who skipped step 3).
+                // The template has no document validators → auto-publish. It is a valid state: personal
+                // templates, and shared ones published before validators were required.
                 $this->documentStateService->transition($documentId, 'published', $actorId);
 
                 $this->snapshotService->createDocumentSnapshot(new CreateDocumentSnapshotDto(
@@ -1046,32 +1064,7 @@ class DocumentService implements DocumentServiceInterface
 
                 $autoPublished = $this->documentRepository->findOrFailForRefreshAfterMutation($documentId);
 
-                $recipientId = is_string($autoPublished->owner_id) && $autoPublished->owner_id !== ''
-                    ? $autoPublished->owner_id
-                    : (is_string($autoPublished->created_by) ? $autoPublished->created_by : null);
-
-                if ($recipientId !== null && $recipientId !== '') {
-                    try {
-                        $this->notificationPublisher->send(
-                            type: 'document.published',
-                            recipientId: $recipientId,
-                            title: 'Documento publicado',
-                            body: 'El documento "'.$autoPublished->title.'" ha sido publicado correctamente',
-                            titleKey: 'notifications.document.published.title',
-                            bodyKey: 'notifications.document.published.body',
-                            params: ['document_id' => (string) $autoPublished->id, 'document_title' => $autoPublished->title],
-                            severity: 'info',
-                            channels: ['app'],
-                            metadata: ['document_id' => (string) $autoPublished->id],
-                        );
-                    } catch (\Throwable $e) {
-                        Log::warning('notification.publish_failed', [
-                            'error' => $e->getMessage(),
-                            'type' => 'document.published',
-                            'document_id' => (string) $autoPublished->id,
-                        ]);
-                    }
-                }
+                $this->notifyDocumentPublished($autoPublished);
 
                 return $autoPublished;
             }
@@ -1125,6 +1118,26 @@ class DocumentService implements DocumentServiceInterface
         return $this->toDto($model, $beforeMap);
     }
 
+    private function notifyDocumentPublished(Document $document): void
+    {
+        $recipientId = (string) ($document->owner_id ?: $document->created_by);
+        if ($recipientId === '') {
+            return;
+        }
+
+        $this->publishAfterCommit(
+            $recipientId,
+            'document.published',
+            title: 'Documento publicado',
+            body: 'El documento "'.$document->title.'" ha sido publicado correctamente',
+            titleKey: 'notifications.document.published.title',
+            bodyKey: 'notifications.document.published.body',
+            params: ['document_id' => (string) $document->id, 'document_title' => $document->title],
+            severity: 'info',
+            metadata: ['document_id' => (string) $document->id],
+        );
+    }
+
     /**
      * Notifica a los revisores asignados que hay un documento pendiente de revisión.
      *
@@ -1143,27 +1156,17 @@ class DocumentService implements DocumentServiceInterface
                 continue;
             }
 
-            try {
-                $this->notificationPublisher->send(
-                    type: 'document.validation_requested',
-                    recipientId: $reviewerId,
-                    title: 'Nueva solicitud de revisión',
-                    body: 'El documento "'.$document->title.'" requiere tu revisión',
-                    titleKey: 'notifications.document.validation_requested.title',
-                    bodyKey: 'notifications.document.validation_requested.body',
-                    params: ['document_id' => (string) $document->id, 'document_title' => $document->title],
-                    severity: 'high',
-                    channels: ['app'],
-                    metadata: ['document_id' => (string) $document->id],
-                );
-            } catch (\Throwable $e) {
-                Log::warning('notification.publish_failed', [
-                    'error' => $e->getMessage(),
-                    'type' => 'document.validation_requested',
-                    'document_id' => (string) $document->id,
-                    'reviewer_id' => $reviewerId,
-                ]);
-            }
+            $this->publishAfterCommit(
+                $reviewerId,
+                'document.validation_requested',
+                title: 'Nueva solicitud de revisión',
+                body: 'El documento "'.$document->title.'" requiere tu revisión',
+                titleKey: 'notifications.document.validation_requested.title',
+                bodyKey: 'notifications.document.validation_requested.body',
+                params: ['document_id' => (string) $document->id, 'document_title' => $document->title],
+                severity: 'high',
+                metadata: ['document_id' => (string) $document->id],
+            );
         }
     }
 
@@ -1183,33 +1186,32 @@ class DocumentService implements DocumentServiceInterface
      */
     public function publishDocument(string $documentId, string $actorId, ?string $changelog, ?callable $beforeMap = null): DocumentDto
     {
-        $document = $this->documentRepository->findOrFail($documentId);
+        $published = $this->documentRepository->transaction(function () use ($documentId, $actorId, $changelog) {
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
 
-        if (! in_array($document->status, ['draft', 'in_review'], true)) {
-            throw ValidationException::withMessages([
-                'status' => [__('validation.document.publish_state')],
-            ]);
-        }
-
-        if ($document->status === 'draft') {
-            $candidates = $this->reviewerResolution->resolveReviewCandidatesFromTemplateVersion($document);
-            if ($candidates !== []) {
+            if (! in_array($document->status, ['draft', 'in_review'], true)) {
                 throw ValidationException::withMessages([
-                    'reviews' => [__('validation.document.reviews_pending')],
+                    'status' => [__('validation.document.publish_state')],
                 ]);
             }
 
-            $this->documentBlockService->assertMandatoryBlocksAreFilled((string) $document->id);
-        }
+            if ($document->status === 'draft') {
+                $candidates = $this->reviewerResolution->resolveReviewCandidatesFromTemplateVersion($document);
+                if ($candidates !== []) {
+                    throw ValidationException::withMessages([
+                        'reviews' => [__('validation.document.reviews_pending')],
+                    ]);
+                }
 
-        if ($document->status === 'in_review' && $this->documentRepository->countPendingReviewsForDocument($documentId) > 0) {
-            throw ValidationException::withMessages([
-                'reviews' => ['Quedan revisiones pendientes.'],
-            ]);
-        }
+                $this->documentBlockService->assertMandatoryBlocksAreFilled((string) $document->id);
+            }
 
-        $published = $this->documentRepository->transaction(function () use ($documentId, $actorId, $changelog) {
-            $document = $this->documentRepository->findOrFail($documentId);
+            if ($document->status === 'in_review' && $this->documentRepository->countPendingReviewsForDocument($documentId) > 0) {
+                throw ValidationException::withMessages([
+                    'reviews' => ['Quedan revisiones pendientes.'],
+                ]);
+            }
+
             $this->documentRepository->loadHeadVersion($document);
             $resolvedChangelog = VersionSubmissionChangelog::requireNonEmpty(
                 $changelog,
@@ -1227,32 +1229,7 @@ class DocumentService implements DocumentServiceInterface
 
             $refreshed = $this->documentRepository->findOrFailForRefreshAfterMutation($documentId);
 
-            $recipientId = is_string($refreshed->owner_id) && $refreshed->owner_id !== ''
-                ? $refreshed->owner_id
-                : (is_string($refreshed->created_by) ? $refreshed->created_by : null);
-
-            if ($recipientId !== null && $recipientId !== '') {
-                try {
-                    $this->notificationPublisher->send(
-                        type: 'document.published',
-                        recipientId: $recipientId,
-                        title: 'Documento publicado',
-                        body: 'El documento "'.$refreshed->title.'" ha sido publicado correctamente',
-                        titleKey: 'notifications.document.published.title',
-                        bodyKey: 'notifications.document.published.body',
-                        params: ['document_id' => (string) $refreshed->id, 'document_title' => $refreshed->title],
-                        severity: 'info',
-                        channels: ['app'],
-                        metadata: ['document_id' => (string) $refreshed->id],
-                    );
-                } catch (\Throwable $e) {
-                    Log::warning('notification.publish_failed', [
-                        'error' => $e->getMessage(),
-                        'type' => 'document.published',
-                        'document_id' => (string) $refreshed->id,
-                    ]);
-                }
-            }
+            $this->notifyDocumentPublished($refreshed);
 
             return $refreshed;
         });
@@ -1269,20 +1246,21 @@ class DocumentService implements DocumentServiceInterface
      */
     public function delegateOwner(string $documentId, string $newOwnerId, string $actorId, ?callable $beforeMap = null): DocumentDto
     {
-        $document = $this->documentRepository->findOrFail($documentId);
+        [$updated, $previousOwnerId] = $this->documentRepository->transaction(function () use ($documentId, $newOwnerId, $actorId): array {
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
 
-        if ($document->owner_id !== $actorId) {
-            throw new AuthorizationException(__('auth.document.delegate_owner_only'));
-        }
+            if ($document->owner_id !== $actorId) {
+                throw new AuthorizationException(__('auth.document.delegate_owner_only'));
+            }
 
-        if ($newOwnerId === $document->owner_id) {
-            throw ValidationException::withMessages([
-                'new_owner_id' => [__('validation.document.new_owner_distinct')],
-            ]);
-        }
+            if ($newOwnerId === $document->owner_id) {
+                throw ValidationException::withMessages([
+                    'new_owner_id' => [__('validation.document.new_owner_distinct')],
+                ]);
+            }
 
-        $previousOwnerId = (string) $document->owner_id;
-        $updated = $this->documentRepository->updateOwner($document, $newOwnerId);
+            return [$this->documentRepository->updateOwner($document, $newOwnerId), (string) $document->owner_id];
+        });
 
         $request = request();
         $actorName = $this->userDirectoryRepository->findNameById($actorId) ?? '';
@@ -1388,10 +1366,14 @@ class DocumentService implements DocumentServiceInterface
         $this->presentation->attachIsAssignedReviewerMeta($documents, $viewerId);
     }
 
-    /** @return array{serve_published_snapshot: bool, is_assigned_reviewer: bool} */
-    public function resolveDocumentViewerContext(Document $resolved, string $documentId, string $viewerId): array
+    public function publishedVersionServedTo(JwtUser $viewer, Document $document): ?EntityVersion
     {
-        return $this->presentation->resolveDocumentViewerContext($resolved, $documentId, $viewerId);
+        return $this->presentation->publishedVersionServedTo($viewer, $document);
+    }
+
+    public function isAssignedReviewer(Document $document, string $viewerId): bool
+    {
+        return $this->presentation->isAssignedReviewer($document, $viewerId);
     }
 
     public function getOwnerNameForDocument(string $documentId): string

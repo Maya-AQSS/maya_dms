@@ -8,7 +8,10 @@ use App\DTOs\TemplateBlocks\UpdateTemplateBlockDto;
 use App\Enums\BlockState;
 use App\Enums\BlockType;
 use App\Http\Concerns\SanitizesBlockContent;
+use App\Http\Requests\Concerns\ValidatesAssignableTheme;
 use App\Http\Requests\TemplateBlocks\Concerns\ResolvesTemplateForBlockAuthorization;
+use App\Rules\HttpsIframes;
+use App\Services\Contracts\TemplateBlockServiceInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -16,6 +19,7 @@ class UpdateTemplateBlockRequest extends FormRequest
 {
     use ResolvesTemplateForBlockAuthorization;
     use SanitizesBlockContent;
+    use ValidatesAssignableTheme;
 
     public function authorize(): bool
     {
@@ -36,10 +40,10 @@ class UpdateTemplateBlockRequest extends FormRequest
                 }
             }],
             'block_type' => ['sometimes', 'string', 'in:'.implode(',', BlockType::values())],
-            'theme_id' => ['sometimes', 'nullable', 'uuid', 'exists:themes,id'],
+            'theme_id' => ['sometimes', 'nullable', 'bail', 'uuid', $this->assignableTheme(app(TemplateBlockServiceInterface::class)->findOrFail((string) $this->route('block'))->themeId)],
             'apply_theme' => ['sometimes', 'boolean'],
-            'default_content' => ['sometimes', 'nullable', 'array'],
-            'description' => ['sometimes', 'nullable', 'array'],
+            'default_content' => ['sometimes', 'nullable', 'array', new HttpsIframes],
+            'description' => ['sometimes', 'nullable', 'array', new HttpsIframes],
             'block_state' => ['sometimes', 'string', 'in:'.implode(',', BlockState::values())],
             'page_break_after' => ['sometimes', 'boolean'],
             'sort_order' => ['sometimes', 'integer', 'min:0'],

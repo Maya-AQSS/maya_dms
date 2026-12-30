@@ -1,6 +1,9 @@
 #!/bin/bash
 set -e
 
+# Pasos que no impiden arrancar: si fallan, se ve por qué.
+aviso() { echo "[entrypoint] AVISO: $*" >&2; }
+
 # Clear stale bootstrap cache (prevents "Class not found" from old package discovery)
 echo "[entrypoint] Clearing bootstrap cache..."
 rm -f /var/www/html/bootstrap/cache/packages.php
@@ -10,15 +13,14 @@ rm -f /var/www/html/bootstrap/cache/services.php
 # contra la BD pgsql cacheada.
 rm -f /var/www/html/bootstrap/cache/config.php
 
-# Install dependencies if vendor is missing OR if path packages are not linked
-# (handles fresh anonymous volumes AND the case where autoload.php exists but
-# path packages like maya/shared-auth-laravel were dropped from the volume)
-if [ ! -f /var/www/html/vendor/autoload.php ] || [ ! -d /var/www/html/vendor/maya/shared-auth-laravel ]; then
-    # Sync only ceedcv-maya/* path packages in lock (handles stale lock when a new shared package is added)
-    composer update "ceedcv-maya/*" --no-install --no-interaction --ignore-platform-reqs --no-scripts 2>/dev/null || true
-    echo "[entrypoint] vendor incomplete. Running composer install..." --no-scripts
-    composer install --optimize-autoloader --no-interaction --ignore-platform-reqs --no-scripts
+# Con los paquetes compartidos en disco (composer.local.json, MAYA_PKG_MODE=local) hay que ponerlos al
+# día en el lock. Si no, manda el composer.lock versionado y no se toca.
+if [ -f composer.local.json ]; then
+    composer update "ceedcv-maya/*" --no-install --no-interaction --ignore-platform-reqs --no-scripts \
+        || aviso "no se han podido poner al día los paquetes ceedcv-maya; se instala con el composer.lock que hay"
 fi
+# Siempre, para que llegue también un composer.lock nuevo: sin cambios tarda un par de segundos.
+composer install --optimize-autoloader --no-interaction --ignore-platform-reqs --no-scripts
 
 # Ensure storage directories exist (may be missing on fresh clone)
 mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs
@@ -28,14 +30,11 @@ chown -R www-data:www-data storage 2>/dev/null || true
 # Regenerate package discovery cache matching installed packages
 echo "[entrypoint] Running package:discover..."
 
-# Fix laravel-queue-rabbitmq Consumer::$currentJob visibility (Laravel 13 compat)
-sed -i 's/protected \$currentJob;/public \$currentJob;/' \
-  /var/www/html/vendor/vladimir-yuldashev/laravel-queue-rabbitmq/src/Consumer.php 2>/dev/null || true
-
-php artisan package:discover --ansi 2>/dev/null || true
+php artisan package:discover --ansi \
+    || aviso "package:discover ha fallado; pueden faltar proveedores de servicios"
 
 # Ensure public storage symlink exists for media file serving
-php artisan storage:link --force 2>/dev/null || true
+php artisan storage:link --force || aviso "storage:link ha fallado"
 
 # Devolver al UID/GID del host los archivos generados por composer (que corre
 # como root en este entrypoint). Detectamos el UID del host mirando el owner

@@ -42,7 +42,7 @@
 | RF-CONV-017 | Estado En Revisión | El documento queda bloqueado para el autor. El revisor lo lee y añade feedback. |
 | RF-CONV-018 | Estado Publicado | Versión oficial, inmutable y vigente. La versión anterior se conserva en el historial. |
 | RF-CONV-019 | Transiciones de estado | Borrador → En Revisión → Publicado. Si se rechaza, vuelve a Borrador. **[NOTA D-33]** Si la plantilla define publicación manual, se añade estado intermedio: Borrador → En Revisión → **Validado** → Publicado. En estado "Validado", solo el creador puede pulsar "Publicar". Si publicación automática (default), se mantiene el flujo de 3 estados. |
-| RF-CONV-020 | ~~Revisión siempre obligatoria~~ | ~~Todo documento debe ser revisado antes de publicarse.~~ **[MODIFICADO por D-05]** La revisión es **opcional**. Si se asigna al menos un revisor → flujo normal (Borrador → Revisión → Publicado). Si **no se asigna revisor** → el creador puede publicar directamente (skip Revisión). Aplica tanto a documentos como a plantillas. |
+| RF-CONV-020 | ~~Revisión siempre obligatoria~~ | ~~Todo documento debe ser revisado antes de publicarse.~~ **[MODIFICADO por D-05]** La revisión es **opcional**. Si se asigna al menos un revisor → flujo normal (Borrador → Revisión → Publicado). Si **no se asigna revisor** → el creador puede publicar directamente (skip Revisión). Aplica tanto a documentos como a plantillas. **Decidido el 30-12-2026:** una plantilla compartida siempre tiene al menos un validador, que puede ser su autor; solo una personal se publica sin ninguno. |
 | RF-CONV-021 | Revisión basada en permisos | La persona con el permiso de aprobar bloques de dicho template será quien pueda aprobar el cambio. |
 
 ### Jerarquía Académica
@@ -166,7 +166,7 @@
 |----|-----------|---------|
 | RNF-CONV-001 | Cumplimiento ISO 9001 | Toda acción de publicación/aprobación genera registro de auditoría inmutable con estampa de tiempo del servidor. |
 | RNF-CONV-002 | Audit Trail inmutable | Registro de quién desbloqueó una sección, cuándo (reloj del servidor), y valores antes/después. |
-| RNF-CONV-003 | RBAC estricto en API | ~~Control de acceso basado en roles en el backend. Permisos granulares.~~ **[MODIFICADO por D-23, RESUELTO por D-31]** En el MVP no se implementa RBAC completo por roles. Se implementan **políticas por usuario (no por rol)**. Desde el día 1 se aplica la validación SoD mínima: `creator_id ≠ reviewer_id` para toda validación/revisión. RBAC completo con roles granulares se difiere a **V2**. |
+| RNF-CONV-003 | RBAC estricto en API | ~~Control de acceso basado en roles en el backend. Permisos granulares.~~ **[MODIFICADO por D-23, RESUELTO por D-31]** En el MVP no se implementa RBAC completo por roles. Se implementan **políticas por usuario (no por rol)**. Desde el día 1 se aplica la validación SoD mínima: `creator_id ≠ reviewer_id` para toda validación/revisión. RBAC completo con roles granulares se difiere a **V2**. **Decidido el 30-12-2026:** el autor sí puede validar lo suyo si está en la lista de validadores. |
 | RNF-CONV-004 | Bloqueo a nivel de API en Revisión | Cuando el documento está "En Revisión", Laravel rechaza cualquier `PUT/PATCH` del docente. |
 | RNF-CONV-005 | Prevención IDOR | El endpoint de dashboard no recibe `user_id` del cliente. Se lee del token de sesión. Filtros Global Scopes obligatorios. |
 | RNF-CONV-006 | Respuesta HTTP < 50ms | Las notificaciones y PDFs se procesan en colas para que las peticiones HTTP respondan rápidamente. |
@@ -210,7 +210,7 @@
 | ID | Regla | Detalle |
 |----|-------|---------|
 | RN-CONV-001 | Solo se crean documentos con plantillas publicadas | No se puede crear un documento a partir de una plantilla en borrador. |
-| RN-CONV-002 | Segregación de Funciones (SoD) | El `user_id` creador jamás puede ser el `reviewer_id` aprobador del mismo documento, incluso si tiene rol de Súper-Administrador. |
+| RN-CONV-002 | Segregación de Funciones (SoD) | El `user_id` creador jamás puede ser el `reviewer_id` aprobador del mismo documento, incluso si tiene rol de Súper-Administrador. **Decidido el 30-12-2026:** el autor sí puede validar lo suyo si está en la lista de validadores. |
 | RN-CONV-003 | Desbloqueo de sección → Requiere revisión | Cualquier desbloqueo de sección bloqueada marca el documento para revisión obligatoria. |
 | RN-CONV-004 | ~~Migración forzosa por nueva versión de plantilla~~ | ~~Si la plantilla base se actualiza, el borrador del docente se bloquea hasta que migre.~~ **[MODIFICADO por D-26/D-39]** En el MVP **NO hay migración forzosa**. El documento sigue funcionando con la versión de plantilla con la que se creó, ignorando nuevas versiones. Se muestra un **banner informativo** al usuario indicando que hay una nueva versión de plantilla disponible. No se bloquea ni se obliga a migrar. |
 | RN-CONV-005 | Migración estrictamente aditiva | La migración nunca destruye datos del usuario. Lo obsoleto se marca como `archived`. |

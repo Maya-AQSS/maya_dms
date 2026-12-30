@@ -107,16 +107,16 @@ export function ProcessFormModal({
   const { ref: codeRef, ...codeRest } = register('code');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
       <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/50"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      <div className="relative bg-ui-card dark:bg-ui-dark-card w-full max-w-lg rounded-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="relative bg-ui-card dark:bg-ui-dark-card w-full max-w-lg rounded-lg shadow-dropdown overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between px-5 py-4 border-b border-ui-border dark:border-ui-dark-border">
-          <h2 className="text-sm font-black uppercase tracking-widest text-text-primary dark:text-text-dark-primary">
+          <h2 className="text-sm font-semibold text-text-primary dark:text-text-dark-primary">
             {isEditing ? t('processes:form.editTitle') : t('processes:form.newTitle')}
           </h2>
           <button

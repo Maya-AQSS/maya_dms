@@ -35,8 +35,8 @@
 }
 
 .canvas-block.is-selected {
-  border-color: #6366f1; /* indigo-500 */
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.35);
+  border-color: #002FA7; /* primario Maya */
+  box-shadow: 0 0 0 2px rgba(0, 47, 167, 0.35);
 }
 
 .canvas-block.is-interactive:active {
@@ -85,7 +85,7 @@
   width: 12px;
   height: 12px;
   border-radius: 2px;
-  background: #6366f1;
+  background: #002FA7;
   border: 2px solid #ffffff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   cursor: nwse-resize;

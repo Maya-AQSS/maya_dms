@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Services\MediaInliner;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use RuntimeException;
 
@@ -14,6 +16,9 @@ use RuntimeException;
  * Flags fijos (idénticos en los 3 servicios originales):
  *   --encoding utf-8
  *   --pdf-variant pdf/ua-1
+ *   --allowed-protocols data: el HTML lleva contenido de usuarios, así que el
+ *     proceso no abre ficheros ni sale a la red; {@see MediaInliner} le da
+ *     incrustadas las imágenes propias
  *   stdin = '-' (HTML vía stdin)
  *   stdout = configurable (defecto '-' = stdout; o ruta absoluta para fichero)
  *
@@ -24,6 +29,10 @@ use RuntimeException;
  */
 final class WeasyPrintRunner
 {
+    public function __construct(
+        private readonly MediaInliner $mediaInliner,
+    ) {}
+
     /**
      * Ejecuta WeasyPrint y devuelve el PDF.
      *
@@ -42,15 +51,29 @@ final class WeasyPrintRunner
         string $output = '-',
         string $callerContext = '',
     ): string {
-        $result = Process::input($html)
+        $result = Process::input($this->mediaInliner->toStream($html))
             ->timeout($timeoutSeconds)
             ->run([
                 'weasyprint',
                 '--encoding', 'utf-8',
                 '--pdf-variant', 'pdf/ua-1',
+                '--allowed-protocols', 'data',
                 '-',
                 $output,
             ]);
+
+        // Un recurso que no carga no hace fallar a WeasyPrint: solo lo cuenta por stderr.
+        $errors = array_filter(
+            explode("\n", $result->errorOutput()),
+            static fn (string $line): bool => str_starts_with($line, 'ERROR'),
+        );
+        if ($errors !== []) {
+            Log::warning('render.weasyprint_errors', [
+                'context' => $callerContext,
+                'errors' => array_map(static fn (string $line): string => mb_substr($line, 0, 300), array_slice($errors, 0, 20)),
+                'total' => count($errors),
+            ]);
+        }
 
         if ($result->failed()) {
             $context = $callerContext !== '' ? ' '.$callerContext : '';

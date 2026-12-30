@@ -96,6 +96,14 @@ interface EntityVersionRepositoryInterface
     public function listPublishedForEntityOrdered(string $versionableType, string $versionableId): Collection;
 
     /**
+     * Como {@see self::listPublishedForEntityOrdered}, sin los bloques del snapshot: para un
+     * historial, que solo necesita los datos, y pueden pesar cientos de KB por versión.
+     *
+     * @return Collection<int, EntityVersion>
+     */
+    public function listPublishedWithoutBlocks(string $versionableType, string $versionableId): Collection;
+
+    /**
      * Metadatos de una fila publicada en entity_versions por id (sin snapshot).
      *
      * @return array{id: string, version_number: int, changelog: string}|null
@@ -145,17 +153,6 @@ interface EntityVersionRepositoryInterface
      * @return mixed El resultado de la función.
      */
     public function transaction(callable $callback): mixed;
-
-    /**
-     * Mapa `versionable_id => entity_version_id` de la última versión publicada
-     * (max version_number > 0, status=published) para cada uno de los versionable
-     * IDs solicitados. Si un versionable no tiene versiones publicadas, no aparece
-     * en el resultado.
-     *
-     * @param  list<string>  $versionableIds
-     * @return array<string, string>
-     */
-    public function findLatestPublishedIdsByVersionables(string $versionableType, array $versionableIds): array;
 
     /**
      * Mapa `versionable_id => row` (id, version_number, snapshot_data) de la última

@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Log;
  */
 class RecordSegregationOfDutiesDenial
 {
-    private const ABILITIES = ['review', 'submit'];
+    private const ABILITIES = ['review', 'submit', 'submitForReview', 'publish', 'delegate'];
 
     public function handle(GateEvaluated $event): void
     {
@@ -51,6 +51,11 @@ class RecordSegregationOfDutiesDenial
 
         $userId = $user->getAuthIdentifier();
         if ($userId === null || $userId === '') {
+            return;
+        }
+
+        // Su autor puede enviarla: si se le niega es por el estado de la plantilla.
+        if ($event->ability === 'submitForReview' && (string) $subject->created_by === (string) $userId) {
             return;
         }
 

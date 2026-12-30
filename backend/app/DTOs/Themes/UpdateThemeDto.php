@@ -8,8 +8,9 @@ readonly class UpdateThemeDto
 {
     /**
      * Solo los campos presentes serán actualizados. Cada campo opcional
-     * usa `null` para "no tocar". Para vaciar una colección JSONB, enviar
-     * un array vacío explícito (los FormRequests lo permiten).
+     * usa `null` para "no tocar"; la descripción, que se puede vaciar, lleva
+     * `setDescription`. `palette`, `typography` y `accessibility` se mezclan con
+     * lo que hubiera; `layout` se sustituye entero.
      *
      * @param  array<string, mixed>|null  $palette
      * @param  array<string, mixed>|null  $typography
@@ -24,5 +25,6 @@ readonly class UpdateThemeDto
         public ?array $typography = null,
         public ?array $layout = null,
         public ?array $accessibility = null,
+        public bool $setDescription = false,
     ) {}
 }

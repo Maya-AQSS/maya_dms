@@ -7,7 +7,10 @@ namespace Tests\Feature;
 use App\Repositories\Contracts\ResolvedPermissionReaderInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Tests\Concerns\AssignsTestUserPermissions;
+use Tests\Concerns\SeedsReviewWorkflow;
 use Tests\TestCase;
 
 /**
@@ -19,7 +22,7 @@ use Tests\TestCase;
  */
 class ResolvedPermissionReaderIntegrationTest extends TestCase
 {
-    use AssignsTestUserPermissions, RefreshDatabase;
+    use AssignsTestUserPermissions, RefreshDatabase, SeedsReviewWorkflow;
 
     /** Docente ESPA — subconjunto mínimo para validar lectura */
     private const USER_ESO = 'cf8bb92a-0417-4a4c-918a-08dd3fd69165';
@@ -123,5 +126,19 @@ class ResolvedPermissionReaderIntegrationTest extends TestCase
         $third = $reader->findPermissionSlugsByUserId(self::USER_ESO);
         $this->assertSame($first, $third);
         $this->assertNotNull(Cache::get('user_permission_slugs:'.self::USER_ESO));
+    }
+
+    public function test_not_being_able_to_read_is_not_the_same_as_having_none(): void
+    {
+        [$actor, $reviewer] = [$this->member(), $this->member()];
+        $template = $this->draftTemplate($actor);
+        $this->actingAsUser($actor)->getJson("/api/v1/templates/{$template}")->assertOk();
+        Schema::drop('user_resolved_permissions');
+        Log::spy();
+
+        $this->postJson("/api/v1/templates/{$template}/document-reviewers", ['user_ids' => [$reviewer]])->assertServiceUnavailable();
+        $this->assertSame([], app(ResolvedPermissionReaderInterface::class)->findPermissionSlugsByUserId(self::USER_ESO));
+
+        Log::shouldHaveReceived('error')->withArgs(fn (string $message): bool => $message === 'user_resolved_permissions is missing')->twice();
     }
 }

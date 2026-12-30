@@ -52,7 +52,8 @@ class DocumentServiceSubmitTest extends TestCase
             'status' => 'draft',
         ]);
 
-        $repo->shouldReceive('findOrFail')
+        $repo->shouldReceive('transaction')->andReturnUsing(static fn (callable $work): mixed => $work());
+        $repo->shouldReceive('findOrFailForUpdate')
             ->once()
             ->with('doc-uuid')
             ->andReturn($doc);
@@ -85,7 +86,8 @@ class DocumentServiceSubmitTest extends TestCase
             'status' => 'in_review',
         ]);
 
-        $repo->shouldReceive('findOrFail')
+        $repo->shouldReceive('transaction')->andReturnUsing(static fn (callable $work): mixed => $work());
+        $repo->shouldReceive('findOrFailForUpdate')
             ->once()
             ->with('doc-uuid')
             ->andReturn($doc);

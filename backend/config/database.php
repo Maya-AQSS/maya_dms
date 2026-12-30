@@ -58,6 +58,7 @@ return [
             'journal_mode' => null,
             'synchronous' => null,
             'transaction_mode' => 'DEFERRED',
+            'mask_bindings_in_exception_messages' => true,
         ],
 
         'mysql' => [
@@ -113,6 +114,8 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Lo que se guarda aquí puede llevar datos personales: el error de una consulta no los copia al log.
+            'mask_bindings_in_exception_messages' => true,
         ],
 
         'sqlsrv' => [

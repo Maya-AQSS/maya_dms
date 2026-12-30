@@ -38,7 +38,10 @@ final class AnchoredCommentController extends Controller
     {
         $resource = $this->resolveAndAuthorize($resourceType, $resourceId, 'view');
 
-        $anchors = $this->anchoredCommentService->listForResource($resourceType, (string) $resource->getKey());
+        // Cada ancla lleva el texto comentado de la copia de trabajo.
+        $anchors = $request->user()->can('viewWorkingCopy', $resource)
+            ? $this->anchoredCommentService->listForResource($resourceType, (string) $resource->getKey())
+            : [];
 
         return response()->json(['data' => array_map(fn ($dto) => new AnchoredCommentResource($dto), $anchors)]);
     }

@@ -11,8 +11,9 @@ use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Maya\Auth\Middleware\JwtMiddleware;
+use Tests\Concerns\SeedsTemplatePublicationAnchor;
 
-uses(RefreshDatabase::class);
+uses(RefreshDatabase::class, SeedsTemplatePublicationAnchor::class);
 
 beforeEach(function () {
     config(['cache.default' => 'array']);
@@ -87,7 +88,7 @@ function seedTemplateWithDraftRevisionInProgress(string $creatorId): string
         'versionable_id' => $templateId,
         'version_number' => 1,
         'status' => 'published',
-        'snapshot_data' => ['template' => ['name' => 'Plantilla publicada', 'status' => 'published']],
+        'snapshot_data' => ['template' => ['name' => 'Plantilla publicada', 'status' => 'published', 'visibility_level' => TemplateVisibilityLevel::Global->value]],
         'changelog' => 'v1',
         'created_by' => $creatorId,
         'published_at' => $now,
@@ -134,6 +135,8 @@ function seedDocumentWithDraftRevisionInProgress(string $creatorId): string
         'review_stages' => 0,
         'review_mode' => 'parallel',
     ]);
+
+    test()->seedCanonicalPublicationForTemplate($templateId, 1, $creatorId, []);
 
     EntityVersion::query()->forceCreate([
         'id' => $headId,

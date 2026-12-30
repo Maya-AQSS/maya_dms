@@ -8,19 +8,20 @@ use App\DTOs\Versioning\WorkingRevisionConflictDto;
 use App\Models\Document;
 use App\Models\EntityVersion;
 use App\Models\JwtUser;
+use App\Policies\DocumentPolicy;
 use App\Repositories\Contracts\CommentRepositoryInterface;
 use App\Repositories\Contracts\DocumentRepositoryInterface;
 use App\Repositories\Contracts\EntityVersionRepositoryInterface;
 use App\Repositories\Contracts\UserDirectoryRepositoryInterface;
 use App\Support\WorkingRevisionConflictResolver;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * DMS-B07 cluster C / B04: decoración de presentación de documentos —
  * adjunta metadatos derivados (versión publicada, número de versión de plantilla,
- * revisor asignado, conflicto de revisión en curso) y resuelve el contexto de
- * visibilidad del endpoint `show`. Extraído de DocumentService (Document-específico,
+ * revisor asignado, conflicto de revisión en curso) y resuelve qué versión recibe
+ * cada usuario. Extraído de DocumentService (Document-específico,
  * enfoque 3b). DocumentService delega aquí (firma pública intacta).
  *
  * Nota arquitectónica (B04): estos métodos siguen "decorando" el modelo Eloquent
@@ -115,62 +116,60 @@ class DocumentPresentationService
     }
 
     /**
-     * Resuelve el contexto de visibilidad para el endpoint `show` de Document.
+     * Versión publicada que recibe el usuario en lugar de la copia de trabajo, o null si le
+     * corresponde esta. Lo decide {@see DocumentPolicy::viewWorkingCopy()}.
      *
-     * Determina si el viewer debe recibir el snapshot publicado o el contenido vivo,
-     * y si es revisor asignado activo. Encapsula la lógica de branching que antes
-     * vivía directamente en DocumentController::show().
-     *
-     * @return array{serve_published_snapshot: bool, is_assigned_reviewer: bool}
+     * @throws NotFoundHttpException si solo puede ver lo publicado y no hay nada publicado.
      */
-    public function resolveDocumentViewerContext(Document $resolved, string $documentId, string $viewerId): array
+    public function publishedVersionServedTo(JwtUser $viewer, Document $document): ?EntityVersion
     {
-        $servePublishedSnapshot = false;
-
-        try {
-            $this->documentRepository->findOrFail($documentId);
-        } catch (ModelNotFoundException) {
-            $servePublishedSnapshot = true;
+        if ($viewer->can('viewWorkingCopy', $document)) {
+            return null;
         }
 
-        // Admin de SOLO LECTURA: ve el contenido VIVO de cualquier documento (no se le
-        // fuerza el snapshot publicado). No se le trata como titular/creador ni como revisor:
-        // sigue sin poder mutar nada (las policies de escritura lo excluyen vía viewScoped()).
-        $viewer = auth()->user();
-        if ($viewer instanceof JwtUser && $viewer->canReadAll()) {
-            $isAssignedReviewer = $resolved->status === 'in_review'
-                && $this->documentRepository->isReviewerAssignedToDocument($documentId, $viewerId);
-
-            return [
-                'serve_published_snapshot' => $servePublishedSnapshot,
-                'is_assigned_reviewer' => $isAssignedReviewer,
-            ];
+        $published = $this->findLatestPublishedVersion((string) $document->id);
+        // Sin snapshot legible no hay nada que servir: nunca se cae a la copia de trabajo.
+        if (! is_array($published?->snapshot_data)) {
+            throw new NotFoundHttpException;
         }
 
-        // Titular efectivo: si hay titular operativo (owner_id) solo cuenta ese; si no,
-        // el autor (created_by) como fallback. Tras una cesión, el autor anterior deja de
-        // tratarse como titular y recibe el snapshot publicado en lugar del contenido vivo.
-        $ownerId = (string) $resolved->owner_id;
-        $isCreator = $ownerId !== ''
-            ? $viewerId === $ownerId
-            : $viewerId === (string) $resolved->created_by;
-        $isAssignedReviewer = false;
+        return $published;
+    }
 
-        if (! $servePublishedSnapshot && ! $isCreator && in_array($resolved->status, ['draft', 'in_review'], true)) {
-            $isAssignedReviewer = $resolved->status === 'in_review'
-                && $this->documentRepository->isReviewerAssignedToDocument($documentId, $viewerId);
+    public function isAssignedReviewer(Document $document, string $viewerId): bool
+    {
+        return $document->status === 'in_review'
+            && $this->documentRepository->isReviewerAssignedToDocument((string) $document->id, $viewerId);
+    }
 
-            if (! $isAssignedReviewer) {
-                $servePublishedSnapshot = true;
+    /**
+     * En un listado, quien no ve la copia de trabajo recibe los metadatos de la última
+     * publicación, igual que en la ficha. Requiere los metadatos de compartición y de
+     * revisor ya adjuntos.
+     *
+     * @param  Collection<int, Document>  $documents
+     */
+    public function overlayPublishedVersionForReaders(Collection $documents, JwtUser $viewer): void
+    {
+        $readers = $documents->reject(fn (Document $document): bool => $viewer->can('viewWorkingCopy', [
+            $document,
+            (bool) $document->presentation()->isSharedWithMe,
+            (bool) $document->presentation()->isAssignedReviewer,
+        ]));
+        if ($readers->isEmpty()) {
+            return;
+        }
+
+        $published = $this->entityVersionRepository->findLatestPublishedEntityVersionsByVersionableIds(
+            Document::class,
+            $readers->map(fn (Document $document): string => (string) $document->id)->values()->all(),
+        );
+        foreach ($readers as $document) {
+            $version = $published->get((string) $document->id);
+            if ($version !== null) {
+                $document->setRelation('headVersion', $version);
             }
-        } elseif (! $servePublishedSnapshot && $resolved->status === 'in_review') {
-            $isAssignedReviewer = $this->documentRepository->isReviewerAssignedToDocument($documentId, $viewerId);
         }
-
-        return [
-            'serve_published_snapshot' => $servePublishedSnapshot,
-            'is_assigned_reviewer' => $isAssignedReviewer,
-        ];
     }
 
     /**

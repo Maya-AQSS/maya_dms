@@ -59,7 +59,7 @@ Anotar todas las fuentes desde las que la IA debe extraer requisitos. Se especif
 Para asegurar la coherencia durante la Fase de extracción de requisitos (Fase 1 - Epics y Features), la IA debe aplicar las siguientes reglas si encuentra información contradictoria en las fuentes:
 
 1. **La Arquitectura manda sobre la Funcionalidad:** Si una idea funcional entra en conflicto con el rendimiento o la seguridad de la base de datos (ej. "hacer búsquedas de texto libre en todos los JSON en tiempo real"), la IA debe priorizar la restricción técnica acordada en SRC-02 y SRC-03 (usar filtros estáticos para prevenir ataques DoS).
-2. **El cumplimiento ISO 9001 es innegociable:** Cualquier funcionalidad que permita borrar el historial de un documento, alterar una versión publicada sin dejar rastro, o que el creador apruebe su propio documento, debe ser descartada y reemplazada por la regla de auditoría estricta (SRC-03).
+2. **El cumplimiento ISO 9001 es innegociable:** Cualquier funcionalidad que permita borrar el historial de un documento, o alterar una versión publicada sin dejar rastro, debe ser descartada y reemplazada por la regla de auditoría estricta (SRC-03). **[ACTUALIZADO el 30-12-2026]** Que el creador apruebe su propio documento sí se admite, si está en la lista de validadores.
 3. **UX Poka-yoke:** La IA no debe generar historias de usuario que incluyan "formularios de configuración complejos" para los docentes. Todo debe extraerse bajo la premisa Poka-yoke acordada en SRC-01 (creación contextual de 1 clic, interfaces limpias tipo Notion/BlockNote).
 
 ¡Perfecto! Llegamos al corazón del documento: el **Bloque 3**. Aquí es donde volcamos toda la "materia prima" de nuestra sesión de *brainstorming*. Este bloque es denso intencionadamente, porque de aquí la Inteligencia Artificial extraerá las historias de usuario (User Stories), las tareas técnicas (Technical Chores) y los criterios de aceptación.
@@ -88,8 +88,8 @@ Pegar aquí contenido literal o resumido fiel del cliente. Toda la información 
   * `En Revisión` (In Review): Bloqueado para el autor. El revisor solo puede **comentar, aceptar o rechazar** — no puede editar contenido.
   * `Validado` (Validated): **[NUEVO estado — opcional]** Si la plantilla define publicación manual, el documento pasa a este estado tras la última aprobación. Solo el autor principal puede pulsar "Publicar". Si la plantilla define publicación automática (default), este estado se omite.
   * `Publicado` (Published): Versión oficial, inmutable y vigente. Al publicarse una nueva versión, la anterior se conserva en el historial.
-  * **Revisión opcional:** Si no se asigna ningún revisor, el creador puede publicar directamente (skip "En Revisión").
-  * **N validadores configurables:** Cada plantilla define 0 a N validadores, con toggle síncrono (en orden estricto) o asíncrono (en paralelo). Si un validador rechaza, el documento vuelve a Borrador y TODAS las validaciones se reinician.
+  * **Revisión opcional:** Si no se asigna ningún revisor, el creador puede publicar directamente (skip "En Revisión"). **[ACTUALIZADO el 30-12-2026]** Solo en plantillas personales: una compartida siempre tiene al menos un validador, que puede ser su autor.
+  * **N validadores configurables:** Cada plantilla define 0 a N validadores (al menos uno si es compartida), con toggle síncrono (en orden estricto) o asíncrono (en paralelo). Si un validador rechaza, el documento vuelve a Borrador y TODAS las validaciones se reinician.
 * **Jerarquía Académica (Agrupación):**
   * Estructura de 3 niveles: `Tipo de Estudio` (ej. FP, Bachillerato) -> `Estudio` (ej. DAW, Comercio) -> `Módulo` (ej. DWES, Inglés).
   * **Nivel adicional: "Grupo"** — Entidad interna de Maya PD que representa un conjunto de usuarios (equipo de trabajo, departamento). Se gestiona con CRUD propio dentro de la app (no viene de FDW). Un usuario puede pertenecer a múltiples grupos. Sin anidamiento.
@@ -102,7 +102,7 @@ Pegar aquí contenido literal o resumido fiel del cliente. Toda la información 
   * Se permite **co-autoría** (varios editores). Solo el **autor principal** puede enviar a revisión.
   * **Bloqueo colaborativo** a nivel de bloque: cuando un usuario edita un bloque, se bloquea para el resto con mensaje "Bloqueado por usuario X". Tecnología: WebSocket (Laravel Reverb/Echo + Pusher). Timeout de lock: 5 min. Heartbeat para detectar desconexiones. Presencia de usuarios visible en la UI.
 * **Delegación de Documentos:**
-  * **[NUEVO — post-Discovery]** Un usuario con permisos (ej. Jefa de Estudios) puede crear un documento en borrador y asignarlo a otro usuario (ej. profesor) para que lo rellene. El profesor no puede rechazar la asignación. El **autor para SoD y trazabilidad es el profesor asignado**. El superior no puede editar el documento tras asignarlo. El documento aparece en los borradores del profesor. Funcionalidad MVP.
+  * **[NUEVO — post-Discovery]** Un usuario con permisos (ej. Jefa de Estudios) puede crear un documento en borrador y asignarlo a otro usuario (ej. profesor) para que lo rellene. El profesor no puede rechazar la asignación. El **autor a efectos de trazabilidad es el profesor asignado**. El superior no puede editar el documento tras asignarlo. El documento aparece en los borradores del profesor. Funcionalidad MVP.
 
 ### 3.2 Notas de entrevistas (Arquitectura, Seguridad y UX)
 
@@ -114,7 +114,7 @@ Pegar aquí contenido literal o resumido fiel del cliente. Toda la información 
 * **Decisiones de Ciberseguridad e Integridad (ISO 9001):**
   * **SSO + FDW:** Login "Zero-Click" mediante token JWT proveniente de un dashboard central corporativo. Laravel valida la firma (Zero Trust). Los datos del usuario no se duplican, se consultan en la BD central mediante PostgreSQL `FDW` con un usuario de **Solo Lectura estricta**.
   * **Auditoría Física (PDF):** El PDF generado asíncronamente mediante **Puppeteer/Chromium headless** ~~incrusta un Hash criptográfico o Código QR, además de fecha, autor y versión, para evitar falsificaciones impresas.~~ PDFs cacheados, regenerados si el documento cambia. **[DIFERIDO]** QR/Hash criptográfico y cabecera corporativa se dejan para fase posterior al MVP. El PDF inicial será simple.
-  * **Segregación de Funciones (SoD):** *Policies* estrictas. El autor (`user_id`) jamás puede ser el aprobador (`reviewer_id`) del mismo documento. ~~RBAC estricto.~~ **[ACTUALIZADO]** En el MVP no se implementa RBAC completo por roles. Se implementan **políticas por usuario** (no por rol). Validación `creator_id ≠ reviewer_id` desde el día 1. RBAC completo con roles granulares se difiere a V2. Las peticiones a la API no confían en los IDs del frontend (Prevención IDOR).
+  * **Segregación de Funciones (SoD):** *Policies* estrictas. ~~El autor (`user_id`) jamás puede ser el aprobador (`reviewer_id`) del mismo documento.~~ **[ACTUALIZADO el 30-12-2026]** Aprueba solo quien está en la lista de validadores, donde puede estar el propio autor. ~~RBAC estricto.~~ **[ACTUALIZADO]** En el MVP no se implementa RBAC completo por roles. Se implementan **políticas por usuario** (no por rol). RBAC completo con roles granulares se difiere a V2. Las peticiones a la API no confían en los IDs del frontend (Prevención IDOR).
   * **Búsqueda Anti-DoS:** Se descarta el *Full-Text Search* en JSON por el momento. Las búsquedas usarán filtros estáticos (dropdowns de Año, Estudio, Estado) indexados en B-Tree.
 * **Decisiones de Experiencia de Usuario (React):**
   * **Editor:** Componente estilo Notion (BlockNote/TipTap). Uso del comando `/` para añadir bloques. Celdas normativas bloqueadas visualmente con candado. **[ACTUALIZADO]** Editor de **2 paneles simultáneos**: panel izquierdo con índice de bloques (outline navegable), panel derecho con propiedades del bloque seleccionado (estado, flag obligatorio, descripción) + editor BlockNote para contenido. El wizard de 3 pasos queda **eliminado**. Soporte de importación de markdown por pegado (BlockNote interpreta y convierte automáticamente). No hay modo markdown separado.
@@ -155,14 +155,14 @@ Pegar aquí contenido literal o resumido fiel del cliente. Toda la información 
 | Decisión | Detalle | Ref. |
 |----------|---------|------|
 | **Revisor = solo lectura** | El revisor solo puede comentar, aceptar o rechazar. No puede editar contenido. Documentos solo editables en estado Borrador. | D-02 |
-| **Revisión opcional** | Si no se asigna revisor → publicación directa (skip "En Revisión"). Aplica a plantillas y documentos. | D-05 |
-| **N validadores (0-N)** | Configurable por plantilla. Toggle "Validación ordenada: Sí/No" (síncrona/asíncrona). | D-06, D-07 |
+| **Revisión opcional** | Si no se asigna revisor → publicación directa (skip "En Revisión"). Solo en plantillas personales y en los documentos hechos con ellas: una compartida siempre tiene al menos un validador, que puede ser su autor (decidido el 30-12-2026). | D-05 |
+| **N validadores (0-N)** | Configurable por plantilla, al menos uno si es compartida. Toggle "Validación ordenada: Sí/No" (síncrona/asíncrona). | D-06, D-07 |
 | **Validación síncrona** | El validador N no ve el documento hasta que N-1 apruebe. | D-07 |
 | **Validación asíncrona** | Todos reciben notificación simultánea. Validan en cualquier orden. | D-07 |
 | **Rechazo = vuelta a paso 0** | Si cualquier validador rechaza, el documento vuelve a Borrador. Todas las validaciones se reinician. Rechazos parciales diferidos a futuro. | D-08 |
 | **Publicación auto o manual** | Configurable por plantilla. Default: automática. Si manual → estado "Validado" intermedio. Solo el creador puede publicar. | D-13, D-33 |
 | **Diff visual en revisión** | Bloques "Modificables" editados muestran diff (track changes) al revisor. Si aprueba → cambios aceptados implícitamente. | D-01, D-28 |
-| **Plantillas también se revisan** | Mismo sistema de 0-N validadores. Mientras está en revisión, se crean docs sobre última versión publicada. Nueva versión al publicar. | D-05, D-37 |
+| **Plantillas también se revisan** | Mismo sistema de 0-N validadores, al menos uno si es compartida. Mientras está en revisión, se crean docs sobre última versión publicada. Nueva versión al publicar. | D-05, D-37 |
 
 #### 3.5.3 — Creación y Permisos
 
@@ -170,9 +170,9 @@ Pegar aquí contenido literal o resumido fiel del cliente. Toda la información 
 |----------|---------|------|
 | **Todos crean plantillas** | Profesores: solo visibilidad personal. Roles superiores (Jefe Depto, Jefe Estudios, Dirección): visibilidad compartida (Tipo Estudio, Estudio, Módulo, Grupo). | D-03 |
 | **Documentos compartidos (MVP)** | El autor selecciona colaboradores con permisos de edición o solo lectura. Co-autoría permitida. Solo el autor principal envía a revisión. | D-04, D-29 |
-| **Sin RBAC en MVP** | No se limitan acciones por rol. Políticas por usuario. `creator_id ≠ reviewer_id` desde día 1. RBAC completo en V2. | D-23, D-31 |
+| **Sin RBAC en MVP** | No se limitan acciones por rol. Políticas por usuario. Valida solo quien está en la lista de validadores, donde puede estar el autor (decidido el 30-12-2026). RBAC completo en V2. | D-23, D-31 |
 | **4 roles conocidos** | Profesor, Jefe de Departamento, Jefe de Estudios, Dirección. Roles vendrán de BD externa (proyecto "Roles" futuro). | RF-DEPT-049 |
-| **Delegación de documentos** | Superior crea borrador → asigna a profesor. Autor para SoD = profesor. Superior no edita tras asignar. MVP. | D-21, D-34 |
+| **Delegación de documentos** | Superior crea borrador → asigna a profesor. Autor = profesor. Superior no edita tras asignar. MVP. | D-21, D-34 |
 | **Asignación de plantillas** | El creador puede asignar plantilla a usuarios/grupos → aparece en su catálogo. | D-21 |
 
 #### 3.5.4 — Infraestructura y Tecnología
@@ -213,12 +213,12 @@ Solo hechos ya confirmados por el cliente/arquitectura durante la fase de Discov
 * **Hecho 10 (PDF — Puppeteer/Chromium):** El motor de renderizado PDF será **Puppeteer** ejecutándose sobre un binario **Chromium headless** en el servidor. La inyección de QR/Hash criptográfico en el PDF queda **diferida a post-MVP**.
 * **Hecho 11 (WebSocket — Locking Colaborativo):** El bloqueo en tiempo real durante la edición colaborativa se implementa con **Laravel Reverb / Echo + canal Pusher**. Incluye timeout de inactividad de 5 minutos, heartbeat periódico y canal de presencia para mostrar usuarios activos.
 * **Hecho 12 (Documentos Compartidos en MVP):** Los documentos **SÍ se comparten** en el MVP. El autor selecciona colaboradores manualmente, asignando permisos de `edición` o `solo lectura`. Se establece coautoría; solo el autor original puede enviar a revisión.
-* **Hecho 13 (Sin RBAC en MVP — Policies por Usuario):** El MVP **no implementa RBAC** (Control de Acceso Basado en Roles). Los permisos se gestionan mediante **Policies de Laravel por usuario**. La restricción de Segregación de Funciones (`creator_id ≠ reviewer_id`) se aplica desde el día 1. RBAC se implementará en V2.
+* **Hecho 13 (Sin RBAC en MVP — Policies por Usuario):** El MVP **no implementa RBAC** (Control de Acceso Basado en Roles). Los permisos se gestionan mediante **Policies de Laravel por usuario**. Valida solo quien está en la lista de validadores, donde puede estar el propio autor (decidido el 30-12-2026). RBAC se implementará en V2.
 * **Hecho 14 (Migración Side-by-side Diferida):** La funcionalidad de migración interactiva (*side-by-side* con Drag & Drop) queda **diferida a post-MVP**. Los documentos permanecen vinculados a la versión de plantilla con la que fueron creados; un banner informativo indica que existe versión nueva.
 * **Hecho 15 (Entidad Grupo):** Se crea la entidad **"Grupo"** con CRUD interno en Maya PD: sin anidamiento, con multi-pertenencia de usuarios, sin sincronización FDW. Los grupos se usan para asignar visibilidad de plantillas y organizar docentes.
-* **Hecho 16 (Delegación de Documentos en MVP):** El flujo de delegación es funcionalidad MVP: un superior (jefe de departamento) crea un borrador y lo asigna a un profesor. El profesor es el autor a efectos de SoD. El profesor **no puede rechazar** la delegación.
+* **Hecho 16 (Delegación de Documentos en MVP):** El flujo de delegación es funcionalidad MVP: un superior (jefe de departamento) crea un borrador y lo asigna a un profesor. El profesor es el autor del documento. El profesor **no puede rechazar** la delegación.
 * **Hecho 17 (Editor 2 Paneles):** El editor de documentos usa una maquetación de **2 paneles** (bloques a la izquierda, propiedades/preview a la derecha). Queda descartado el wizard multi-paso. Se soporta pegado de Markdown que se interpreta automáticamente.
-* **Hecho 18 (Validación N-Validadores):** Cada plantilla define entre **0 y N validadores** con toggle síncrono/asíncrono. La publicación puede ser automática (por defecto) o manual, en cuyo caso el documento pasa a un estado intermedio **"Validado"** antes de ser publicado.
+* **Hecho 18 (Validación N-Validadores):** Cada plantilla define entre **0 y N validadores**, al menos uno si es compartida, con toggle síncrono/asíncrono. La publicación puede ser automática (por defecto) o manual, en cuyo caso el documento pasa a un estado intermedio **"Validado"** antes de ser publicado.
 * **Hecho 19 (Deadline a Nivel de Plantilla):** Los plazos de entrega se configuran **a nivel de plantilla**, no por bloque individual. Esto simplifica la gestión y evita micro-deadlines fragmentados.
 * **Hecho 20 (Historial de Auditoría en Tabla Separada):** El registro de auditoría (quién editó qué bloque, cuándo) se almacena en una **tabla relacional separada**, no embebido dentro del campo JSONB del documento.
 
@@ -229,12 +229,12 @@ Solo hechos ya confirmados por el cliente/arquitectura durante la fase de Discov
 Limitaciones técnicas, normativas o de negocio que condicionan la forma en la que se debe programar el sistema.
 
 * **Restricción 1 (Cumplimiento Legal ISO 9001):** Toda acción de publicación o aprobación debe generar un registro de auditoría inmutable (Audit Trail) con estampa de tiempo del servidor (jamás del cliente). Las versiones publicadas operan bajo el principio *Append-Only* (Solo inserción, prohibido el borrado o edición).
-* **Restricción 2 (Segregación de Funciones - SoD):** A nivel de *Policies* en Laravel, está estrictamente prohibido que el usuario creador de un documento sea la misma persona que lo aprueba o lo pasa a estado "Publicado", independientemente de si tiene el rol de "Súper-Administrador".
+* **Restricción 2 (Quién Valida — decidida el 30-12-2026):** A nivel de *Policies* en Laravel, solo aprueba o rechaza un documento quien está en su lista de validadores, independientemente de si tiene el rol de "Súper-Administrador". El titular del documento puede estar en esa lista. Hasta esa fecha se prohibía que lo aprobara.
 * **Restricción 3 (Seguridad Zero Trust / Prevención IDOR):** El backend (Laravel) tiene prohibido confiar en cualquier ID de recurso o filtro enviado por el frontend (React). Toda consulta a la base de datos debe estar cruzada con el ID y los permisos del usuario extraídos del Token JWT autenticado (*Global Scopes*).
 * **Restricción 4 (Rendimiento FDW):** Dado que cruzar tablas locales con tablas foráneas mediante FDW puede degradar el rendimiento masivamente, se restringe el uso de sentencias `JOIN` complejas hacia la tabla externa. La información de sesión de los usuarios debe apoyarse en la caché o en el *payload* del token.
 * **Restricción 5 (Inviolabilidad del PDF — MVP Parcial):** Para garantizar la trazabilidad física, los PDFs deben inyectar fecha, autor y versión exacta. La inyección de elemento de validación criptográfica (Código QR o Hash) queda **diferida a post-MVP** por complejidad técnica. En MVP se genera el PDF con Puppeteer/Chromium sin QR/Hash.
 * **Restricción 6 (Restricción de Búsqueda):** Para prevenir ataques de Denegación de Servicio (DoS) por sobrecarga de CPU en la base de datos, queda temporalmente restringida la implementación de motores de búsqueda de texto libre (*Full-Text Search*) dentro de las columnas JSON. La búsqueda será estrictamente por metadatos (Estudio, Año, Estado).
-* **Restricción 7 (SoD Desde Día 1 — Sin Excepciones):** La regla `creator_id ≠ reviewer_id` se implementa desde la primera versión mediante Policies de Laravel. Ningún usuario, independientemente de su nivel de acceso, puede aprobar un documento que haya creado él mismo. Esta restricción es innegociable y aplica incluso antes de tener RBAC.
+* **Restricción 7 (Plantillas Compartidas, Siempre con Validador — decidida el 30-12-2026):** Una plantilla compartida (visibilidad distinta de la personal) tiene siempre al menos un validador, y otro para sus documentos; en los dos casos puede ser su propio autor. Sin ellos no se publica. Sustituye a la regla `creator_id ≠ reviewer_id`.
 * **Restricción 8 (Sin Notificaciones In-App):** Maya PD **no implementa** sistema de notificaciones dentro de la aplicación (ni push, ni bell icon, ni inbox de notificaciones). La app solo emite eventos a la cola. Si se necesitan notificaciones, las consume un servicio externo. El dashboard muestra una bandeja de validación mediante consulta directa a BD.
 * **Restricción 9 (Documentos Vinculados a Versión Original):** Un documento creado con la plantilla v1.0 permanece siempre en v1.0. **No se migra automáticamente** a la versión nueva de la plantilla. Solo se muestra un banner informativo indicando que existe una versión más reciente.
 
@@ -246,7 +246,7 @@ Este bloque ayuda a la IA (y al equipo humano) a detectar incertidumbre antes de
 
 | Tema | Tipo (`Supuesto` o `Dato faltante`) | Impacto (`Alto`, `Medio`, `Bajo`) | Estado | Resolución |
 | --- | --- | --- | --- | --- |
-| **Matriz de Roles Exacta (RBAC)** | Dato faltante | Alto | ⚠️ PARCIALMENTE RESUELTO | No habrá RBAC en MVP. Los permisos se gestionan con **Policies de Laravel por usuario**. La regla SoD (`creator_id ≠ reviewer_id`) se aplica desde el día 1. El RBAC completo con roles del JWT se implementará en **V2**. |
+| **Matriz de Roles Exacta (RBAC)** | Dato faltante | Alto | ⚠️ PARCIALMENTE RESUELTO | No habrá RBAC en MVP. Los permisos se gestionan con **Policies de Laravel por usuario**. Valida solo quien está en la lista de validadores, donde puede estar el autor (decidido el 30-12-2026). El RBAC completo con roles del JWT se implementará en **V2**. |
 | **Infraestructura de Colas (Queues)** | Dato faltante | Medio | ✅ RESUELTO | Se desplegará **RabbitMQ** como broker de mensajería dedicado. Descartado el driver `database` de Laravel. |
 | **Motor de Renderizado PDF** | Supuesto | Medio | ✅ RESUELTO | Se confirma **Puppeteer** sobre **Chromium headless**. La inyección de QR/Hash criptográfico queda diferida a post-MVP. |
 | **Destino de Notificaciones** | Supuesto | Bajo | ✅ RESUELTO | Confirmado: Maya PD solo emite eventos a la cola (`Event::dispatch()`). **No hay notificaciones in-app.** Un servicio externo consume la cola. El dashboard incluye una **bandeja de validación** consultando directamente la BD. |

@@ -85,6 +85,26 @@ class DocumentsRenderViewTest extends TestCase
         $this->assertStringContainsString('margin: 3.1000cm 1.5000cm 3.2000cm 1.7000cm', $html);
     }
 
+    public function test_stored_theme_values_cannot_add_css_rules(): void
+    {
+        $html = $this->render($this->baseTheme([
+            'typography' => ['base_size_pt' => '11pt;} p{color:red} :root{--x:1', 'line_height' => '1.5;} b{color:red'],
+            'layout' => ['page' => ['size' => 'A4;} i{color:red} @page{size:A4']],
+        ]));
+
+        $this->assertStringNotContainsString('color:red', $html);
+        $this->assertStringContainsString('size: A4;', $html);
+        $this->assertStringContainsString('--base-size: 11pt;', $html);
+        $this->assertStringContainsString('--line-height: 1.5;', $html);
+    }
+
+    public function test_page_size_of_the_theme_is_used(): void
+    {
+        $html = $this->render($this->baseTheme(['layout' => ['page' => ['size' => 'Letter']]]));
+
+        $this->assertStringContainsString('size: Letter;', $html);
+    }
+
     public function test_grid_mode_renders_overlay_with_blocks_and_excludes_top_left(): void
     {
         $theme = $this->baseTheme([

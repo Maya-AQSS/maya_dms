@@ -21,9 +21,16 @@ class SetLocaleFromAcceptLanguage
         $supported = config('app.supported_locales', ['es', 'en']);
         $supported = array_values(array_filter($supported, static fn ($loc): bool => is_string($loc) && $loc !== ''));
 
-        $locale = $supported !== []
-            ? $request->getPreferredLanguage($supported)
+        // Los navegadores piden el valenciano como `ca`, su código ISO; aquí se llama `va`.
+        $offered = in_array('va', $supported, true) ? [...$supported, 'ca'] : $supported;
+
+        $locale = $offered !== []
+            ? $request->getPreferredLanguage($offered)
             : null;
+
+        if ($locale === 'ca' && ! in_array('ca', $supported, true)) {
+            $locale = 'va';
+        }
 
         if ($locale !== null && $locale !== '') {
             App::setLocale($locale);

@@ -131,6 +131,15 @@ it('allows approve review when assigned and has template.review', function () {
         'updated_at' => now(),
     ]);
 
+    // Y una compartida, además, quien valide sus documentos.
+    DB::table('template_document_reviewers')->insert([
+        'template_id' => $templateId,
+        'user_id' => test()->userId,
+        'stage' => 1,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
     $this->postJson("/api/v1/templates/{$templateId}/approve-review")
         ->assertOk();
 });

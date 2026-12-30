@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Events\DocumentDownloaded;
 use App\Http\Controllers\Controller;
 use App\Repositories\Contracts\DocumentRepositoryInterface;
+use App\Services\Contracts\DocumentServiceInterface;
 use App\Services\DocumentDocxExportService;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -23,10 +26,11 @@ final class DocumentDocxController extends Controller
 {
     public function __construct(
         private readonly DocumentRepositoryInterface $documentRepository,
+        private readonly DocumentServiceInterface $documentService,
         private readonly DocumentDocxExportService $docxExportService,
     ) {}
 
-    public function export(string $document): Response
+    public function export(Request $request, string $document): Response
     {
         // Resolve document via repository with access control scope applied.
         // The `user_access` global scope filters out documents the caller may not see (→ 404).
@@ -35,12 +39,22 @@ final class DocumentDocxController extends Controller
         // Policy gate covers found-but-denied case (authorization check).
         $this->authorize('view', $documentModel);
 
-        // Delegate DOCX rendering logic to service layer.
-        $export = $this->docxExportService->exportToDocx($document);
+        $published = $this->documentService->publishedVersionServedTo($request->user(), $documentModel);
+        $export = $this->docxExportService->exportToDocx($document, $published?->snapshot_data);
+        DocumentDownloaded::dispatch(
+            $document,
+            (string) $request->user()?->getAuthIdentifier(),
+            'docx',
+            $published?->id,
+            $published?->version_number,
+            $request->ip(),
+            $request->userAgent(),
+        );
 
         return response($export['bin'], 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            'Content-Disposition' => 'attachment; filename="'.addslashes($export['filename']).'"',
+            'Content-Disposition' => 'attachment; filename="'.$export['filename'].'"',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 }

@@ -11,6 +11,7 @@ use App\Events\TemplateBlockCreated;
 use App\Events\TemplateBlockDeleted;
 use App\Events\TemplateBlocksReordered;
 use App\Events\TemplateBlockStateChanged;
+use App\Models\Template;
 use App\Models\TemplateBlock;
 use App\Repositories\Contracts\TemplateBlockRepositoryInterface;
 use App\Repositories\Contracts\TemplateRepositoryInterface;
@@ -23,6 +24,7 @@ class TemplateBlockService implements TemplateBlockServiceInterface
     public function __construct(
         private readonly TemplateBlockRepositoryInterface $blockRepository,
         private readonly TemplateRepositoryInterface $templateRepository,
+        private readonly TemplateVersionBlockLayerResolver $blockLayerResolver,
     ) {}
 
     /**
@@ -36,6 +38,15 @@ class TemplateBlockService implements TemplateBlockServiceInterface
         return $this->blockRepository
             ->allForTemplate($templateId)
             ->map(static fn (TemplateBlock $block): TemplateBlockDto => TemplateBlockDto::fromModel($block))
+            ->values()
+            ->all();
+    }
+
+    public function listForVersion(string $templateId, string $versionId): array
+    {
+        return collect($this->blockLayerResolver->resolveBlocksSnapshot($versionId))
+            ->map(static fn (array $row): TemplateBlockDto => TemplateBlockDto::fromSnapshot($row, $templateId))
+            ->sortBy(static fn (TemplateBlockDto $block): int => $block->sortOrder)
             ->values()
             ->all();
     }
@@ -105,30 +116,32 @@ class TemplateBlockService implements TemplateBlockServiceInterface
             ]);
         }
 
-        $this->templateRepository->findOrFailWithoutCatalogScope($templateId);
+        $this->templateRepository->transaction(function () use ($templateId, $orderedBlockIds, $userId): void {
+            $this->lockForContentChange($templateId);
 
-        $currentBlocks = $this->blockRepository->allForTemplate($templateId);
-        $currentIds = $currentBlocks->pluck('id')->map(static fn ($id): string => (string) $id)->all();
+            $currentBlocks = $this->blockRepository->allForTemplate($templateId);
+            $currentIds = $currentBlocks->pluck('id')->map(static fn ($id): string => (string) $id)->all();
 
-        if (count($currentIds) !== count($orderedBlockIds)) {
-            throw ValidationException::withMessages([
-                'block_ids' => [__('validation.block_ids.all_required')],
-            ]);
-        }
+            if (count($currentIds) !== count($orderedBlockIds)) {
+                throw ValidationException::withMessages([
+                    'block_ids' => [__('validation.block_ids.all_required')],
+                ]);
+            }
 
-        sort($currentIds);
-        $incomingIds = $orderedBlockIds;
-        sort($incomingIds);
+            sort($currentIds);
+            $incomingIds = $orderedBlockIds;
+            sort($incomingIds);
 
-        if ($currentIds !== $incomingIds) {
-            throw ValidationException::withMessages([
-                'block_ids' => [__('validation.block_ids.mismatch')],
-            ]);
-        }
+            if ($currentIds !== $incomingIds) {
+                throw ValidationException::withMessages([
+                    'block_ids' => [__('validation.block_ids.mismatch')],
+                ]);
+            }
 
-        $this->blockRepository->reorderForTemplate($templateId, $orderedBlockIds);
+            $this->blockRepository->reorderForTemplate($templateId, $orderedBlockIds);
 
-        TemplateBlocksReordered::dispatch($templateId, $orderedBlockIds, $userId);
+            TemplateBlocksReordered::dispatch($templateId, $orderedBlockIds, $userId);
+        });
     }
 
     /**
@@ -136,18 +149,17 @@ class TemplateBlockService implements TemplateBlockServiceInterface
      */
     public function create(string $templateId, array $attributes, string $userId): TemplateBlockDto
     {
-        $template = $this->templateRepository->findOrFailWithoutCatalogScope($templateId);
-        $block = $this->blockRepository->create($template, $attributes);
+        return $this->templateRepository->transaction(function () use ($templateId, $attributes, $userId): TemplateBlockDto {
+            $block = $this->blockRepository->create($this->lockForContentChange($templateId), $attributes);
 
-        TemplateBlockCreated::dispatch($templateId, $block, $userId);
+            TemplateBlockCreated::dispatch($templateId, $block, $userId);
 
-        return TemplateBlockDto::fromModel($block);
+            return TemplateBlockDto::fromModel($block);
+        });
     }
 
     public function update(string $blockId, UpdateTemplateBlockDto $dto, string $userId): TemplateBlockDto
     {
-        $block = $this->blockRepository->findOrFail($blockId);
-
         $attributes = [];
         if ($dto->setTitle) {
             $attributes['title'] = $dto->title;
@@ -177,47 +189,55 @@ class TemplateBlockService implements TemplateBlockServiceInterface
             $attributes['apply_theme'] = $dto->applyTheme;
         }
 
-        if ($attributes === []) {
-            return TemplateBlockDto::fromModel($block);
-        }
+        return $this->templateRepository->transaction(function () use ($blockId, $dto, $attributes, $userId): TemplateBlockDto {
+            $this->lockForContentChange((string) $this->blockRepository->findOrFail($blockId)->template_id);
+            $block = $this->blockRepository->findOrFail($blockId);
 
-        // Audit only when there is an actual block_state transition.
-        $stateOrMandatoryChanged = false;
-        if ($dto->setBlockState && $block->block_state !== $dto->blockState) {
-            $stateOrMandatoryChanged = true;
-        }
+            if ($attributes === []) {
+                return TemplateBlockDto::fromModel($block);
+            }
 
-        $previous = [
-            'block_state' => $block->block_state,
-        ];
+            // Audit only when there is an actual block_state transition.
+            $stateOrMandatoryChanged = false;
+            if ($dto->setBlockState && $block->block_state !== $dto->blockState) {
+                $stateOrMandatoryChanged = true;
+            }
 
-        $updated = $this->blockRepository->update($block, $attributes);
+            $previous = [
+                'block_state' => $block->block_state,
+            ];
 
-        if ($stateOrMandatoryChanged) {
-            TemplateBlockStateChanged::dispatch(
-                (string) $updated->template_id,
-                $blockId,
-                (string) $previous['block_state'],
-                (string) $updated->block_state,
-                $userId,
-            );
-        }
+            $updated = $this->blockRepository->update($block, $attributes);
 
-        return TemplateBlockDto::fromModel($updated);
+            if ($stateOrMandatoryChanged) {
+                TemplateBlockStateChanged::dispatch(
+                    (string) $updated->template_id,
+                    $blockId,
+                    (string) $previous['block_state'],
+                    (string) $updated->block_state,
+                    $userId,
+                );
+            }
+
+            return TemplateBlockDto::fromModel($updated);
+        });
     }
 
     public function delete(string $blockId, string $userId): void
     {
-        $block = $this->blockRepository->findOrFail($blockId);
+        $this->templateRepository->transaction(function () use ($blockId, $userId): void {
+            $this->lockForContentChange((string) $this->blockRepository->findOrFail($blockId)->template_id);
+            $block = $this->blockRepository->findOrFail($blockId);
 
-        TemplateBlockDeleted::dispatch(
-            (string) $block->template_id,
-            $blockId,
-            (string) $block->block_state,
-            $userId,
-        );
+            TemplateBlockDeleted::dispatch(
+                (string) $block->template_id,
+                $blockId,
+                (string) $block->block_state,
+                $userId,
+            );
 
-        $this->blockRepository->delete($block);
+            $this->blockRepository->delete($block);
+        });
     }
 
     /**
@@ -227,38 +247,67 @@ class TemplateBlockService implements TemplateBlockServiceInterface
     {
         $uniqueIds = array_values(array_unique($dto->ids));
 
-        // Capture previous states before the bulk update to identify actual changes.
-        // Uso findModelsByIdsOrFail() porque necesito acceso al block_state previo
-        // para detectar transición real antes de auditar.
-        $before = $this->findModelsByIdsOrFail($uniqueIds)->keyBy('id');
+        return $this->templateRepository->transaction(function () use ($uniqueIds, $dto, $userId): array {
+            // Siempre en el mismo orden, para que dos peticiones a la vez no se bloqueen entre sí.
+            $this->findModelsByIdsOrFail($uniqueIds)->pluck('template_id')->unique()->sort()
+                ->each(fn (string $templateId): Template => $this->lockForContentChange($templateId));
 
-        $attributes = [];
-        if ($dto->setBlockState) {
-            $attributes['block_state'] = $dto->blockState;
-        }
+            // Capture previous states before the bulk update to identify actual changes.
+            // Uso findModelsByIdsOrFail() porque necesito acceso al block_state previo
+            // para detectar transición real antes de auditar.
+            $before = $this->findModelsByIdsOrFail($uniqueIds)->keyBy('id');
 
-        $updated = $this->blockRepository->bulkUpdate($dto->ids, $attributes);
-
-        foreach ($updated as $block) {
-            $prev = $before->get($block->getKey());
-
-            // Redundant audit prevention: only log if something actually changed
-            $changedState = $dto->setBlockState && $prev && $prev->block_state !== $block->block_state;
-
-            if ($changedState) {
-                TemplateBlockStateChanged::dispatch(
-                    (string) $block->template_id,
-                    (string) $block->getKey(),
-                    (string) $prev->block_state,
-                    (string) $block->block_state,
-                    $userId,
-                );
+            $attributes = [];
+            if ($dto->setBlockState) {
+                $attributes['block_state'] = $dto->blockState;
             }
+
+            $updated = $this->blockRepository->bulkUpdate($dto->ids, $attributes);
+
+            foreach ($updated as $block) {
+                $prev = $before->get($block->getKey());
+
+                // Redundant audit prevention: only log if something actually changed
+                $changedState = $dto->setBlockState && $prev && $prev->block_state !== $block->block_state;
+
+                if ($changedState) {
+                    TemplateBlockStateChanged::dispatch(
+                        (string) $block->template_id,
+                        (string) $block->getKey(),
+                        (string) $prev->block_state,
+                        (string) $block->block_state,
+                        $userId,
+                    );
+                }
+            }
+
+            return $updated
+                ->map(static fn (TemplateBlock $block): TemplateBlockDto => TemplateBlockDto::fromModel($block))
+                ->values()
+                ->all();
+        });
+    }
+
+    /**
+     * Bloquea la plantilla, comprueba que su contenido se puede cambiar y la deja como modificada. El de una publicada o
+     * en revisión es el que se ha validado o se está validando: para cambiarlo hay que abrir
+     * una versión nueva.
+     *
+     * @throws ValidationException
+     */
+    private function lockForContentChange(string $templateId): Template
+    {
+        $this->templateRepository->lock($templateId);
+        $template = $this->templateRepository->findOrFailWithoutCatalogScope($templateId);
+
+        if (! in_array($template->status, ['draft', 'rejected'], true)) {
+            throw ValidationException::withMessages([
+                'status' => [__('validation.template.blocks_state')],
+            ]);
         }
 
-        return $updated
-            ->map(static fn (TemplateBlock $block): TemplateBlockDto => TemplateBlockDto::fromModel($block))
-            ->values()
-            ->all();
+        $this->templateRepository->markAsModified($templateId);
+
+        return $template;
     }
 }

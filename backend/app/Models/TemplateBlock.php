@@ -8,7 +8,9 @@ use App\Enums\BlockType;
 use App\Models\Concerns\PurgesBlockComments;
 use App\Observers\TemplateBlockObserver;
 use App\Support\TemplateBlockDescriptionNormalizer;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,27 +18,23 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[ObservedBy(TemplateBlockObserver::class)]
+#[Table(keyType: 'string', incrementing: false)]
+#[Fillable([
+    'template_id',
+    'block_type',
+    'theme_id',
+    'apply_theme',
+    'title',
+    'default_content',
+    'description',
+    'block_state',
+    'page_break_after',
+    'sort_order',
+])]
 class TemplateBlock extends Model
 {
     use PurgesBlockComments;
     use SoftDeletes;
-
-    protected $keyType = 'string';
-
-    public $incrementing = false;
-
-    protected $fillable = [
-        'template_id',
-        'block_type',
-        'theme_id',
-        'apply_theme',
-        'title',
-        'default_content',
-        'description',
-        'block_state',
-        'page_break_after',
-        'sort_order',
-    ];
 
     protected function casts(): array
     {

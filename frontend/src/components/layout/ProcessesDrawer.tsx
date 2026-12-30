@@ -61,7 +61,7 @@ function ProcessRow({ process, variant, canShow, onNavigate }: ProcessRowProps) 
       </span>
       <span className="flex-1 min-w-0">
         <span className={labelClass}>{label}</span>
-        <span className="block text-2xs uppercase tracking-wider text-text-muted dark:text-text-dark-muted">
+        <span className="block text-2xs text-text-muted dark:text-text-dark-muted">
           {process.code}
         </span>
       </span>
@@ -239,13 +239,13 @@ export function ProcessesDrawer({ open, onClose }: ProcessesDrawerProps) {
         type="button"
         aria-label={t('processes.drawer.closeOverlayAria', { defaultValue: 'Cerrar panel de procesos' })}
         onClick={onClose}
-        className="fixed inset-0 z-[150] bg-black/30 backdrop-blur-[1px] animate-in fade-in cursor-default md:left-[var(--sidebar-w,17rem)]"
+        className="fixed inset-x-0 bottom-0 top-[var(--topbar-h,0px)] z-[150] bg-black/30 animate-in fade-in cursor-default md:left-[var(--sidebar-w,15.625rem)]"
       />
 
       <aside
         role="dialog"
         aria-label={t('processes.drawer.title', { defaultValue: 'Procesos' })}
-        className="fixed inset-y-0 z-[151] left-[var(--sidebar-w,17rem)] w-[min(360px,90vw)] bg-ui-card dark:bg-ui-dark-card border-r border-ui-border dark:border-ui-dark-border shadow-card-glass flex flex-col animate-in slide-in-from-left-2"
+        className="fixed bottom-0 top-[var(--topbar-h,0px)] z-[151] left-[var(--sidebar-w,15.625rem)] w-[min(360px,90vw)] bg-ui-card dark:bg-ui-dark-card border-r border-ui-border dark:border-ui-dark-border shadow-dropdown flex flex-col animate-in slide-in-from-left-2"
       >
         <header className="shrink-0 px-4 py-3 border-b border-ui-border-l dark:border-ui-dark-border flex items-center gap-3">
           <h2 className="text-base font-semibold font-display text-text-primary dark:text-text-dark-primary flex-1 min-w-0 truncate">

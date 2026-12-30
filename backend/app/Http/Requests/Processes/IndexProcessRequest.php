@@ -7,6 +7,7 @@ namespace App\Http\Requests\Processes;
 use App\Models\Process;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class IndexProcessRequest extends FormRequest
 {
@@ -27,7 +28,7 @@ class IndexProcessRequest extends FormRequest
     {
         return [
             'search' => ['nullable', 'string', 'max:255'],
-            'parent_id' => ['nullable', 'string'],
+            'parent_id' => ['nullable', 'string', Rule::when(fn (): bool => $this->input('parent_id') !== 'root', 'uuid')],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
             'sort_by' => ['nullable', 'string', 'in:code,name,alias,created_at,updated_at'],

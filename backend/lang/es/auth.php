@@ -49,4 +49,6 @@ return [
     'process_context' => [
         'mismatch' => 'El contexto de proceso no coincide con el recurso.',
     ],
+
+    'permissions_unavailable' => 'No se han podido leer los permisos. Vuelve a intentarlo en unos minutos.',
 ];

@@ -76,7 +76,7 @@ class TemplateVersionRepository implements TemplateVersionRepositoryInterface
 
     private function assertPublishedTemplateSnapshot(EntityVersion $ev): void
     {
-        if ($ev->versionable_type !== Template::class || $ev->status !== 'published') {
+        if ($ev->versionable_type !== Template::class || $ev->status !== 'published' || (int) $ev->version_number === 0) {
             throw (new ModelNotFoundException)->setModel(EntityVersion::class, [$ev->id]);
         }
     }

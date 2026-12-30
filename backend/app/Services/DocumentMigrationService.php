@@ -59,9 +59,12 @@ class DocumentMigrationService
         );
     }
 
-    public function migrationPayload(string $sourceDocumentId): DocumentMigrationPayloadDto
+    /**
+     * @param  array<string, mixed>|null  $publishedSnapshot  Versión publicada de la que se toma el contenido.
+     */
+    public function migrationPayload(string $sourceDocumentId, ?array $publishedSnapshot = null): DocumentMigrationPayloadDto
     {
-        return $this->migrationPayloadResolver->resolve($sourceDocumentId);
+        return $this->migrationPayloadResolver->resolve($sourceDocumentId, $publishedSnapshot);
     }
 
     /**
@@ -71,7 +74,7 @@ class DocumentMigrationService
     public function applyTemplateMigration(ApplyTemplateMigrationDto $dto): Document
     {
         return $this->documentRepository->transaction(function () use ($dto): Document {
-            $document = $this->documentRepository->findOrFail($dto->documentId);
+            $document = $this->documentRepository->findOrFailForUpdate($dto->documentId);
 
             if ($document->status !== 'draft') {
                 throw ValidationException::withMessages([
@@ -104,6 +107,8 @@ class DocumentMigrationService
                     'target_template_version_id' => [__('validation.migrate.target_no_blocks')],
                 ]);
             }
+
+            $this->documentBlockService->assertMigratedBlocksExist($targetDefinitions, $dto->migratedBlockContent);
 
             $this->reconcileDocumentBlocks(
                 (string) $document->id,
@@ -156,7 +161,12 @@ class DocumentMigrationService
             if ($row !== null) {
                 if ($hasMigrated) {
                     $this->documentBlockRepository->updateBlock($row, $migrated[$templateBlockId], true, $actorId);
+                } elseif ($state === 'locked') {
+                    // Su texto es el de la plantilla y nadie puede editarlo en el documento.
+                    $locked = $def['default_content'] ?? null;
+                    $this->documentBlockRepository->updateBlock($row, $locked, $locked !== null, $actorId);
                 }
+                $this->documentBlockRepository->updateBlockAttributes($row, ['sort_order' => (int) ($def['sort_order'] ?? 0)]);
 
                 continue;
             }

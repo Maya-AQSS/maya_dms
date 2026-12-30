@@ -117,6 +117,7 @@ use Illuminate\Support\ServiceProvider;
 use Maya\Platform\Support\RegistersFdwBootstrap;
 use Maya\Profile\Migrations as ProfileMigrations;
 use Maya\Profile\Repositories\Contracts\UserProfileResolverInterface;
+use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -182,6 +183,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->ensureSecretsAreSet();
+
         // Bloque de bootstrap compartido entre las 5 apps Maya (paquete
         // `ceedcv-maya/shared-platform-laravel`): Broadcast::routes bajo
         // /api/v1 con middleware ['api','jwt'], migraciones de shared-profile
@@ -251,5 +254,23 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('deleteTemplateBlock', [$blockPolicy, 'deleteForTemplate']);
         Gate::define('updateDocumentBlock', [$blockPolicy, 'updateForDocument']);
         Gate::define('deleteDocumentBlock', [$blockPolicy, 'deleteForDocument']);
+    }
+
+    /**
+     * Sin una clave de cifrado válida o sin el secreto de Reverb, cualquiera puede hacer las firmas
+     * que comprueba la app: mejor que no arranque. En local los rellena up.sh, que ya usa artisan.
+     */
+    private function ensureSecretsAreSet(): void
+    {
+        if ($this->app->environment('local', 'testing')) {
+            return;
+        }
+
+        // Falla también con una clave que no mide lo que debe, como «base64:».
+        $this->app->make('encrypter');
+
+        if (config('broadcasting.default') === 'reverb' && blank(config('reverb.apps.apps.0.secret'))) {
+            throw new RuntimeException('REVERB_APP_SECRET is not configured.');
+        }
     }
 }

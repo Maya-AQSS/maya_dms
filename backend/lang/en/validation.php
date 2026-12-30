@@ -135,9 +135,12 @@ return [
         'in' => 'The block state must be one of: :values. Received value: :input.',
     ],
 
+    'block_content' => [
+        'iframe' => 'The content includes a frame that does not load an https page.',
+    ],
+
     'blocks' => [
         'complete_editable' => 'You must complete all editable blocks before submitting for review.',
-        'edit_modifiable' => 'You must edit all modifiable blocks before submitting for review.',
     ],
 
     'document' => [
@@ -150,6 +153,7 @@ return [
         'submit_state' => 'Only draft or rejected documents can be submitted for review.',
         'publish_state' => 'Only a draft or in-review document can be published.',
         'reviews_pending' => 'The document has assigned reviewers. The review must be completed before publishing.',
+        'reviewers_unknown' => 'It is not possible to tell who reviews this document: its template version does not say so. Update the document to the latest template version or contact whoever manages it.',
         'new_owner_distinct' => 'The new owner must be different from the current one.',
     ],
 
@@ -158,6 +162,8 @@ return [
         'no_blocks' => 'The template version contains no blocks.',
         'select_required' => 'You must select a template when several options exist.',
         'delete_published' => 'A published template cannot be deleted without an active working version.',
+        'edit_state' => 'Only a draft, rejected or published template can be edited.',
+        'blocks_state' => 'Blocks can only be changed while the template is a draft or rejected: start a new version.',
         'new_version_state' => 'Only a published template can move to draft for a new version.',
         'name_required' => 'The template name is required.',
         'deadline_required' => 'The template deadline is required.',
@@ -167,7 +173,7 @@ return [
     ],
 
     'template_version' => [
-        'invalid' => 'The published version does not exist or does not belong to this template.',
+        'not_latest' => 'A document can only be created from the latest published version of the template: select it again.',
         'unavailable' => 'The selected version is not available for the module.',
     ],
 
@@ -177,10 +183,12 @@ return [
     ],
 
     'process' => [
+        'cycle' => 'The parent process cannot be one of its own subprocesses.',
         'mismatch' => 'The process does not match the template selected for the module.',
     ],
 
     'migrate' => [
+        'unknown_blocks' => 'There is content for blocks that do not exist in the target template version.',
         'target_invalid' => 'The target template version does not exist or is not published.',
         'target_older' => 'The target template version must be more recent than the current one.',
         'target_no_blocks' => 'The target template version contains no blocks.',
@@ -208,6 +216,7 @@ return [
     ],
 
     'template_context' => [
+        'team_same_team' => 'The document must stay in the team of its template.',
         'team_no_team' => 'The team template has no valid team associated.',
         'personal_no_context_change' => 'Personal templates do not allow changing the academic context when creating documents.',
         'module_no_team' => 'Module templates do not allow assigning a team to the document.',
@@ -237,8 +246,8 @@ return [
         'editable_block' => 'The template must have at least one editable or modifiable block.',
         'modifiable_not_empty' => 'Modifiable blocks cannot be empty: default content is required.',
         'locked_not_empty' => 'Locked blocks cannot be empty.',
-        'reviewers_required' => 'Non-personal templates require at least one assigned reviewer before being submitted for review.',
-        'document_reviewers_required' => 'Non-personal templates require at least one assigned document reviewer before being submitted for review.',
+        'reviewers_required' => 'The template has no reviewer: shared templates need at least one, and it can be you.',
+        'document_reviewers_required' => 'The template has no document reviewer: shared templates need at least one, and it can be you.',
         'reject_state' => 'Only a template under review can be rejected.',
         'approve_state' => 'Only a template under review can be approved.',
         'not_assigned' => 'You are not assigned as a reviewer of this template.',
@@ -251,10 +260,13 @@ return [
         'state' => 'Only a draft or in-review template can be published.',
         'min_blocks' => 'The template must have at least one block before publishing.',
         'editable_block' => 'The template must have at least one editable or modifiable block.',
+        'pending_reviewers' => 'Some reviewers have not approved the template yet.',
+        'modifiable_not_empty' => 'Modifiable blocks cannot be empty: default content is required.',
         'locked_not_empty' => 'Locked blocks cannot be empty.',
     ],
 
     'reviewers' => [
+        'state' => 'Reviewers can only be changed while the template is a draft or rejected.',
         'duplicate_ids' => 'The reviewer list contains duplicate user IDs.',
         'duplicate_document_ids' => 'The document reviewer list contains duplicate user IDs.',
         'sequential_max' => 'A template in sequential mode allows a maximum of :max reviewer(s).',
@@ -263,6 +275,7 @@ return [
     ],
 
     'version' => [
+        'published_unreadable' => 'The published version is damaged and cannot be restored: the draft is kept.',
         'publish_state' => 'Only a draft or in-review version can be published.',
         'already_snapshot' => 'The version already has a published immutable snapshot.',
         'number_min' => 'The version number must be greater than or equal to 1.',

@@ -36,10 +36,12 @@ class DocumentExportController extends Controller
         $model = $this->documentRepository->findOrFail($document);
         $this->authorize('view', $model);
 
-        $bytes = $this->pdfService->generateBytes($document);
-        $this->recordDownload($request, $document);
+        $published = $this->documentService->publishedVersionServedTo($request->user(), $model);
+        $bytes = $this->pdfService->generateBytes($document, $published?->id);
+        $this->recordDownload($request, $document, $published?->id, $published?->version_number);
 
-        $filename = $this->exportService->sanitizeFilename((string) ($model->title ?? 'documento')).'.pdf';
+        $title = $published !== null ? data_get($published->snapshot_data, 'document.title') : $model->title;
+        $filename = $this->exportService->sanitizeFilename((string) ($title ?? 'documento')).'.pdf';
 
         return $this->pdfResponse($bytes, $filename);
     }
@@ -56,11 +58,10 @@ class DocumentExportController extends Controller
 
         $bytes = $this->pdfService->generateBytes($document, $version);
 
-        $versionNumber = (int) ($detail['version_number'] ?? 0);
-        $this->recordDownload($request, $document, $version, $versionNumber);
+        $this->recordDownload($request, $document, $version, $detail->versionNumber);
 
-        $base = $this->exportService->sanitizeFilename((string) ($detail['snapshot_data']['document']['title'] ?? 'documento'));
-        $filename = $base.'_v'.$versionNumber.'.pdf';
+        $base = $this->exportService->sanitizeFilename((string) (data_get($detail->snapshotData, 'document.title') ?? 'documento'));
+        $filename = $base.'_v'.$detail->versionNumber.'.pdf';
 
         return $this->pdfResponse($bytes, $filename);
     }

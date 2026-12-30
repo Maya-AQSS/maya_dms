@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 trait SeedsTemplatePublicationAnchor
 {
     /**
-     * Inserta una fila publicada en {@see entity_versions}.
+     * Inserta una fila publicada en {@see entity_versions}, con los datos que tiene ahora la plantilla.
      *
      * @param  list<array<string, mixed>>  $snapshotBlocks  Filas de bloque para snapshot_data.blocks
      * @param  array<string, mixed>|null  $extraSnapshot  Claves extra en snapshot_data (p. ej. reviewers)
@@ -30,7 +30,8 @@ trait SeedsTemplatePublicationAnchor
         $entityVersionId = (string) Str::uuid();
         $now = now();
 
-        $snapshot = ['blocks' => $snapshotBlocks];
+        $head = DB::table('entity_versions')->where('versionable_id', $templateId)->where('version_number', 0)->value('snapshot_data');
+        $snapshot = ['template' => json_decode((string) $head, true)['template'] ?? [], 'blocks' => $snapshotBlocks];
         if ($extraSnapshot !== null && $extraSnapshot !== []) {
             $snapshot = array_merge($snapshot, $extraSnapshot);
         }

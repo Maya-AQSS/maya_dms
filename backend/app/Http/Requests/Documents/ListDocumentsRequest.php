@@ -46,7 +46,7 @@ class ListDocumentsRequest extends PaginatedFilterRequest
             'created_by' => ['nullable', 'string', 'max:255'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
-            'favorite_ids' => ['nullable', 'string', 'max:4000'],
+            'favorite_ids' => $this->favoriteIdsRules(),
             'study_type_id' => ['nullable', 'string', 'max:255'],
             'study_id' => ['nullable', 'string', 'max:255'],
             'module_id' => ['nullable', 'string', 'max:255'],

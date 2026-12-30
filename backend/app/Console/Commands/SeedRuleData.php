@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Models\User;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -16,12 +18,10 @@ use Illuminate\Support\Str;
  * document_id+reviewer_id caps it at the number of documents); to fire, set the
  * rule's `threshold` below that count from the dashboard (level B configurable).
  */
+#[Signature('notifications:seed-rule-data {--recipient= : sub del revisor (= res_users.oauth_uid)}')]
+#[Description('Siembra revisiones pendientes para disparar la regla de validaciones (solo no-producción)')]
 class SeedRuleData extends Command
 {
-    protected $signature = 'notifications:seed-rule-data {--recipient= : sub del revisor (= res_users.oauth_uid)}';
-
-    protected $description = 'Siembra revisiones pendientes para disparar la regla de validaciones (solo no-producción)';
-
     public function handle(): int
     {
         if (app()->isProduction()) {

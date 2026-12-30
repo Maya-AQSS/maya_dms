@@ -6,7 +6,8 @@ Sistema de gestión documental (Document Management System) del ecosistema Maya 
 - **Frontend**: React 19 + Vite + TypeScript
 - **IdP**: Keycloak 24 (realm `maya` en desarrollo; realm `CEED` en producción)
 - **BD**: PostgreSQL 17
-- **Colas**: RabbitMQ (Laravel Horizon)
+- **Colas**: base de datos en local, Redis en producción (`QUEUE_CONNECTION`)
+- **Mensajería** (auditoría, avisos, logs): RabbitMQ
 
 > **Nota:** Este documento describe el entorno de **desarrollo local** (realm `maya` en keycloak.maya.test).
 > En **producción**, se utiliza el realm `CEED` con issuer `https://keycloak.ceedcv/realms/CEED`.

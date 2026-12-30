@@ -469,7 +469,7 @@ export const WizardStep2Blocks = React.forwardRef<WizardStep2BlocksHandle, Wizar
         <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-ui-body/30 dark:bg-ui-dark-bg overflow-visible">
           {panelMode === 'empty' && (
             <div className="flex-1 flex flex-col items-center justify-center p-6 text-center opacity-40">
-              <p className="text-sm font-bold uppercase tracking-widest">
+              <p className="text-sm font-semibold">
                 {t('templates:wizard.selectBlock')}
               </p>
             </div>
@@ -480,7 +480,7 @@ export const WizardStep2Blocks = React.forwardRef<WizardStep2BlocksHandle, Wizar
               {/* Compact fullscreen header — replaces regular header + tabs when fullscreen */}
               {isEditorFullscreen && (
                 <div className="shrink-0 h-11 px-4 flex items-center gap-3 border-b border-ui-border dark:border-ui-dark-border bg-white dark:bg-ui-dark-card">
-                  <h3 className="flex-1 text-sm font-bold truncate uppercase tracking-widest">
+                  <h3 className="flex-1 text-sm font-semibold truncate">
                     Bloque {blocks.indexOf(selectedBlock) + 1}: {selectedBlock.title}
                   </h3>
                   {renderSaveStatus()}
@@ -508,7 +508,7 @@ export const WizardStep2Blocks = React.forwardRef<WizardStep2BlocksHandle, Wizar
               {!isEditorFullscreen && (
                 <div className="px-5 py-3 border-b border-ui-border dark:border-ui-dark-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0 bg-white dark:bg-ui-dark-card">
                   <div className="flex items-center gap-3 min-w-0">
-                    <h3 className="text-sm font-bold truncate uppercase tracking-widest">
+                    <h3 className="text-sm font-semibold truncate">
                       Bloque {blocks.indexOf(selectedBlock) + 1}: {selectedBlock.title}
                     </h3>
                     {renderSaveStatus()}
@@ -536,7 +536,7 @@ export const WizardStep2Blocks = React.forwardRef<WizardStep2BlocksHandle, Wizar
                             {blockCommentsCount > 0 && (
                               <span
                                 aria-label={`${blockCommentsCount} comentarios`}
-                                className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-odoo-purple text-white text-[10px] font-bold leading-none"
+                                className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-odoo-purple text-white text-2xs font-bold leading-none"
                               >
                                 {blockCommentsCount > 99 ? '99+' : blockCommentsCount}
                               </span>
@@ -637,7 +637,7 @@ export const WizardStep2Blocks = React.forwardRef<WizardStep2BlocksHandle, Wizar
                               'Asigna un nombre válido al bloque para habilitar esta pestaña'
                             : ''
                         }
-                        className={`px-4 py-2 text-xs font-bold uppercase tracking-widest border-b-2 transition-colors flex items-center gap-1.5 ${
+                        className={`px-4 py-2 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
                           activeTab === tab
                             ? 'border-odoo-purple text-odoo-purple'
                             : 'border-transparent text-text-muted hover:text-text-primary'

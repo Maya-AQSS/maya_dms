@@ -137,6 +137,7 @@
     "errorNotFound": "Theme no encontrado.",
     "errorServer": "Error del servidor.",
     "errorNetwork": "Error de conexión.",
+    "errorInUse": "El tema se usa en alguna plantilla y no se puede eliminar. Archívalo para que no se pueda elegir.",
     "errorUnknown": "Error desconocido."
   }
 }

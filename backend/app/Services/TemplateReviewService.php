@@ -6,7 +6,6 @@ namespace App\Services;
 
 use App\DTOs\TemplateBlocks\TemplateBlockPayloadDto;
 use App\DTOs\Templates\TemplateDto;
-use App\Enums\BlockType;
 use App\Enums\TemplateVisibilityLevel;
 use App\Events\TemplateReviewApproved;
 use App\Events\TemplateSubmittedForReview;
@@ -49,7 +48,7 @@ class TemplateReviewService
         $normalizedChangelog = VersionSubmissionChangelog::normalize($changelog);
 
         return $this->templateRepository->transaction(function () use ($templateId, $actorId, $normalizedChangelog, $beforeMap) {
-            $template = $this->templateRepository->findOrFail($templateId);
+            $template = $this->templateRepository->findOrFailForUpdate($templateId);
 
             if (! in_array($template->status, ['draft', 'rejected'], true)) {
                 throw ValidationException::withMessages([
@@ -57,13 +56,8 @@ class TemplateReviewService
                 ]);
             }
 
-            if (! $this->templateReviewerRepository->templateHasBlocks((string) $template->getKey())) {
-                throw ValidationException::withMessages([
-                    'blocks' => [__('validation.template_review.min_blocks')],
-                ]);
-            }
-
             $blockPayloads = $this->templateReviewerRepository->blockPayloadSnapshot((string) $template->getKey());
+            $this->templatePublishingService->assertBlocksArePublishable($blockPayloads, 'validation.template_review');
             $blocksSnapshot = array_map(
                 fn (TemplateBlockPayloadDto $b): array => $b->toArray(),
                 $blockPayloads,
@@ -74,57 +68,11 @@ class TemplateReviewService
             $this->templateRepository->loadHeadVersion($template);
             $this->templateRepository->appendHeadVersionSubmissionCycle($templateId, $actorId, $blocksSnapshot);
 
-            $hasEditableBlock = collect($blockPayloads)->contains(
-                fn (TemplateBlockPayloadDto $b) => in_array((string) $b->blockState, ['editable', 'modifiable'], true)
-            );
-            if (! $hasEditableBlock) {
-                throw ValidationException::withMessages([
-                    'blocks' => [__('validation.template_review.editable_block')],
-                ]);
-            }
-
-            $isEmptyContent = fn (TemplateBlockPayloadDto $b) => is_null($b->defaultContent)
-                || (is_array($b->defaultContent) && count($b->defaultContent) === 0);
-            // Los bloques estructurales sin cuerpo (hoja en blanco) están exentos
-            // de la invariante de "no vacío". Fuente: BlockType::requiresBodyContent().
-            $requiresContent = fn (TemplateBlockPayloadDto $b) => ! ($b->blockType instanceof BlockType)
-                || $b->blockType->requiresBodyContent();
-
-            $emptyModifiableBlock = collect($blockPayloads)->first(
-                fn (TemplateBlockPayloadDto $b) => (string) $b->blockState === 'modifiable' && $isEmptyContent($b) && $requiresContent($b)
-            );
-            if ($emptyModifiableBlock !== null) {
-                throw ValidationException::withMessages([
-                    'blocks' => [__('validation.template_review.modifiable_not_empty')],
-                ]);
-            }
-
-            $emptyLockedBlock = collect($blockPayloads)->first(
-                fn (TemplateBlockPayloadDto $b) => (string) $b->blockState === 'locked' && $isEmptyContent($b) && $requiresContent($b)
-            );
-            if ($emptyLockedBlock !== null) {
-                throw ValidationException::withMessages([
-                    'blocks' => [__('validation.template_review.locked_not_empty')],
-                ]);
-            }
-
             $this->templateRepository->updateHeadVersionChangelog($templateId, $normalizedChangelog);
 
+            $this->templatePublishingService->assertSharedTemplateHasReviewers($templateId, $template->visibility_level);
             if ($this->templateRepository->doesntHaveReviewers($templateId)) {
-                if ($template->visibility_level !== TemplateVisibilityLevel::Personal) {
-                    throw ValidationException::withMessages([
-                        'reviewers' => [__('validation.template_review.reviewers_required')],
-                    ]);
-                }
-
                 return $this->templatePublishingService->publishWithSnapshot($templateId, $normalizedChangelog, $actorId, $beforeMap);
-            }
-
-            if ($template->visibility_level !== TemplateVisibilityLevel::Personal
-                && $this->templateRepository->doesntHaveDocumentReviewers($templateId)) {
-                throw ValidationException::withMessages([
-                    'document_reviewers' => [__('validation.template_review.document_reviewers_required')],
-                ]);
             }
 
             $this->templateRepository->updateReviewersStatus($templateId, 'pending');
@@ -138,6 +86,9 @@ class TemplateReviewService
             $this->notifyTemplateValidationRequested($inReview);
 
             $this->templateRepository->loadReviewers($inReview);
+            $reviewerNames = $this->userDirectoryRepository->findNamesByIds(
+                $inReview->reviewers->map(static fn (TemplateReviewer $r): string => (string) $r->user_id)->all(),
+            );
             $visibility = $inReview->visibility_level instanceof TemplateVisibilityLevel
                 ? $inReview->visibility_level->value
                 : (is_string($inReview->visibility_level) ? $inReview->visibility_level : null);
@@ -149,7 +100,7 @@ class TemplateReviewService
                 $inReview->reviewers
                     ->map(fn (TemplateReviewer $r): array => [
                         'id' => (string) $r->user_id,
-                        'name' => $this->userDirectoryRepository->findNameById((string) $r->user_id),
+                        'name' => $reviewerNames[(string) $r->user_id] ?? null,
                         'stage' => (int) $r->stage,
                     ])
                     ->values()

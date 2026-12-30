@@ -27,7 +27,17 @@ interface TemplateRepositoryInterface
     public function findOrFailByVersionId(string $entityVersionId): Template;
 
     /**
-     * Localiza una plantilla por su ID con lock FOR UPDATE o lanza excepción.
+     * Bloquea la plantilla hasta el final de la transacción. Lo primero de toda escritura.
+     */
+    public function lock(string $entityId): void;
+
+    /**
+     * Pone la fecha de modificación de la plantilla cuando cambia algo que se guarda en otra tabla.
+     */
+    public function markAsModified(string $entityId): void;
+
+    /**
+     * Como {@see self::findOrFail}, con la plantilla bloqueada.
      */
     public function findOrFailForUpdate(string $id): Template;
 
@@ -121,7 +131,9 @@ interface TemplateRepositoryInterface
     public function findForDocumentReviewCandidatesWithoutCatalogScope(string $templateId): ?Template;
 
     /**
-     * Bandeja de revisión de plantillas pendientes para un revisor.
+     * Bandeja de revisión de plantillas pendientes para un revisor (plantilla en revisión y revisor
+     * pendiente, ninguno de los dos borrado). En modo secuencial solo entran los revisores de la
+     * menor etapa aún pendiente de la plantilla.
      *
      * @return Collection<int, array<string, mixed>>
      */
@@ -151,15 +163,17 @@ interface TemplateRepositoryInterface
      * Sincroniza revisores de plantilla via relación (forceDelete old, create new).
      *
      * @param  array<int, array{user_id: string, stage: int}>  $reviewerData
+     * @return list<array{user_id: string, stage: int}> Los que había.
      */
-    public function syncTemplateReviewers(string $templateId, array $reviewerData): void;
+    public function syncTemplateReviewers(string $templateId, array $reviewerData): array;
 
     /**
      * Sincroniza revisores de documentos via relación (delete old, create new).
      *
      * @param  array<int, array{user_id: string, stage: int}>  $reviewerData
+     * @return list<array{user_id: string, stage: int}> Los que había.
      */
-    public function syncDocumentReviewers(string $templateId, array $reviewerData): void;
+    public function syncDocumentReviewers(string $templateId, array $reviewerData): array;
 
     /**
      * Verifica si una plantilla tiene al menos un revisor asignado.

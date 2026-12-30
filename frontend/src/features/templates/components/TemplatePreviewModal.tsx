@@ -92,7 +92,7 @@ export function TemplatePreviewModal({ template, blocks, onClose }: Props) {
         const block = blocks.find(b => b.id === activeView.blockId);
         if (!block) return null;
         return (
-          <div className="bg-ui-card dark:bg-ui-dark-card shadow-xl rounded-sm flex flex-col overflow-hidden h-full animate-in fade-in slide-in-from-right-4 duration-300">
+          <div className="bg-ui-card dark:bg-ui-dark-card shadow-card-md rounded-sm flex flex-col overflow-hidden h-full animate-in fade-in slide-in-from-right-4 duration-300">
             <ViewCardHeader
               blockSortOrder={(blocks.findIndex(b => b.id === block.id) + 1) || '?'}
               title={t('review.blockDescriptionTitle')}
@@ -121,7 +121,7 @@ export function TemplatePreviewModal({ template, blocks, onClose }: Props) {
             const nodes = normalizeBlockContentForEditor(block.default_content);
             const hasDescription = !!block.description;
 
-            const btnBase = 'shrink-0 px-3 py-1.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-black uppercase tracking-wider';
+            const btnBase = 'shrink-0 px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-semibold';
             const btnActive = 'border-odoo-purple text-odoo-purple bg-odoo-purple/10 shadow-sm';
             const btnIdle = 'border-ui-border dark:border-ui-dark-border text-text-muted bg-ui-body/30 hover:text-odoo-purple hover:border-odoo-purple/50 hover:bg-odoo-purple/5';
 

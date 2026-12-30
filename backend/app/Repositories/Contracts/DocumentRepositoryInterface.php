@@ -25,10 +25,25 @@ interface DocumentRepositoryInterface
     public function findOrFail(string $id): Document;
 
     /**
-     * Localiza un documento con bloques y theme cargados para renderizado HTML/PDF.
+     * Bloquea el documento hasta el final de la transacción. Lo primero de toda escritura.
+     */
+    public function lock(string $entityId): void;
+
+    /**
+     * Pone la fecha de modificación de el documento cuando cambia algo que se guarda en otra tabla.
+     */
+    public function markAsModified(string $entityId): void;
+
+    /**
+     * Como {@see self::findOrFail}, con el documento bloqueado.
+     */
+    public function findOrFailForUpdate(string $id): Document;
+
+    /**
+     * Localiza un documento con sus bloques cargados, sin el scope de acceso.
      * Lanza NotFoundHttpException si no existe.
      */
-    public function findWithBlocksAndThemeOrFail(string $id): Document;
+    public function findWithBlocksOrFail(string $id): Document;
 
     /**
      * Recarga el documento sin el scope `user_access` (cabezal unido).
@@ -87,12 +102,6 @@ interface DocumentRepositoryInterface
     public function saveBlock(DocumentBlock $block): void;
 
     /**
-     * Indica si el usuario es autor (owner_id / created_by) o revisor asignado
-     * del documento. Usado para control de acceso al historial de auditoría.
-     */
-    public function isAuthorOrReviewer(string $documentId, string $userId): bool;
-
-    /**
      * Revisiones del documento ordenadas por etapa.
      *
      * @return Collection<int, DocumentReview>
@@ -128,7 +137,8 @@ interface DocumentRepositoryInterface
 
     /**
      * Revisores con un número de revisiones pendientes ESTRICTAMENTE mayor que `$threshold`,
-     * junto con su conteo exacto de pendientes.
+     * junto con su conteo exacto de pendientes. Cuenta lo mismo que muestra la bandeja
+     * ({@see listPendingDocumentReviewInboxForUser}).
      *
      * @return list<PendingReviewerLoadDto>
      */
@@ -185,8 +195,8 @@ interface DocumentRepositoryInterface
     public function listOrderedByCreatedAtDesc(?string $processId = null): Collection;
 
     /**
-     * Bandeja de validación de documentos pendiente para un revisor (documento en revisión y fila
-     * `document_reviews` pending). En modo secuencial de la plantilla solo entran revisiones cuya
+     * Bandeja de validación de documentos pendiente para un revisor (documento no borrado y en
+     * revisión, y fila `document_reviews` pending). En modo secuencial solo entran revisiones cuya
      * etapa coincide con la menor etapa aún pendiente del documento.
      *
      * @return Collection<int, array<string, mixed>>
@@ -248,7 +258,8 @@ interface DocumentRepositoryInterface
     public function findModuleContext(string $moduleId): ?array;
 
     /**
-     * Obtiene los owner_id únicos de documentos activos creados desde una plantilla.
+     * Obtiene los owner_id únicos de documentos creados desde una plantilla. `active` son los que
+     * su titular aún tiene entre manos: borrador, en revisión o rechazado.
      *
      * @return list<string>
      */
@@ -321,14 +332,6 @@ interface DocumentRepositoryInterface
      * o lanza ModelNotFoundException. Para usar en operaciones que necesitan autorización.
      */
     public function findByIdWithAccessControl(string $id): Document;
-
-    /**
-     * Busca los bloques de un documento ordenados por sort_order, con solo columnas de contenido.
-     * Para uso en exportación/renderizado.
-     *
-     * @return Collection<int, DocumentBlock>
-     */
-    public function findBlocksForExport(string $documentId): Collection;
 
     /**
      * Obtiene los bloques del documento como DTOs, ordenados por sort_order.

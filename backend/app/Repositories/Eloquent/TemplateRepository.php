@@ -11,6 +11,7 @@ use App\DTOs\Templates\TemplateRenderDto;
 use App\Enums\BlockType;
 use App\Models\Template;
 use App\Models\TemplateBlock;
+use App\Models\TemplateDocumentReviewer;
 use App\Models\TemplateReviewer;
 use App\Policies\TemplatePolicy;
 use App\Repositories\Contracts\TemplateRepositoryInterface;
@@ -20,6 +21,7 @@ use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
@@ -40,6 +42,11 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
     protected function pendingReviewForeignKey(): string
     {
         return 'template_id';
+    }
+
+    protected function entityClass(): string
+    {
+        return Template::class;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -77,11 +84,13 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
     }
 
     /**
-     * Localiza una plantilla por su ID con lock FOR UPDATE o lanza excepción.
+     * Como {@see self::findOrFail}, con la plantilla bloqueada ({@see self::lock}).
      */
     public function findOrFailForUpdate(string $id): Template
     {
-        return Template::query()->with('headVersion')->whereKey($id)->lockForUpdate()->firstOrFail();
+        $this->lock($id);
+
+        return $this->findOrFail($id);
     }
 
     /**
@@ -122,7 +131,7 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
         $query = Template::withoutGlobalScopes(['join_head_entity_version'])
             ->join('entity_versions as template_head_ev', 'template_head_ev.id', '=', 'templates.head_entity_version_id')
             ->select('templates.*')
-            ->addSelect(DB::raw('users.name as author_name'))
+            ->addSelect(DB::raw('users.name as author_name'), Template::versionColumn())
             ->leftJoin('users', function ($join) {
                 $join->whereRaw(
                     'users.id = '.TemplateHeadSnapshot::jsonTemplateFieldExpression('template_head_ev', 'created_by')
@@ -209,7 +218,7 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
         return $query
             ->with(['headVersion'])
             ->tap(fn ($q) => $this->applyReviewCommentExists($q))
-            ->with('reviewers')
+            ->with('reviewers.user')
             ->distinct()
             ->paginate($filter->perPage, ['*'], 'page', $filter->page);
     }
@@ -271,7 +280,7 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
         $query = Template::withoutGlobalScopes(['join_head_entity_version'])
             ->join('entity_versions as template_head_ev', 'template_head_ev.id', '=', 'templates.head_entity_version_id')
             ->select('templates.*')
-            ->addSelect(DB::raw('users.name as author_name'))
+            ->addSelect(DB::raw('users.name as author_name'), Template::versionColumn())
             ->leftJoin('users', function ($join) {
                 $join->whereRaw(
                     'users.id = '.TemplateHeadSnapshot::jsonTemplateFieldExpression('template_head_ev', 'created_by')
@@ -342,7 +351,7 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
         $rows = $query
             ->with(['headVersion'])
             ->tap(fn ($q) => $this->applyReviewCommentExists($q))
-            ->with('reviewers')
+            ->with('reviewers.user')
             ->orderByDesc('templates.updated_at')
             ->distinct()
             ->get();
@@ -513,25 +522,28 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
         $headUpdates = array_intersect_key($attributes, $delegated);
         $rest = array_diff_key($attributes, $delegated);
 
-        if ($headUpdates !== []) {
-            $template->loadMissing('headVersion');
-            $ev = $template->headVersion;
-            if ($ev === null) {
-                throw new RuntimeException('Plantilla sin versión cabezal en entity_versions.');
+        DB::transaction(function () use ($template, $headUpdates, $rest): void {
+            $this->lock((string) $template->getKey());
+
+            if ($headUpdates !== []) {
+                // El JSON se reescribe entero: hay que mezclar sobre lo que haya ahora, no
+                // sobre lo que se leyó al empezar la petición.
+                $ev = $this->findHead((string) $template->getKey()) ?? throw new RuntimeException('Plantilla sin versión cabezal en entity_versions.');
+
+                $normalized = $this->normalizeHeadSnapshotUpdates($headUpdates);
+                $ev->snapshot_data = TemplateHeadSnapshot::mergeTemplateKey($ev->snapshot_data ?? [], $normalized);
+                if (array_key_exists('status', $headUpdates)) {
+                    $ev->status = (string) $headUpdates['status'];
+                }
+                $ev->save();
             }
 
-            $normalized = $this->normalizeHeadSnapshotUpdates($headUpdates);
-            $ev->snapshot_data = TemplateHeadSnapshot::mergeTemplateKey($ev->snapshot_data ?? [], $normalized);
-            if (array_key_exists('status', $headUpdates)) {
-                $ev->status = (string) $headUpdates['status'];
+            if ($rest !== []) {
+                $template->fill($rest);
+                $template->save();
             }
-            $ev->save();
-        }
-
-        if ($rest !== []) {
-            $template->fill($rest);
-            $template->save();
-        }
+            $this->markAsModified((string) $template->getKey());
+        });
 
         return $template->fresh(['headVersion']);
     }
@@ -607,30 +619,10 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
                     continue;
                 }
 
-                $rawTitle = $block['title'] ?? null;
-                $title = match (true) {
-                    $rawTitle === null => null,
-                    is_string($rawTitle) => $rawTitle,
-                    is_scalar($rawTitle) => (string) $rawTitle,
-                    default => null,
-                };
-
                 TemplateBlock::query()->forceCreate([
                     'id' => (string) Str::uuid(),
                     'template_id' => $templateId,
-                    'title' => $title,
-                    'description' => array_key_exists('description', $block) ? $block['description'] : null,
-                    'default_content' => array_key_exists('default_content', $block) ? $block['default_content'] : null,
-                    'block_state' => isset($block['block_state']) && is_string($block['block_state'])
-                        ? $block['block_state']
-                        : 'editable',
-                    'sort_order' => isset($block['sort_order']) ? (int) $block['sort_order'] : 0,
-                    'block_type' => isset($block['block_type']) && is_string($block['block_type'])
-                        ? $block['block_type']
-                        : 'content',
-                    'page_break_after' => (bool) ($block['page_break_after'] ?? false),
-                    'theme_id' => isset($block['theme_id']) && is_string($block['theme_id']) ? $block['theme_id'] : null,
-                    'apply_theme' => (bool) ($block['apply_theme'] ?? true),
+                    ...TemplateBlockPayloadDto::columnsFromSnapshot($block),
                 ]);
             }
         });
@@ -685,13 +677,15 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
     }
 
     /**
-     * Bandeja de revisión de plantillas pendientes para un revisor.
+     * Bandeja de revisión de plantillas pendientes para un revisor. Las consultas parten de
+     * `DB::table()`, que no aplica el borrado lógico de los modelos: se filtra a mano en cada tabla.
      */
     public function listPendingReviewInboxForUser(string $userId): Collection
     {
         $minPendingByTemplate = DB::table('template_reviewers as tr_min')
             ->select('tr_min.template_id')
             ->selectRaw('MIN(tr_min.stage) as min_stage')
+            ->whereNull('tr_min.deleted_at')
             ->where('tr_min.status', 'pending')
             ->groupBy('tr_min.template_id');
 
@@ -708,6 +702,8 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
             ->leftJoinSub($minPendingByTemplate, 'ts', function ($join) {
                 $join->on('ts.template_id', '=', 'templates.id');
             })
+            ->whereNull('templates.deleted_at')
+            ->whereNull('template_reviewers.deleted_at')
             ->where('template_reviewers.user_id', $userId)
             ->where('template_reviewers.status', 'pending')
             ->whereRaw(TemplateHeadSnapshot::jsonTemplateFieldExpression('template_head_ev', 'status').' = ?', ['in_review'])
@@ -790,10 +786,12 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
      * Sincroniza revisores de plantilla via relación (forceDelete old, create new).
      *
      * @param  array<int, array{user_id: string, stage: int}>  $reviewerData
+     * @return list<array{user_id: string, stage: int}> Los que había.
      */
-    public function syncTemplateReviewers(string $templateId, array $reviewerData): void
+    public function syncTemplateReviewers(string $templateId, array $reviewerData): array
     {
         $template = $this->findOrFail($templateId);
+        $previous = $this->assignedReviewers($template->reviewers());
         $template->reviewers()->withTrashed()->forceDelete();
 
         foreach ($reviewerData as $reviewer) {
@@ -802,16 +800,20 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
                 'stage' => $reviewer['stage'],
             ]);
         }
+
+        return $previous;
     }
 
     /**
      * Sincroniza revisores de documentos via relación (delete old, create new).
      *
      * @param  array<int, array{user_id: string, stage: int}>  $reviewerData
+     * @return list<array{user_id: string, stage: int}> Los que había.
      */
-    public function syncDocumentReviewers(string $templateId, array $reviewerData): void
+    public function syncDocumentReviewers(string $templateId, array $reviewerData): array
     {
         $template = $this->findOrFail($templateId);
+        $previous = $this->assignedReviewers($template->documentReviewers());
         $template->documentReviewers()->delete();
 
         foreach ($reviewerData as $reviewer) {
@@ -820,6 +822,19 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
                 'stage' => $reviewer['stage'],
             ]);
         }
+
+        return $previous;
+    }
+
+    /**
+     * @param  HasMany<TemplateReviewer, Template>|HasMany<TemplateDocumentReviewer, Template>  $reviewers
+     * @return list<array{user_id: string, stage: int}>
+     */
+    private function assignedReviewers(HasMany $reviewers): array
+    {
+        return $reviewers->orderBy('stage')->orderBy('user_id')->get()
+            ->map(fn (TemplateReviewer|TemplateDocumentReviewer $r): array => ['user_id' => (string) $r->user_id, 'stage' => (int) $r->stage])
+            ->all();
     }
 
     /**
@@ -859,10 +874,7 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
      */
     public function appendHeadVersionSubmissionCycle(string $templateId, string $actorId, array $blocksSnapshot): void
     {
-        $template = $this->findOrFail($templateId);
-        $template->loadMissing('headVersion');
-
-        $ev = $template->headVersion;
+        $ev = $this->findHead($templateId);
         if ($ev !== null) {
             $ev->change_set = VersionSubmissionCycles::append($ev->change_set, $actorId, $blocksSnapshot);
             $ev->save();
@@ -877,10 +889,7 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
      */
     public function recordHeadVersionBlocksAtSubmission(string $templateId, array $blocksSnapshot): void
     {
-        $template = $this->findOrFail($templateId);
-        $template->loadMissing('headVersion');
-
-        $ev = $template->headVersion;
+        $ev = $this->findHead($templateId);
         if ($ev === null) {
             return;
         }
@@ -904,11 +913,8 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
      */
     public function cleanHeadVersionSubmissionData(string $templateId): void
     {
-        $template = $this->findOrFail($templateId);
-        $template->loadMissing('headVersion');
-
-        if ($template->headVersion !== null) {
-            $ev = $template->headVersion;
+        $ev = $this->findHead($templateId);
+        if ($ev !== null) {
             $headData = is_array($ev->snapshot_data) ? $ev->snapshot_data : [];
             unset($headData['blocks_at_submission'], $headData['blocks_at_previous_submission'], $headData['blocks_submission_history']);
             $ev->snapshot_data = $headData ?: null;
@@ -1004,7 +1010,7 @@ class TemplateRepository extends AbstractVersionableEntityRepository implements 
      */
     public function loadReviewers(Template $template, bool $withDocumentReviewers = false): void
     {
-        $template->loadMissing($withDocumentReviewers ? ['reviewers', 'documentReviewers'] : 'reviewers');
+        $template->loadMissing($withDocumentReviewers ? ['reviewers.user', 'documentReviewers.user'] : 'reviewers.user');
     }
 
     /**

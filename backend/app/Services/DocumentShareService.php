@@ -32,26 +32,28 @@ class DocumentShareService
         string $permission,
         string $actorId,
     ): DocumentShareResultDto {
-        $document = $this->documentRepository->findOrFail($documentId);
+        $this->documentRepository->transaction(function () use ($documentId, $targetUserId, $permission, $actorId): void {
+            $document = $this->documentRepository->findOrFailForUpdate($documentId);
 
-        if ($targetUserId === $actorId) {
-            throw ValidationException::withMessages([
-                'user_id' => [__('validation.share.self')],
-            ]);
-        }
+            if ($targetUserId === $actorId) {
+                throw ValidationException::withMessages([
+                    'user_id' => [__('validation.share.self')],
+                ]);
+            }
 
-        if ($targetUserId === $document->owner_id) {
-            throw ValidationException::withMessages([
-                'user_id' => [__('validation.share.owner_has_access')],
-            ]);
-        }
+            if ($targetUserId === $document->owner_id) {
+                throw ValidationException::withMessages([
+                    'user_id' => [__('validation.share.owner_has_access')],
+                ]);
+            }
 
-        $this->documentRepository->upsertDocumentShare(
-            $documentId,
-            $targetUserId,
-            $permission,
-            $actorId,
-        );
+            $this->documentRepository->upsertDocumentShare(
+                $documentId,
+                $targetUserId,
+                $permission,
+                $actorId,
+            );
+        });
 
         return new DocumentShareResultDto(
             userId: $targetUserId,

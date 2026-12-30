@@ -8,9 +8,12 @@ use App\Models\NotificationRule;
 use App\Models\NotificationRuleRun;
 use App\Notifications\Rules\GenericConditionEvaluator;
 use App\Notifications\Rules\PendingValidationsThresholdRule;
+use App\Notifications\Rules\RuleAudience;
 use App\Notifications\Rules\ScheduledNotificationRule;
 use App\Notifications\Rules\ValidationDeadlineApproachingRule;
 use Cron\CronExpression;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -23,12 +26,10 @@ use Throwable;
  * local run-state, and dispatches each due rule to its registered evaluator
  * with the admin-configured params/severity.
  */
+#[Signature('notifications:evaluate-rules')]
+#[Description('Evalúa las reglas programadas configuradas en el dashboard (FDW) y publica notificaciones')]
 final class EvaluateNotificationRulesCommand extends Command
 {
-    protected $signature = 'notifications:evaluate-rules';
-
-    protected $description = 'Evalúa las reglas programadas configuradas en el dashboard (FDW) y publica notificaciones';
-
     /**
      * Maps evaluator_key → evaluator class (the only code-side registration).
      *
@@ -45,13 +46,19 @@ final class EvaluateNotificationRulesCommand extends Command
         $app = (string) config('messaging.app');
         $now = now();
         $total = 0;
+        $failed = 0;
 
         $rules = NotificationRule::query()->forApp($app)->get();
 
         foreach ($rules as $rule) {
             try {
                 if (! isset(self::EVALUATORS[$rule->evaluator_key])) {
-                    continue; // rule with no code-side evaluator in this service
+                    Log::warning('notifications.rule_without_evaluator', [
+                        'rule_id' => $rule->id,
+                        'evaluator_key' => $rule->evaluator_key,
+                    ]);
+
+                    continue;
                 }
 
                 if (! $this->isDue($rule, $now)) {
@@ -64,6 +71,7 @@ final class EvaluateNotificationRulesCommand extends Command
                     $publisher,
                     is_array($rule->params) ? $rule->params : [],
                     (string) ($rule->severity ?? 'info'),
+                    RuleAudience::fromArray($rule->audience),
                     is_array($rule->conditions) ? $rule->conditions : null,
                 );
 
@@ -72,23 +80,27 @@ final class EvaluateNotificationRulesCommand extends Command
 
                 $this->line("[ok] rule #{$rule->id} {$rule->evaluator_key}: {$count}");
             } catch (Throwable $e) {
+                $failed++;
                 Log::error('notifications.rule_execution_failed', [
                     'rule_id' => $rule->id ?? null,
                     'evaluator_key' => $rule->evaluator_key ?? null,
-                    'error' => $e->getMessage(),
+                    'error' => strtok($e->getMessage(), "\n"),
+                    'exception' => $e,
                 ]);
             }
         }
 
         $this->info("Total notificaciones publicadas: {$total}");
 
-        return self::SUCCESS;
+        return $failed === 0 ? self::SUCCESS : self::FAILURE;
     }
 
     private function isDue(NotificationRule $rule, Carbon $now): bool
     {
         $cron = (string) $rule->schedule_cron;
         if (! CronExpression::isValidExpression($cron)) {
+            Log::warning('notifications.rule_invalid_cron', ['rule_id' => $rule->id, 'schedule_cron' => $cron]);
+
             return false;
         }
 

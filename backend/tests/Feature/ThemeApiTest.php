@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Maya\Auth\Contracts\JwksServiceInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\AssignsTestUserPermissions;
 use Tests\Concerns\BuildsTestJwt;
 use Tests\TestCase;
@@ -272,5 +273,53 @@ class ThemeApiTest extends TestCase
         $this->postJson('/api/v1/themes', [], $headers)
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['name']);
+    }
+
+    /** @return array<string, array{0: array<string, mixed>, 1: string}> */
+    public static function invalidThemeContent(): array
+    {
+        return [
+            'tamaño de página fuera de la lista' => [['layout' => ['page' => ['size' => 'A4; color: red']]], 'layout.page.size'],
+            'región que no es un objeto' => [['layout' => ['regions' => ['x']]], 'layout.regions.0'],
+            'tamaño de letra que no es un número' => [['typography' => ['base_size_pt' => '11pt; color: red']], 'typography.base_size_pt'],
+        ];
+    }
+
+    /** @param array<string, mixed> $content */
+    #[DataProvider('invalidThemeContent')]
+    public function test_store_update_and_clone_reject_the_same_content(array $content, string $field): void
+    {
+        $headers = $this->authHeaders((string) Str::uuid());
+        $id = $this->postJson('/api/v1/themes', ['name' => 'Base'], $headers)->json('data.id');
+
+        $this->postJson('/api/v1/themes', ['name' => 'Otro'] + $content, $headers)
+            ->assertUnprocessable()->assertJsonValidationErrors([$field]);
+        $this->patchJson('/api/v1/themes/'.$id, $content, $headers)
+            ->assertUnprocessable()->assertJsonValidationErrors([$field]);
+        $this->postJson('/api/v1/themes/'.$id.'/clone', $content, $headers)
+            ->assertUnprocessable()->assertJsonValidationErrors([$field]);
+
+        $this->assertSame(1, Theme::query()->count());
+    }
+
+    public function test_clone_keeps_type_and_id_of_overridden_regions(): void
+    {
+        $headers = $this->authHeaders((string) Str::uuid());
+        $id = $this->postJson('/api/v1/themes', ['name' => 'Base'], $headers)->json('data.id');
+        $region = ['id' => 't1', 'type' => 'text', 'box' => ['x' => 0, 'y' => 0, 'w' => 10, 'h' => 10, 'z' => 1], 'props' => ['text' => 'Hola', 'size' => 9]];
+
+        $this->postJson('/api/v1/themes/'.$id.'/clone', ['layout' => ['regions' => [$region]]], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.layout.regions.0', $region)
+            ->assertJsonPath('data.layout.page.size', 'A4');
+    }
+
+    public function test_index_survives_a_stored_region_that_is_not_an_object(): void
+    {
+        $headers = $this->authHeaders((string) Str::uuid());
+        $id = $this->postJson('/api/v1/themes', ['name' => 'Base'], $headers)->json('data.id');
+        Theme::query()->findOrFail($id)->forceFill(['layout' => ['regions' => ['x']]])->save();
+
+        $this->getJson('/api/v1/themes', $headers)->assertOk()->assertJsonPath('data.0.id', $id);
     }
 }

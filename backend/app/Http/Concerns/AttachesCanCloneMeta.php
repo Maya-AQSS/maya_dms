@@ -8,6 +8,7 @@ use App\Models\Document;
 use App\Models\Template;
 use App\Services\Contracts\DocumentServiceInterface;
 use App\Services\Contracts\TemplateServiceInterface;
+use App\Support\KnownAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -28,13 +29,13 @@ trait AttachesCanCloneMeta
             return;
         }
 
-        $attach = function (Document|Template $resource) use ($user): void {
-            $gate = Gate::forUser($user);
-            $resource->presentation()->canClone = $gate->allows('clone', $resource);
-            $resource->presentation()->canViewHistory = $gate->allows('viewHistory', $resource);
+        $gate = Gate::forUser($user);
+        $attach = function (Document|Template $resource, ?KnownAccess $known = null) use ($gate): void {
+            $resource->presentation()->canClone = $gate->allows('clone', [$resource, $known]);
+            $resource->presentation()->canViewHistory = $gate->allows('viewHistory', [$resource, $known]);
             $resource->presentation()->canCreateNewVersion =
-                $this->resourceHasPublishedSnapshot($resource)
-                    && $gate->allows('attemptStartRevision', $resource)
+                ($known?->isPublished ?? $this->resourceHasPublishedSnapshot($resource))
+                    && $gate->allows('attemptStartRevision', [$resource, $known])
                     && ! $gate->allows('discard', $resource);
         };
 
@@ -44,8 +45,13 @@ trait AttachesCanCloneMeta
             return;
         }
 
+        if ($resources->isEmpty()) {
+            return;
+        }
+
+        $known = $gate->getPolicyFor($resources->first())->knownAccess($user, $resources);
         foreach ($resources as $resource) {
-            $attach($resource);
+            $attach($resource, $known[(string) $resource->getKey()]);
         }
     }
 

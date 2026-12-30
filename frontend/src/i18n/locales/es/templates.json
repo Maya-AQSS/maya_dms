@@ -212,7 +212,11 @@
     "noUsersFound": "No se encontraron usuarios con permiso de revisión.",
     "removeTitle": "¿Eliminar a {{name}}?",
     "removeFallbackName": "este validador",
-    "removeConfirmLabel": "Eliminar definitivamente"
+    "removeConfirmLabel": "Eliminar definitivamente",
+    "addSelf": "Añadirme como validador",
+    "missingTemplate": "Falta un validador de la plantilla: las plantillas compartidas necesitan al menos uno, y puedes ser tú.",
+    "missingDocument": "Falta un validador de los documentos: las plantillas compartidas necesitan al menos uno, y puedes ser tú.",
+    "missingBoth": "Faltan un validador de la plantilla y otro de los documentos: las plantillas compartidas necesitan al menos uno de cada, y puedes ser tú."
   },
   "index": {
     "autoTitle": "Índice automático",

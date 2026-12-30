@@ -44,6 +44,11 @@ interface ThemeRepositoryInterface
     public function delete(string $id): void;
 
     /**
+     * Lo usa alguna plantilla o bloque, o alguna versión ya publicada de una plantilla.
+     */
+    public function isInUse(string $id): bool;
+
+    /**
      * Persiste un theme nuevo derivado del padre `$parentId` aplicando merges
      * profundos en cada bucket JSONB sobre los valores del padre.
      *

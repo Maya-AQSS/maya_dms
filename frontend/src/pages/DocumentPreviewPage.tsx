@@ -279,7 +279,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
     (detail.owner_id === uid ||
       detail.created_by === uid ||
       detail.share_permission === 'edit' ||
-      hasPermission(DMS_PERMISSIONS.documentUpdate));
+      (detail.share_permission !== 'read' && hasPermission(DMS_PERMISSIONS.documentUpdate)));
   const canMutatePublished = canUpdate;
   const canReviewDocument = hasPermission(DMS_PERMISSIONS.documentReview);
   const isHistoricalSnapshot = versionSnapshot !== null;
@@ -697,7 +697,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
         onClick={() => setViewMode(prev => (prev === 'edit' ? 'themed' : 'edit'))}
         className={[
           'rounded-full px-2.5 py-1 font-medium transition-colors',
-          viewMode === 'edit' ? 'bg-white dark:opacity-60 shadow-sm text-text-primary duration-900 group-hover:translate-x-2 group-hover:animate-slide group-hover:pl-0 group-hover:pr-5 group-hover:opacity-100 dark:bg-dark' : 'text-text-muted dark:text-text-dark-muted',
+          viewMode === 'edit' ? 'bg-white dark:bg-ui-dark-border shadow-sm text-text-primary dark:text-text-dark-primary' : 'text-text-muted dark:text-text-dark-muted',
         ].join(' ')}
         aria-pressed={viewMode === 'edit'}
       >
@@ -708,7 +708,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
         onClick={() => setViewMode(prev => (prev === 'themed' ? 'edit' : 'themed'))}
         className={[
           'rounded-full px-2.5 py-1 font-medium transition-colors',
-          viewMode === 'themed' ? 'bg-white dark:opacity-60 shadow-sm text-text-primary duration-900 group-hover:-translate-x-2 group-hover:animate-slide group-hover:pr-0 group-hover:pl-5 group-hover:opacity-100 dark:bg-dark ' : 'text-text-muted dark:text-text-dark-muted',
+          viewMode === 'themed' ? 'bg-white dark:bg-ui-dark-border shadow-sm text-text-primary dark:text-text-dark-primary' : 'text-text-muted dark:text-text-dark-muted',
         ].join(' ')}
         aria-pressed={viewMode === 'themed'}
       >
@@ -722,7 +722,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
       {viewToggle}
       {isHistoricalSnapshot && !isValidateMode ? (
         <>
-          <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-primary/15 text-primary-dark dark:text-primary-light border border-primary/25">
+          <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-odoo-purple/15 text-odoo-purple-d dark:text-odoo-dark-purple border border-odoo-purple/25">
             Versión publicada v{versionSnapshot.versionNumber}
           </span>
           <Button
@@ -849,7 +849,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
               setValidationModalError(null);
               setValidateConfirm('reject');
             }}
-            className="text-xs font-black uppercase tracking-wider hover:text-warning"
+            className="text-xs font-semibold hover:text-warning"
           >
             {t('rejectValidation')}
           </Button>
@@ -947,7 +947,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
           viewMode={viewMode}
           metaInfo={
             <div className="flex flex-col items-center">
-              <p className="text-xs text-text-muted uppercase tracking-widest font-black truncate max-w-[320px]">
+              <p className="text-xs text-text-muted font-semibold truncate max-w-[320px]">
                 {detail?.title ?? 'Documento'}
               </p>
             </div>
@@ -966,7 +966,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
                     size="sm"
                     disabled={validationReviewLoading}
                     onClick={() => { setValidationModalError(null); setValidateConfirm('reject'); }}
-                    className="text-xs font-black uppercase tracking-wider hover:text-warning">
+                    className="text-xs font-semibold hover:text-warning">
                   
                     Rechazar validación
                   </Button>
@@ -976,32 +976,32 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
                     size="sm"
                     disabled={validationReviewLoading}
                     onClick={() => { setValidationModalError(null); setValidateConfirm('approve'); }}
-                    className="text-xs font-black uppercase tracking-wider px-6"
+                    className="text-xs font-semibold px-6"
                   >
                     Validar y aprobar
                   </Button>
                 </>
               ) : myDocumentReview?.status === 'approved' ? (
                 <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-success/10 border border-success/20">
-                  <span className="text-success-dark text-xs font-black uppercase tracking-widest">
+                  <span className="text-success-dark text-xs font-semibold">
                     ✓ Aprobaste esta programación
                   </span>
                 </div>
               ) : myDocumentReview?.status === 'rejected' ? (
                 <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-warning/10 border border-warning/20">
-                  <span className="text-warning-dark dark:text-warning-light text-xs font-black uppercase tracking-widest">
+                  <span className="text-warning-dark dark:text-warning-light text-xs font-semibold">
                     ✗ Rechazaste esta programación
                   </span>
                 </div>
               ) : myDocumentReview?.status === 'pending' ? (
                 <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-ui-body dark:bg-ui-dark-border border border-ui-border dark:border-ui-dark-border">
-                  <span className="text-text-muted dark:text-text-dark-muted text-xs font-black uppercase tracking-widest">
+                  <span className="text-text-muted dark:text-text-dark-muted text-xs font-semibold">
                     Esperando etapas anteriores
                   </span>
                 </div>
               ) : (
                 <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-ui-body dark:bg-ui-dark-border border border-ui-border dark:border-ui-dark-border">
-                  <span className="text-text-muted dark:text-text-dark-muted text-xs font-black uppercase tracking-widest">
+                  <span className="text-text-muted dark:text-text-dark-muted text-xs font-semibold">
                     Vista de seguimiento
                   </span>
                 </div>
@@ -1031,7 +1031,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
                         onMarkAllBlockAsRead={handleMarkAllValidateBlockCommentsAsRead}
                       />
                     ) : (
-                      <div className="bg-ui-card dark:bg-ui-dark-card shadow-xl rounded-xl flex flex-col overflow-hidden h-full animate-in fade-in slide-in-from-right-4 duration-300">
+                      <div className="bg-ui-card dark:bg-ui-dark-card shadow-card-md rounded-lg flex flex-col overflow-hidden h-full animate-in fade-in slide-in-from-right-4 duration-300">
                         <ViewCardHeader
                           blockSortOrder={(validateBlocks.indexOf(validateSelectedBlock) + 1) || '?'}
                           title={t('blockDescription')}
@@ -1097,7 +1097,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
           {!loading && !error && detail && (
             <>
               <header className="mb-12 border-b border-ui-border dark:border-ui-dark-border pb-8">
-                <h1 className="text-3xl font-black text-text-primary dark:text-text-dark-primary mb-4 leading-tight">
+                <h1 className="text-3xl font-bold text-text-primary dark:text-text-dark-primary mb-4 leading-tight">
                   {previewTitle}
                 </h1>
               </header>
@@ -1105,7 +1105,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
                 <SubmissionChangelogReadonly text={detail.submission_changelog.trim()} />
               ) : null}
               {validateBlocks.length === 0 ? (
-                <div className="py-20 text-center border-2 border-dashed border-ui-border dark:border-ui-dark-border rounded-xl">
+                <div className="py-20 text-center border-2 border-dashed border-ui-border dark:border-ui-dark-border rounded-lg">
                   <p className="text-sm text-text-muted italic">{t('noBlocks')}</p>
                 </div>
               ) : (
@@ -1117,7 +1117,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
                     const infoActive = isSelected && validateActiveView?.mode === 'info';
                     const nodes = normalizeBlockContentForEditor(block.content ?? block.default_content);
                     const hasDescription = !!block.description;
-                    const btnBase = 'shrink-0 px-3 py-1.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-black uppercase tracking-wider';
+                    const btnBase = 'shrink-0 px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-semibold';
                     const btnActive = 'border-odoo-purple dark:border-odoo-dark-purple text-odoo-purple dark:text-odoo-dark-purple bg-odoo-purple/10 dark:bg-odoo-dark-purple/10 shadow-sm';
                     const btnIdle = 'border-ui-border dark:border-ui-dark-border bg-ui-body/30 text-text-muted dark:text-text-dark-muted hover:text-odoo-purple dark:hover:text-odoo-dark-purple hover:border-odoo-purple/50 dark:hover:border-odoo-dark-purple/50 hover:bg-odoo-purple/5 dark:hover:bg-odoo-dark-purple/5';
 
@@ -1137,12 +1137,12 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
                             : (block.document_block_id || hasDescription) ? 'hover:ring-1 hover:ring-ui-border dark:hover:ring-ui-dark-border hover:ring-offset-4 dark:hover:ring-offset-ui-dark-card' : '',
                         ].join(' ')}
                       >
-                        <div className={['absolute -left-12 top-0 text-xs font-black uppercase tracking-tighter transition-opacity duration-200', isSelected ? 'opacity-100 text-odoo-purple' : 'opacity-0 group-hover:opacity-40 text-text-muted'].join(' ')}>
+                        <div className={['absolute -left-12 top-0 text-xs font-semibold transition-opacity duration-200', isSelected ? 'opacity-100 text-odoo-purple' : 'opacity-0 group-hover:opacity-40 text-text-muted'].join(' ')}>
                           #{block.sort_order ?? '?'}
                         </div>
 
                         <div className="flex items-center gap-3 mb-4">
-                          <h4 className="flex-1 min-w-0 text-xs font-black uppercase tracking-widest text-text-secondary dark:text-text-dark-secondary opacity-60 truncate">
+                          <h4 className="flex-1 min-w-0 text-xs font-semibold text-text-secondary dark:text-text-dark-secondary opacity-60 truncate">
                             Bloque {(detail.blocks.findIndex((b) => b.template_block_id === block.template_block_id) + 1)}: {block.title ?? 'Sin título'}
                           </h4>
                           <div className="flex items-center gap-2">
@@ -1168,7 +1168,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
                                 aria-label={`Ver descripción del bloque ${block.sort_order}`}
                                 onClick={(e) => { e.stopPropagation(); openValidateView(blockId, 'info'); }}
                                 className={[
-                                  'shrink-0 px-3 py-1.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-black uppercase tracking-wider',
+                                  'shrink-0 px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-semibold',
                                   infoActive ? 'border-odoo-purple dark:border-odoo-dark-purple text-odoo-purple dark:text-odoo-dark-purple bg-odoo-purple/10 dark:bg-odoo-dark-purple/10 shadow-sm' : 'border-ui-border dark:border-ui-dark-border bg-ui-body/30 text-text-muted dark:text-text-dark-muted hover:text-odoo-purple dark:hover:text-odoo-dark-purple hover:border-odoo-purple/50 dark:hover:border-odoo-dark-purple/50 hover:bg-odoo-purple/5 dark:hover:bg-odoo-dark-purple/5'
                                 ].join(' ')}
                                 title={t('preview.viewBlockDescriptionTitle')}
@@ -1187,7 +1187,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
                               title={!block.document_block_id ? 'Los bloques bloqueados no admiten comentarios' : undefined}
                               onClick={(e) => { e.stopPropagation(); if (block.document_block_id) openValidateView(blockId, 'comments'); }}
                               className={[
-                                'shrink-0 px-3 py-1.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-black uppercase tracking-wider',
+                                'shrink-0 px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-semibold',
                                 !block.document_block_id ? 'cursor-not-allowed opacity-40 border-ui-border dark:border-ui-dark-border bg-ui-body/30' : commentsActive ? 'border-odoo-purple dark:border-odoo-dark-purple text-odoo-purple dark:text-odoo-dark-purple bg-odoo-purple/10 dark:bg-odoo-dark-purple/10 shadow-sm' : 'border-ui-border dark:border-ui-dark-border bg-ui-body/30 text-text-muted dark:text-text-dark-muted hover:text-odoo-purple dark:hover:text-odoo-dark-purple hover:border-odoo-purple/50 dark:hover:border-odoo-dark-purple/50 hover:bg-odoo-purple/5 dark:hover:bg-odoo-dark-purple/5',
                               ].join(' ')}
                             >
@@ -1317,7 +1317,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
             );
           }
           return (
-            <div className="bg-ui-card dark:bg-ui-dark-card shadow-xl rounded-xl flex flex-col overflow-hidden h-full animate-in fade-in slide-in-from-right-4 duration-300">
+            <div className="bg-ui-card dark:bg-ui-dark-card shadow-card-md rounded-lg flex flex-col overflow-hidden h-full animate-in fade-in slide-in-from-right-4 duration-300">
               <ViewCardHeader
                 blockSortOrder={((detail?.blocks?.indexOf(block) ?? -1) + 1) || '?'}
                 title={t('blockDescription')}
@@ -1371,7 +1371,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
           !isHistoricalSnapshot ? (
             // Render blocks individually to support per-block comment selection
             <>
-              <h1 className="text-2xl font-black text-text-primary dark:text-text-dark-primary mb-8 leading-tight">
+              <h1 className="text-2xl font-bold text-text-primary dark:text-text-dark-primary mb-8 leading-tight">
                 {previewTitle}
               </h1>
               <div className="space-y-12">
@@ -1395,12 +1395,12 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
                       ].join(' ')}
                       onClick={(e) => { e.stopPropagation(); if (block.document_block_id && !isPublished) setSelectedReviewView({ blockId, mode: 'comments' }); }}
                     >
-                      <div className={['absolute -left-12 top-0 text-xs font-black uppercase tracking-tighter transition-opacity duration-200', isSelected ? 'opacity-100 text-odoo-purple' : 'opacity-0 group-hover:opacity-40 text-text-muted'].join(' ')}>
+                      <div className={['absolute -left-12 top-0 text-xs font-semibold transition-opacity duration-200', isSelected ? 'opacity-100 text-odoo-purple' : 'opacity-0 group-hover:opacity-40 text-text-muted'].join(' ')}>
                         #{block.sort_order ?? '?'}
                       </div>
 
                       <div className="flex items-center gap-3 mb-4">
-                        <h4 className="flex-1 min-w-0 text-xs font-black uppercase tracking-widest text-text-secondary dark:text-text-dark-secondary opacity-60 truncate">
+                        <h4 className="flex-1 min-w-0 text-xs font-semibold text-text-secondary dark:text-text-dark-secondary opacity-60 truncate">
                           Bloque {(detail.blocks.findIndex((b) => b.template_block_id === block.template_block_id) + 1)}: {block.title ?? 'Sin título'}
                         </h4>
                         <div className="flex items-center gap-2">
@@ -1409,7 +1409,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
                               type="button"
                               onClick={(e) => { e.stopPropagation(); setSelectedReviewView(null); setDiffBlockId(prev => prev === block.template_block_id ? null : block.template_block_id); }}
                               className={[
-                                'shrink-0 px-3 py-1.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-black uppercase tracking-wider',
+                                'shrink-0 px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-semibold',
                                 diffBlockId === block.template_block_id ? 'border-odoo-purple dark:border-odoo-dark-purple text-odoo-purple dark:text-odoo-dark-purple bg-odoo-purple/10 dark:bg-odoo-dark-purple/10 shadow-sm' : 'border-ui-border dark:border-ui-dark-border bg-ui-body/30 text-text-muted dark:text-text-dark-muted hover:text-odoo-purple dark:hover:text-odoo-dark-purple hover:border-odoo-purple/50 dark:hover:border-odoo-dark-purple/50 hover:bg-odoo-purple/5 dark:hover:bg-odoo-dark-purple/5'
                               ].join(' ')}
                               title={t('preview.viewBlockChangesTitle')}
@@ -1425,7 +1425,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
                               type="button"
                               onClick={(e) => { e.stopPropagation(); setSelectedReviewView({ blockId, mode: 'info' }); }}
                               className={[
-                                'shrink-0 px-3 py-1.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-black uppercase tracking-wider',
+                                'shrink-0 px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-semibold',
                                 infoActive ? 'border-odoo-purple dark:border-odoo-dark-purple text-odoo-purple dark:text-odoo-dark-purple bg-odoo-purple/10 dark:bg-odoo-dark-purple/10 shadow-sm' : 'border-ui-border dark:border-ui-dark-border bg-ui-body/30 text-text-muted dark:text-text-dark-muted hover:text-odoo-purple dark:hover:text-odoo-dark-purple hover:border-odoo-purple/50 dark:hover:border-odoo-dark-purple/50 hover:bg-odoo-purple/5 dark:hover:bg-odoo-dark-purple/5'
                               ].join(' ')}
                               title={t('preview.viewBlockDescriptionTitle')}
@@ -1441,7 +1441,7 @@ export function DocumentPreviewPage({ mode = 'preview' }: Props = {}) {
                             disabled={!block.document_block_id}
                             onClick={(e) => { e.stopPropagation(); if (block.document_block_id) setSelectedReviewView({ blockId, mode: 'comments' }); }}
                             className={[
-                              'shrink-0 px-3 py-1.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-black uppercase tracking-wider',
+                              'shrink-0 px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-all cursor-pointer text-xs font-semibold',
                               !block.document_block_id ? 'cursor-not-allowed opacity-40 border-ui-border dark:border-ui-dark-border bg-ui-body/30' : commentsActive ? 'border-odoo-purple dark:border-odoo-dark-purple text-odoo-purple dark:text-odoo-dark-purple bg-odoo-purple/10 dark:bg-odoo-dark-purple/10 shadow-sm' : 'border-ui-border dark:border-ui-dark-border bg-ui-body/30 text-text-muted dark:text-text-dark-muted hover:text-odoo-purple dark:hover:text-odoo-dark-purple hover:border-odoo-purple/50 dark:hover:border-odoo-dark-purple/50 hover:bg-odoo-purple/5 dark:hover:bg-odoo-dark-purple/5'
                             ].join(' ')}
                           >

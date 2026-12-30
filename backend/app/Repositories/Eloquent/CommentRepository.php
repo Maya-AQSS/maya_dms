@@ -6,17 +6,13 @@ namespace App\Repositories\Eloquent;
 
 use App\Models\Comment;
 use App\Models\CommentEdit;
-use App\Models\Document;
 use App\Models\DocumentBlock;
-use App\Models\Template;
 use App\Models\TemplateBlock;
 use App\Repositories\Contracts\CommentRepositoryInterface;
-use App\Support\DocumentHeadSnapshot;
-use App\Support\TemplateHeadSnapshot;
+use DateTimeInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 class CommentRepository implements CommentRepositoryInterface
 {
@@ -133,51 +129,6 @@ class CommentRepository implements CommentRepositoryInterface
     }
 
     /**
-     * Indica si el usuario es autor del comentario o propietario/creador
-     * del documento padre. Usado para control de acceso al historial de auditoría.
-     */
-    public function isAuthorOrDocumentOwner(string $commentId, string $userId): bool
-    {
-        $isAuthor = Comment::query()
-            ->where('id', $commentId)
-            ->where('author_id', $userId)
-            ->exists();
-
-        if ($isAuthor) {
-            return true;
-        }
-
-        return Comment::query()
-            ->leftJoin('documents', function ($join) {
-                $join->on('comments.commentable_id', '=', 'documents.id')
-                    ->where('comments.commentable_type', '=', Document::class);
-            })
-            ->leftJoin('templates', function ($join) {
-                $join->on('comments.commentable_id', '=', 'templates.id')
-                    ->where('comments.commentable_type', '=', Template::class);
-            })
-            ->where('comments.id', $commentId)
-            ->where(fn ($q) => $q
-                ->whereRaw(DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'owner_id').' = ?', [$userId])
-                ->orWhereRaw(DocumentHeadSnapshot::jsonDocumentFieldExpression('document_head_ev', 'created_by').' = ?', [$userId])
-                ->orWhere(function ($q2) use ($userId) {
-                    $q2->where('comments.commentable_type', Template::class)
-                        ->whereExists(function ($sub) use ($userId) {
-                            $sub->select(DB::raw(1))
-                                ->from('entity_versions')
-                                ->join('templates', 'templates.head_entity_version_id', '=', 'entity_versions.id')
-                                ->whereColumn('templates.id', 'comments.commentable_id')
-                                ->whereRaw(
-                                    TemplateHeadSnapshot::jsonTemplateFieldExpression('entity_versions', 'created_by').' = ?',
-                                    [$userId]
-                                );
-                        });
-                })
-            )
-            ->exists();
-    }
-
-    /**
      * Indica si existe un bloque de plantilla para una plantilla.
      */
     public function existsTemplateBlockForTemplate(string $blockId, string $templateId): bool
@@ -215,20 +166,20 @@ class CommentRepository implements CommentRepositoryInterface
     }
 
     /**
-     * Indica si el autor indicado tiene al menos un comentario activo (no eliminado) sobre
-     * el recurso comentable. Ignora los scopes globales del modelo (withoutGlobalScopes),
-     * filtra por author_id y whereNull('deleted_at'), replicando exactamente la query
-     * que usaba RejectDocumentReviewRequest::validatorHasCommented().
+     * Indica si el autor tiene, desde esa fecha, algún comentario sin borrar en el recurso,
+     * lo vea o no el usuario actual.
      */
     public function authorHasActiveCommentOnCommentable(
         string $commentableType,
         string $commentableId,
         string $authorId,
+        DateTimeInterface $since,
     ): bool {
         return Comment::withoutGlobalScopes()
             ->where('commentable_id', $commentableId)
             ->where('commentable_type', $commentableType)
             ->where('author_id', $authorId)
+            ->where('created_at', '>=', $since)
             ->whereNull('deleted_at')
             ->exists();
     }

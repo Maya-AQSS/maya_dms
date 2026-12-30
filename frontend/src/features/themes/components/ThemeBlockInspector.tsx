@@ -264,7 +264,7 @@ function ImageBlockEditor({ props, themeId, onChange }: ImageBlockEditorProps) {
             const file = e.currentTarget.files?.[0];
             if (file) handleFileUpload(file);
           }}
-          className="block w-full text-xs file:mr-2 file:cursor-pointer file:rounded file:border-0 file:bg-primary file:px-2 file:py-1 file:text-xs file:text-white file:disabled:bg-text-muted disabled:opacity-50"
+          className="block w-full text-xs file:mr-2 file:cursor-pointer file:rounded file:border-0 file:bg-odoo-purple file:px-2 file:py-1 file:text-xs file:text-white file:disabled:bg-text-muted disabled:opacity-50"
         />
       </div>
 

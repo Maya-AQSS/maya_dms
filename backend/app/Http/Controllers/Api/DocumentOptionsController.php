@@ -118,7 +118,8 @@ class DocumentOptionsController extends Controller
         $this->authorize('view', $document);
         $this->assertOptionalProcessContextMatches((string) $document->process_id);
 
-        $payload = $this->documentService->migrationPayload($document->id);
+        $published = $this->documentService->publishedVersionServedTo($request->user(), $document);
+        $payload = $this->documentService->migrationPayload($document->id, $published);
 
         return (new DocumentMigrationPayloadResource($payload))->response();
     }

@@ -55,6 +55,7 @@ final class EntityVersionDestroyServiceTest extends TestCase
             notCurrentMessage: 'Solo se puede descartar la versión de trabajo actual.',
             statusMessage: 'Solo se pueden descartar versiones no publicadas.',
             noPublishedMessage: 'No existe una versión publicada.',
+            blockIdKey: 'id',
         );
     }
 
@@ -72,6 +73,7 @@ final class EntityVersionDestroyServiceTest extends TestCase
             notCurrentMessage: 'Solo se puede descartar la versión de trabajo actual.',
             statusMessage: 'Solo se pueden descartar versiones no publicadas.',
             noPublishedMessage: 'No existe una versión publicada.',
+            blockIdKey: 'id',
         );
     }
 
@@ -89,6 +91,7 @@ final class EntityVersionDestroyServiceTest extends TestCase
             notCurrentMessage: 'Solo se puede descartar la versión de trabajo actual.',
             statusMessage: 'Solo se pueden descartar versiones no publicadas.',
             noPublishedMessage: 'No existe una versión publicada.',
+            blockIdKey: 'id',
         );
     }
 
@@ -118,6 +121,7 @@ final class EntityVersionDestroyServiceTest extends TestCase
             notCurrentMessage: 'Solo se puede descartar la versión de trabajo actual.',
             statusMessage: 'Solo se pueden descartar versiones no publicadas.',
             noPublishedMessage: 'No existe una versión publicada.',
+            blockIdKey: 'id',
         );
     }
 
@@ -140,7 +144,7 @@ final class EntityVersionDestroyServiceTest extends TestCase
     {
         $head = $this->makeHead(id: 'ver-1', versionNumber: 0, status: $status);
 
-        $publishedVersion = $this->makePublishedVersion(['template' => ['name' => 'T']]);
+        $publishedVersion = $this->makePublishedVersion(['template' => ['name' => 'T'], 'blocks' => []]);
         $this->entityVersionRepo->shouldReceive('findLatestPublishedForEntity')
             ->once()
             ->andReturn($publishedVersion);
@@ -156,6 +160,7 @@ final class EntityVersionDestroyServiceTest extends TestCase
             notCurrentMessage: 'Solo se puede descartar la versión de trabajo actual.',
             statusMessage: 'Solo se pueden descartar versiones no publicadas.',
             noPublishedMessage: 'No existe una versión publicada.',
+            blockIdKey: 'id',
         );
 
         $this->assertIsArray($result);
@@ -181,6 +186,7 @@ final class EntityVersionDestroyServiceTest extends TestCase
             notCurrentMessage: 'Solo se puede descartar la versión de trabajo actual.',
             statusMessage: 'Solo se pueden descartar versiones no publicadas.',
             noPublishedMessage: 'No existe una versión publicada.',
+            blockIdKey: 'id',
         );
     }
 
@@ -205,6 +211,7 @@ final class EntityVersionDestroyServiceTest extends TestCase
             notCurrentMessage: 'Solo se puede descartar la versión de trabajo actual.',
             statusMessage: 'Solo se pueden descartar versiones no publicadas.',
             noPublishedMessage: 'No existe una versión publicada.',
+            blockIdKey: 'id',
         );
     }
 
@@ -238,6 +245,7 @@ final class EntityVersionDestroyServiceTest extends TestCase
             notCurrentMessage: 'Solo se puede descartar la versión de trabajo actual.',
             statusMessage: 'Solo se pueden descartar versiones no publicadas.',
             noPublishedMessage: 'No existe una versión publicada.',
+            blockIdKey: 'id',
         );
 
         $this->assertSame($snapshot, $result);
@@ -257,6 +265,7 @@ final class EntityVersionDestroyServiceTest extends TestCase
             notCurrentMessage: 'Solo se puede descartar la versión de trabajo actual del documento.',
             statusMessage: 'Solo se pueden descartar versiones no publicadas (draft/in_review/rejected).',
             noPublishedMessage: 'No existe una versión publicada a la que restaurar.',
+            blockIdKey: 'id',
         );
     }
 

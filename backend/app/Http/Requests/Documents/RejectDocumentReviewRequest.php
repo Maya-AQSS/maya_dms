@@ -7,6 +7,7 @@ namespace App\Http\Requests\Documents;
 use App\Http\Requests\Documents\Concerns\ResolvesDocumentForAuthorization;
 use App\Models\Document;
 use App\Repositories\Contracts\CommentRepositoryInterface;
+use App\Repositories\Contracts\DocumentRepositoryInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -37,7 +38,7 @@ class RejectDocumentReviewRequest extends FormRequest
 
     /**
      * Reglas de validación para el rechazo de una revisión de un documento.
-     * Si el validador ha dejado algún comentario en el documento, el motivo es opcional.
+     * Si el validador ha dejado algún comentario durante esta revisión, el motivo es opcional.
      *
      * @return array<string, mixed>
      */
@@ -86,10 +87,14 @@ class RejectDocumentReviewRequest extends FormRequest
             return false;
         }
 
-        return app(CommentRepositoryInterface::class)->authorHasActiveCommentOnCommentable(
+        // Solo cuentan los de este envío: uno de una revisión anterior no explica este rechazo.
+        $review = app(DocumentRepositoryInterface::class)->findReviewInDocument((string) $this->route('review'), $documentId);
+
+        return $review !== null && app(CommentRepositoryInterface::class)->authorHasActiveCommentOnCommentable(
             Document::class,
             $documentId,
             $userId,
+            $review->created_at,
         );
     }
 }

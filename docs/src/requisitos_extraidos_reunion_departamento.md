@@ -30,7 +30,7 @@
 | RF-DEPT-008 | Clonar vs Nueva versión (distinción clave) | **Clonar** = crear plantilla nueva independiente, sin `parent_id`. Es como "crear nueva pero con campos rellenados". **Nueva versión** = misma plantilla, con referencia al padre, incrementa versión. | Confirma RN-CONV-006 con mucho más detalle. |
 | RF-DEPT-009 | Plantillas publicadas son visibles según su asignación | Mientras está en borrador, solo la ve el creador. Una vez publicada, la ven quienes corresponda según su asignación polimórfica. | Confirma RF-CLI-002. |
 | RF-DEPT-010 | Asignación de plantillas a usuarios | Una persona puede crear plantillas y asignarlas a otros usuarios (ej. clonar una plantilla y asignarla). | ⚠️ **Nuevo.** No aparece en la conversación principal. |
-| RF-DEPT-011 | ~~Plantillas no se revisan~~ | ~~Las plantillas NO pasan por proceso de revisión. Se crean, se publican y ya está. Solo los documentos se revisan.~~ **[INVALIDADO por D-05]** Tanto plantillas como documentos **pueden** pasar por revisión si se les asigna un revisor. Sin revisor asignado → publicación directa. | Resuelto por D-05 |
+| RF-DEPT-011 | ~~Plantillas no se revisan~~ | ~~Las plantillas NO pasan por proceso de revisión. Se crean, se publican y ya está. Solo los documentos se revisan.~~ **[INVALIDADO por D-05]** Tanto plantillas como documentos **pueden** pasar por revisión si se les asigna un revisor. Sin revisor asignado → publicación directa. **Decidido el 30-12-2026:** una plantilla compartida siempre tiene al menos un validador, que puede ser su autor; solo una personal se publica sin ninguno. | Resuelto por D-05 |
 
 ### Documentos
 
@@ -133,7 +133,7 @@
 | RN-DEPT-003 | Borradores SÍ se pueden eliminar | Solo los borradores son eliminables. |
 | RN-DEPT-004 | Rechazo = vuelta a paso 0 | Si cualquier validador rechaza, se reinicia todo el flujo de validación desde el principio. |
 | RN-DEPT-005 | ~~El último validador publica automáticamente~~ | ~~No hay un paso manual "Publicar" tras la última validación.~~ **[MODIFICADO por D-13, RESUELTO por D-33]** Configurable por plantilla: automática (default) o manual. Si manual → estado "Validado" intermedio, solo el creador puede publicar. |
-| RN-DEPT-006 | El creador no puede auto-validar | Refuerza RN-CONV-002 SoD sobre auto-aprobación. |
+| RN-DEPT-006 | El creador no puede auto-validar | Refuerza RN-CONV-002 SoD sobre auto-aprobación. **Decidido el 30-12-2026:** el autor sí puede validar lo suyo si está en la lista de validadores. |
 | RN-DEPT-007 | El plazo se hereda de la plantilla al documento | Todos los documentos creados a partir de una plantilla heredan su fecha de plazo de entrega. |
 | RN-DEPT-008 | ~~Plantillas solo las crean roles superiores (MVP)~~ | ~~Para el MVP: Jefe de Departamento, Jefe de Estudios, Dirección. Profesores no.~~ **[MODIFICADO por D-03]** Todos los usuarios crean plantillas. Profesores: solo visibilidad personal. Roles superiores: visibilidad compartida (Tipo de Estudio, Estudio, Módulo, Grupo). |
 
@@ -189,7 +189,7 @@
 
 | ID | Requisito | Detalle | Origen |
 |----|-----------|---------|--------|
-| RF-DEPT-063 | Asignación opcional de revisor | La revisión es **opcional** tanto para plantillas como para documentos. Si no se asigna ningún revisor, el creador puede publicar directamente (skip del estado "En Revisión"). Si se asigna al menos un revisor, el flujo pasa por el estado "En Revisión" normalmente. | D-05 |
+| RF-DEPT-063 | Asignación opcional de revisor | La revisión es **opcional** tanto para plantillas como para documentos. Si no se asigna ningún revisor, el creador puede publicar directamente (skip del estado "En Revisión"). Si se asigna al menos un revisor, el flujo pasa por el estado "En Revisión" normalmente. **Decidido el 30-12-2026:** una plantilla compartida siempre tiene al menos un validador, que puede ser su autor; solo una personal se publica sin ninguno. | D-05 |
 | RF-DEPT-064 | Toggle "Validación ordenada" en plantilla | La plantilla incluye un campo boolean "Validación ordenada: Sí/No" que define si las validaciones son síncronas (en orden estricto) o asíncronas (en cualquier orden). Default: No (asíncrona). | D-07 |
 | RF-DEPT-065 | Visibilidad condicional para validadores síncronos | En validación síncrona, el documento NO aparece en la bandeja del validador N hasta que el validador N-1 haya aprobado. Todos los validadores asíncronos reciben notificación simultánea. | D-07 |
 | RF-DEPT-066 | Validación dual de bloques vacíos obligatorios | Frontend: al intentar enviar a revisión, se muestra error indicando qué bloques obligatorios están vacíos. Backend: valida y devuelve 422 si bloques obligatorios están vacíos. Se considera "relleno" cualquier contenido que no sea solo espacios en blanco. | D-20 |
@@ -246,7 +246,7 @@
 
 | ID | Requisito | Detalle | Origen |
 |----|-----------|---------|--------|
-| RF-DEPT-074 | SoD `creator_id ≠ reviewer_id` desde MVP | Se implementa validación en el backend que impide que el creador de un documento sea su propio validador/revisor. Es una **política por usuario**, no por rol. RBAC completo con roles se difiere a V2. | D-31 |
+| RF-DEPT-074 | SoD `creator_id ≠ reviewer_id` desde MVP | Se implementa validación en el backend que impide que el creador de un documento sea su propio validador/revisor. Es una **política por usuario**, no por rol. RBAC completo con roles se difiere a V2. **Decidido el 30-12-2026:** el autor sí puede validar lo suyo si está en la lista de validadores. | D-31 |
 
 ### Gestión de Grupos
 
@@ -259,7 +259,7 @@
 | ID | Requisito | Detalle | Origen |
 |----|-----------|---------|--------|
 | RF-DEPT-076 | Banner informativo de nueva versión de plantilla | Si un documento está basado en una plantilla cuya nueva versión ha sido publicada, se muestra un **banner informativo** al usuario indicando que hay una versión más reciente disponible. El documento NO se bloquea ni se fuerza migración. El usuario puede seguir editando con la versión original. | D-39 |
-| RF-DEPT-077 | Revisión de plantillas con N-validadores | Las plantillas utilizan el **mismo sistema de 0-N validadores** (síncronos/asíncronos) que los documentos. El creador de la plantilla configura los validadores. Mientras una plantilla está en revisión, se pueden seguir creando documentos desde su **última versión publicada**. Al publicar la nueva versión (ej. v1.0 → v2.0), se genera automáticamente un nuevo registro de versión. | D-37 |
+| RF-DEPT-077 | Revisión de plantillas con N-validadores | Las plantillas utilizan el **mismo sistema de 0-N validadores** (síncronos/asíncronos) que los documentos. El creador de la plantilla configura los validadores. Mientras una plantilla está en revisión, se pueden seguir creando documentos desde su **última versión publicada**. Al publicar la nueva versión (ej. v1.0 → v2.0), se genera automáticamente un nuevo registro de versión. **Decidido el 30-12-2026:** una plantilla compartida siempre tiene al menos un validador, que puede ser su autor; solo una personal se publica sin ninguno. | D-37 |
 
 ### Futuro (post-MVP documentado)
 
