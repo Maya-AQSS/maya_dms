@@ -212,7 +212,11 @@
     "noUsersFound": "No users with review permission were found.",
     "removeTitle": "Remove {{name}}?",
     "removeFallbackName": "this validator",
-    "removeConfirmLabel": "Remove definitively"
+    "removeConfirmLabel": "Remove definitively",
+    "addSelf": "Add me as a validator",
+    "missingTemplate": "The template has no validator: shared templates need at least one, and it can be you.",
+    "missingDocument": "The template has no document validator: shared templates need at least one, and it can be you.",
+    "missingBoth": "The template has no validator and no document validator: shared templates need at least one of each, and it can be you."
   },
   "index": {
     "autoTitle": "Automatic index",

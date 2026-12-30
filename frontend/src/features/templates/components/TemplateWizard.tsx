@@ -462,10 +462,10 @@ export function TemplateWizard({ template: templateProp, initialTemplate, proces
       if (missingTemplate || missingDocument) {
         const msg =
           missingTemplate && missingDocument
-            ? 'Las plantillas con visibilidad no personal requieren al menos un validador de plantilla y al menos un validador de documento asignados. Añade los validadores requeridos antes de continuar.'
+            ? t('templates:validators.missingBoth')
             : missingTemplate
-              ? 'Las plantillas con visibilidad no personal requieren al menos un validador de plantilla asignado. Añade un validador antes de continuar.'
-              : 'Las plantillas con visibilidad no personal requieren al menos un validador de documento asignado. Añade un validador de documento antes de continuar.';
+              ? t('templates:validators.missingTemplate')
+              : t('templates:validators.missingDocument');
         setNoValidatorsModalMessage(msg);
         setShowNoValidatorsModal(true);
         return false;

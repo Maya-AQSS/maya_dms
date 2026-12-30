@@ -20,7 +20,7 @@ import { searchDocumentReviewerCandidates, searchTemplateReviewerCandidates } fr
 import { useDebouncedUserSearch } from '../hooks/useDebouncedUserSearch';
 import { useUserProfile } from '../../../features/user-profile';
 import { DMS_PERMISSIONS } from '../../../permissions';
-import { ConfirmDialog, TextInput } from '@ceedcv-maya/shared-ui-react';
+import { Button, ConfirmDialog, TextInput } from '@ceedcv-maya/shared-ui-react';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -118,6 +118,7 @@ function ValidatorSection({
   onValidatorsChange,
   validationType,
   onValidationTypeChange,
+  onAddSelf,
   readOnly = false,
 }: {
   title: string;
@@ -125,6 +126,8 @@ function ValidatorSection({
   onValidatorsChange: (v: ValidatorEntry[]) => void;
   validationType?: 'libre' | 'ordenada';
   onValidationTypeChange?: (t: 'libre' | 'ordenada') => void;
+  /** Se ofrece mientras no haya ningún validador. */
+  onAddSelf?: () => void;
   readOnly?: boolean;
 }) {
   const { t } = useTranslation(['templates', 'common']);
@@ -189,7 +192,19 @@ function ValidatorSection({
 
       <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2">
         {validators.length === 0 ? (
-          <p className="text-xs text-text-muted italic">{t('templates:validators.empty')}</p>
+          <>
+            <p className="text-xs text-text-muted italic">{t('templates:validators.empty')}</p>
+            {onAddSelf && (
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={onAddSelf}
+                aria-label={`${t('templates:validators.addSelf')}: ${title}`}
+              >
+                {t('templates:validators.addSelf')}
+              </Button>
+            )}
+          </>
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={validators.map((v) => v.userId)} strategy={verticalListSortingStrategy}>
@@ -354,11 +369,14 @@ export function WizardStep3Users({
   onDocumentValidationTypeChange,
 }: Props) {
   const { t } = useTranslation('documents');
-  const { hasPermission } = useUserProfile();
+  const { profile, hasPermission } = useUserProfile();
   const canSearchUsers = hasPermission(DMS_PERMISSIONS.templateShow);
   const isPersonal = visibilityLevel === 'personal';
   const canAssignTemplateReviewers =
     isPersonal || hasPermission(DMS_PERMISSIONS.templateAssignReview);
+  // Una compartida necesita al menos un validador de cada tipo, y puede ser su autor.
+  const self: User | null =
+    profile && !isPersonal && canAssignTemplateReviewers ? { id: profile.id, name: profile.name ?? '—' } : null;
 
   // ── Búsqueda de candidatos (debounce + cancelación + error) vía hook compartido.
   const [searchQueryTemplate, setSearchQueryTemplate] = useState('');
@@ -405,6 +423,7 @@ export function WizardStep3Users({
           onValidatorsChange={onValidatorsChange}
           validationType={validationType}
           onValidationTypeChange={onValidationTypeChange}
+          onAddSelf={self && hasPermission(DMS_PERMISSIONS.templateReview) ? () => handleAddToTemplate(self) : undefined}
           readOnly={!canAssignTemplateReviewers}
         />
         <ValidatorSection
@@ -413,6 +432,7 @@ export function WizardStep3Users({
           onValidatorsChange={onDocumentValidatorsChange}
           validationType={documentValidationType}
           onValidationTypeChange={onDocumentValidationTypeChange}
+          onAddSelf={self && hasPermission(DMS_PERMISSIONS.documentReview) ? () => handleAddToDocument(self) : undefined}
         />
       </div>
 
