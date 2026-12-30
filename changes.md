@@ -454,3 +454,21 @@ PRESERVADAS (con veredicto definitivo):
 - **Endpoint(s) afectado(s)**: los citados, bajo `/api/v1`.
 - **Impacto en cliente**: ninguno en el frontend, que ya crea con la última versión y no edita la visibilidad de
   una plantilla publicada.
+
+## [LARAVEL-13] Una plantilla compartida tiene siempre validador; el titular puede validar su documento
+- **Fecha**: 2026-12-30
+- **Severidad**: MEDIUM
+- **Qué cambió**:
+  - `POST /templates/{id}/submit-review`, `/publish` y la última aprobación piden lo mismo a una plantilla compartida
+    (visibilidad distinta de `personal`): al menos un validador de la plantilla y otro de sus documentos, que pueden
+    ser su autor. Si falta, 422 en `errors.reviewers` o `errors.document_reviewers`.
+  - `PATCH /templates/{id}`: abrir a más gente una plantilla ya publicada pide lo mismo. En borrador se puede cambiar
+    la visibilidad sin tenerlos: se comprueba al enviarla.
+  - Los dos mensajes dicen qué falta y que puede ser uno mismo, en castellano, valenciano e inglés.
+  - Una plantilla personal se sigue publicando sin validadores. Las compartidas que ya estaban publicadas sin ellos
+    siguen publicadas y en uso: se les piden al publicar otra versión o una copia.
+  - Documentos, sin cambios en la API: aprueba o rechaza quien está en la lista de validadores, también si es el
+    titular. La documentación lo prohibía.
+- **Endpoint(s) afectado(s)**: los citados, bajo `/api/v1`.
+- **Impacto en cliente**: el asistente ya pedía los dos validadores. Ahora ofrece un botón para añadirse uno mismo.
+- **Decidido por**: el dueño del proyecto.
