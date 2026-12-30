@@ -237,20 +237,37 @@ final class ReviewWorkflowHttpTest extends TestCase
         $this->assertHeadStatus('published', $template);
     }
 
-    public function test_the_owner_does_not_validate_their_own_document(): void
+    /** Decidido el 30-12-2026: manda la lista de validadores, esté o no en ella el titular. */
+    public function test_the_owner_validates_their_own_document_when_listed(): void
     {
-        $this->markTestSkipped('Regla sin decidir: la documentación (F-01.3) lo prohíbe, pero el equipo lo permitió después en 30392861.');
-
         $owner = $this->member();
         $document = $this->draftDocument($this->publishedTemplate($owner, documentReviewers: [$owner]), $owner);
+        $this->submitDocument($document, $owner);
+        $this->assertHeadStatus('in_review', $document);
+        $review = (string) DB::table('document_reviews')->where('document_id', $document)->value('id');
 
-        // Sin otro validador no se envía: una lista vacía lo publicaría sin revisión.
-        $this->actingAsUser($owner)->postJson("/api/v1/documents/{$document}/submit", ['changelog' => 'Envío'])
-            ->assertUnprocessable()->assertJsonValidationErrors('reviewers');
+        $this->actingAsUser($owner)->postJson("/api/v1/documents/{$document}/reviews/{$review}/approve")->assertOk();
 
-        ['owner' => $owner, 'document' => $document, 'reviews' => $reviews] = $this->documentInReview([$reviewer = $this->member()]);
-        $this->actingAsUser($owner)->postJson("/api/v1/documents/{$document}/delegate", ['new_owner_id' => $reviewer])->assertOk();
+        $this->assertHeadStatus('published', $document);
+    }
 
-        $this->actingAsUser($reviewer)->postJson("/api/v1/documents/{$document}/reviews/{$reviews[$reviewer]}/approve")->assertForbidden();
+    public function test_only_who_is_listed_validates_a_document(): void
+    {
+        [$reviewer, $collaborator] = [$this->member(), $this->member()];
+        ['owner' => $owner, 'document' => $document, 'reviews' => $reviews] = $this->documentInReview([$reviewer]);
+        $url = "/api/v1/documents/{$document}";
+        $this->actingAsUser($owner)->postJson("{$url}/shares", ['user_id' => $collaborator, 'permission' => 'edit'])->assertCreated();
+
+        foreach ([$owner, $collaborator] as $notListed) {
+            foreach (self::reviewActions() as [$action, $body]) {
+                $this->actingAsUser($notListed)->postJson("{$url}/reviews/{$reviews[$reviewer]}/{$action}", $body)->assertForbidden();
+            }
+        }
+        $this->assertHeadStatus('in_review', $document);
+
+        // Quien recibe el documento sigue siendo su validador.
+        $this->actingAsUser($owner)->postJson("{$url}/delegate", ['new_owner_id' => $reviewer])->assertOk();
+        $this->actingAsUser($reviewer)->postJson("{$url}/reviews/{$reviews[$reviewer]}/approve")->assertOk();
+        $this->assertHeadStatus('published', $document);
     }
 }
