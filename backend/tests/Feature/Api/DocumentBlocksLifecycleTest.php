@@ -93,7 +93,7 @@ final class DocumentBlocksLifecycleTest extends TestCase
         $owner = $this->member();
         $template = $this->publishedTemplate($owner, blocks: [[], ['title' => 'Anexo', 'block_state' => 'optional']]);
         $document = $this->draftDocument($template, $owner);
-        $this->submitDocument($document, $owner);
+        $this->publishDocument($document, $owner);
         $this->postJson("/api/v1/documents/{$document}/new-version")->assertOk();
         $this->deleteJson("/api/v1/documents/{$document}/blocks/{$this->block($document, 'Anexo')['document_block_id']}")->assertNoContent();
 
@@ -115,7 +115,7 @@ final class DocumentBlocksLifecycleTest extends TestCase
         $owner = $this->member();
         $template = $this->publishedTemplate($owner);
         $document = $this->draftDocument($template, $owner);
-        $this->submitDocument($document, $owner);
+        $this->publishDocument($document, $owner);
         Log::spy();
 
         foreach (['documents' => $document, 'templates' => $template] as $kind => $id) {

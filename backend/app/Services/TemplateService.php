@@ -146,7 +146,7 @@ class TemplateService implements TemplateServiceInterface
     /**
      * Envía el borrador a revisión. Solo el creador de la plantilla puede ejecutar esta acción.
      *
-     * - Sin revisores asignados → publica automáticamente.
+     * - Sin revisores asignados → publica automáticamente; solo las personales.
      * - Con revisores → resetea sus estados a `pending` (necesario para rondas
      *   sucesivas: en draft post-rechazo los estados quedan visibles para el autor,
      *   y solo se limpian al reenviar) y transiciona a `in_review`.
@@ -551,6 +551,12 @@ class TemplateService implements TemplateServiceInterface
                 $resulting['visibility_level'],
                 $resulting['document_delivery_deadline'],
             );
+
+            // Una publicada se edita sin volver a validarla: abrirla a más gente pide lo mismo que publicarla.
+            $newVisibility = TemplateVisibilityLevel::tryFrom((string) ($attributes['visibility_level'] ?? ''));
+            if ($template->status === 'published' && $newVisibility !== null && $newVisibility !== $template->visibility_level) {
+                $this->templatePublishingService->assertSharedTemplateHasReviewers((string) $template->getKey(), $newVisibility);
+            }
 
             return [$this->templateRepository->update($template, $attributes), $previousCreatedBy];
         });

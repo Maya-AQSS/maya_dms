@@ -33,7 +33,7 @@ final class DocumentOldTemplateVersionTest extends TestCase
         parent::setUp();
         $this->owner = $this->member();
         $this->reviewer = $this->member();
-        $this->template = $this->publishedTemplate($this->owner);
+        $this->template = $this->publishedTemplate($this->owner, ['visibility_level' => 'personal']);
         $this->oldVersion = $this->latestVersionId($this->template);
     }
 

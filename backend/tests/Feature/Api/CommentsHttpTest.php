@@ -125,9 +125,9 @@ final class CommentsHttpTest extends TestCase
 
     public function test_whoever_hands_over_a_document_leaves_its_comments(): void
     {
-        [$author, $owner] = [$this->member(), $this->member()];
-        $document = $this->draftDocument($this->publishedTemplate($author), $author);
-        $this->submitDocument($document, $author);
+        [$owner, $reviewer] = [$this->member(), $this->member()];
+        ['owner' => $author, 'document' => $document, 'reviews' => $reviews] = $this->documentInReview([$reviewer]);
+        $this->actingAsUser($reviewer)->postJson("/api/v1/documents/{$document}/reviews/{$reviews[$reviewer]}/approve")->assertOk();
         $this->actingAsUser($author)->postJson("/api/v1/documents/{$document}/new-version")->assertSuccessful();
         $url = "/api/v1/documents/{$document}/comments";
         $mine = (string) $this->postJson($url, ['body' => 'Del autor'])->assertCreated()->json('data.id');

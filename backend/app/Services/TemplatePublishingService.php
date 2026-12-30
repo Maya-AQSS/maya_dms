@@ -7,6 +7,7 @@ namespace App\Services;
 use App\DTOs\TemplateBlocks\TemplateBlockPayloadDto;
 use App\DTOs\Templates\TemplateDto;
 use App\Enums\BlockType;
+use App\Enums\TemplateVisibilityLevel;
 use App\Events\TemplateStateChanged;
 use App\Models\Template;
 use App\Repositories\Contracts\DocumentRepositoryInterface;
@@ -73,7 +74,7 @@ class TemplatePublishingService
      * Publica la plantilla con un snapshot y emite el evento de dominio TemplatePublished.
      *
      * Con validadores, solo se publica cuando todos han aprobado, sea quien sea el actor;
-     * sin validadores, el creador publica directamente.
+     * sin validadores, el creador publica directamente, y solo si es personal.
      *
      * Devuelve TemplateDto; la presentación derivada se adjunta sobre el Model con
      * el callback `$beforeMap` antes de la conversión.
@@ -90,6 +91,8 @@ class TemplatePublishingService
                     'status' => [__('validation.template_publish.state')],
                 ]);
             }
+
+            $this->assertSharedTemplateHasReviewers($templateId, $template->visibility_level);
 
             // Fuera de revisión, los estados de los validadores son los del ciclo anterior.
             $isValidated = $template->status === 'in_review'
@@ -242,6 +245,31 @@ class TemplatePublishingService
         }
 
         return TemplateDto::fromModel($published);
+    }
+
+    /**
+     * Una plantilla que ve alguien más que su autor tiene quien la valide y quien valide sus
+     * documentos. Puede ser el propio autor.
+     *
+     * @throws ValidationException
+     */
+    public function assertSharedTemplateHasReviewers(string $templateId, TemplateVisibilityLevel $visibility): void
+    {
+        if ($visibility === TemplateVisibilityLevel::Personal) {
+            return;
+        }
+
+        if ($this->templateRepository->doesntHaveReviewers($templateId)) {
+            throw ValidationException::withMessages([
+                'reviewers' => [__('validation.template_review.reviewers_required')],
+            ]);
+        }
+
+        if ($this->templateRepository->doesntHaveDocumentReviewers($templateId)) {
+            throw ValidationException::withMessages([
+                'document_reviewers' => [__('validation.template_review.document_reviewers_required')],
+            ]);
+        }
     }
 
     /**

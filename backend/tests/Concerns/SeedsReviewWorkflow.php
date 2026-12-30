@@ -75,15 +75,26 @@ trait SeedsReviewWorkflow
         return $id;
     }
 
+    /** La publica su autor. Si es compartida y no tiene quien valide, se pone él. */
     protected function publishTemplate(string $templateId, string $owner): void
     {
-        $this->actingAsUser($owner)
-            ->postJson("/api/v1/templates/{$templateId}/publish", ['changelog' => 'Primera publicación'])
-            ->assertOk();
+        if ($this->headSnapshot($templateId)['template']['visibility_level'] !== 'personal') {
+            foreach ([TemplateReviewer::class, TemplateDocumentReviewer::class] as $reviewers) {
+                if ($reviewers::query()->where('template_id', $templateId)->doesntExist()) {
+                    $reviewers::query()->forceCreate(['template_id' => $templateId, 'user_id' => $owner, 'stage' => 1]);
+                }
+            }
+        }
+
+        $url = "/api/v1/templates/{$templateId}";
+        $status = $this->actingAsUser($owner)->postJson("{$url}/submit-review", ['changelog' => 'Publicación'])->assertOk()->json('data.status');
+        if ($status === 'in_review') {
+            $this->postJson("{$url}/approve-review")->assertOk();
+        }
     }
 
     /**
-     * Plantilla publicada por su autor, sin validadores propios.
+     * Plantilla publicada por su autor: compartida, con él de validador; personal, sin ninguno.
      *
      * @param  array<string, mixed>  $attributes
      * @param  list<string>  $documentReviewers
@@ -122,6 +133,16 @@ trait SeedsReviewWorkflow
         $this->actingAsUser($owner)
             ->postJson("/api/v1/documents/{$documentId}/submit", ['changelog' => 'Envío a validación'])
             ->assertOk();
+    }
+
+    /** Lo publica su titular: lo envía y, si es quien valida, lo aprueba. */
+    protected function publishDocument(string $documentId, string $owner): void
+    {
+        $this->submitDocument($documentId, $owner);
+        $review = DB::table('document_reviews')->where(['document_id' => $documentId, 'reviewer_id' => $owner, 'status' => 'pending'])->value('id');
+        if ($review !== null) {
+            $this->postJson("/api/v1/documents/{$documentId}/reviews/{$review}/approve")->assertOk();
+        }
     }
 
     /**

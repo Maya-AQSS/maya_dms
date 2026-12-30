@@ -44,7 +44,10 @@ final class EntityLockingTest extends TestCase
     public function test_a_document_is_locked_and_read_again_before_writing(string $state, string $method, string $path, array $body): void
     {
         [$owner, $reviewer] = [$this->member(), $this->member()];
-        $document = $this->draftDocument($this->publishedTemplate($owner, documentReviewers: in_array($state, ['draft', 'in_review'], true) ? [$reviewer] : []), $owner);
+        $template = in_array($state, ['draft', 'in_review'], true)
+            ? $this->publishedTemplate($owner, documentReviewers: [$reviewer])
+            : $this->publishedTemplate($owner, ['visibility_level' => 'personal']);
+        $document = $this->draftDocument($template, $owner);
         if (! in_array($state, ['draft', 'unreviewed'], true)) {
             $this->submitDocument($document, $owner);
         }

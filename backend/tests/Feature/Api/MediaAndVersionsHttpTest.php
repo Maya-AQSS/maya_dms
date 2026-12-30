@@ -64,7 +64,7 @@ final class MediaAndVersionsHttpTest extends TestCase
         $owner = $this->member();
         $template = $this->publishedTemplate($owner);
         $document = $this->draftDocument($template, $owner);
-        $this->submitDocument($document, $owner);
+        $this->publishDocument($document, $owner);
         [$ofTemplate, $ofDocument] = [$this->latestVersionId($template), $this->latestVersionId($document)];
 
         foreach (['PUT', 'PATCH', 'DELETE'] as $method) {

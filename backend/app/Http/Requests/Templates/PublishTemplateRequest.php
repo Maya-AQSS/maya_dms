@@ -13,9 +13,8 @@ class PublishTemplateRequest extends FormRequest
     use ResolvesTemplateForAuthorization;
 
     /**
-     * Delega la autorización en TemplatePolicy::publish(), que aplica la regla de
-     * Segregación de Funciones: el creador solo puede publicar si no hay revisores
-     * asignados; en caso contrario, solo el revisor asignado puede hacerlo.
+     * Delega la autorización en TemplatePolicy::publish(): el creador, si no hay revisores
+     * asignados; si los hay, solo uno de ellos.
      *
      * El controlador repite la comprobación con $this->authorize('publish', $model)
      * para mantener la guardia en capa de negocio.

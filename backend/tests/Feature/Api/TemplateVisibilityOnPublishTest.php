@@ -36,9 +36,11 @@ final class TemplateVisibilityOnPublishTest extends TestCase
 
     private function publishedTemplateWithDocument(string $visibility): string
     {
-        $template = $this->publishedTemplate($this->owner, ['visibility_level' => $visibility]);
+        // También la personal tiene quien la valide: sin eso no se puede abrir.
+        $template = $this->draftTemplate($this->owner, ['visibility_level' => $visibility], [$this->owner], [$this->owner]);
+        $this->publishTemplate($template, $this->owner);
         $this->document = $this->draftDocument($template, $this->owner);
-        $this->submitDocument($this->document, $this->owner);
+        $this->publishDocument($this->document, $this->owner);
 
         return $template;
     }

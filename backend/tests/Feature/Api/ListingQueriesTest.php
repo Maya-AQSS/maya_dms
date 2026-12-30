@@ -39,7 +39,7 @@ final class ListingQueriesTest extends TestCase
                 // Unas publicadas y otras con una versión nueva abierta, que piden más comprobaciones.
                 $template = $this->publishedTemplate($owner);
                 $document = $this->draftDocument($template, $owner);
-                $this->submitDocument($document, $owner);
+                $this->publishDocument($document, $owner);
                 TemplateReviewer::query()->forceCreate(['template_id' => $template, 'user_id' => $other, 'stage' => 1, 'status' => 'approved']);
                 if (DB::table('documents')->count() % 2 === 0) {
                     $this->postJson("/api/v1/documents/{$document}/new-version")->assertOk();
@@ -61,9 +61,9 @@ final class ListingQueriesTest extends TestCase
     {
         [$owner, $reader] = [$this->member(), $this->member()];
         $document = $this->draftDocument($this->publishedTemplate($owner), $owner);
-        $this->submitDocument($document, $owner);
+        $this->publishDocument($document, $owner);
         $this->postJson("/api/v1/documents/{$document}/new-version")->assertOk();
-        $this->submitDocument($document, $owner);
+        $this->publishDocument($document, $owner);
         $fields = fn (string $user): array => array_map(
             fn (array $data): array => array_intersect_key($data, array_flip(['status', 'current_version', 'submitted_at', 'published_at'])),
             [$this->actingAsUser($user)->getJson("/api/v1/documents/{$document}")->json('data'), $this->getJson('/api/v1/documents')->json('data.0')],
@@ -105,7 +105,7 @@ final class ListingQueriesTest extends TestCase
         $owner = $this->member();
         $template = $this->publishedTemplate($owner);
         $document = $this->draftDocument($template, $owner);
-        $this->submitDocument($document, $owner);
+        $this->publishDocument($document, $owner);
         DB::flushQueryLog();
         DB::enableQueryLog();
 

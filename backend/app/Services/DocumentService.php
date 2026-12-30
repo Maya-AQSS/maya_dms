@@ -1050,8 +1050,8 @@ class DocumentService implements DocumentServiceInterface
             $candidates = $this->reviewerResolution->resolveReviewCandidatesFromTemplateVersion($document);
 
             if ($candidates === []) {
-                // The template has no document validators → auto-publish regardless of visibility
-                // level. It is a valid state (e.g. personal use, or a coordinator who skipped step 3).
+                // The template has no document validators → auto-publish. It is a valid state: personal
+                // templates, and shared ones published before validators were required.
                 $this->documentStateService->transition($documentId, 'published', $actorId);
 
                 $this->snapshotService->createDocumentSnapshot(new CreateDocumentSnapshotDto(

@@ -4,9 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api;
 
+use App\Enums\TemplateVisibilityLevel;
+use App\Models\Process;
+use App\Models\Template;
+use App\Models\TemplateDocumentReviewer;
+use App\Models\TemplateReviewer;
 use App\Services\Contracts\TemplateServiceInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
 use Maya\Messaging\Publishers\NotificationPublisher;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -145,14 +152,149 @@ final class TemplatePublishingRulesTest extends TestCase
         $this->assertSame([201, 200, 200], array_slice($change($owner), 0, 3));
     }
 
-    public function test_a_shared_template_is_not_published_without_reviewers(): void
+    /** @return array<string, array{string}> */
+    public static function sharedLevels(): array
     {
-        $this->markTestSkipped('Regla sin decidir: la documentación (F-03.5) y TemplatePolicyTest lo permiten; el envío a validación y el asistente, no.');
+        $levels = array_diff(TemplateVisibilityLevel::values(), [TemplateVisibilityLevel::Personal->value]);
 
+        return array_combine($levels, array_map(fn (string $level): array => [$level], $levels));
+    }
+
+    #[DataProvider('sharedLevels')]
+    public function test_a_shared_template_is_not_published_without_reviewers(string $level): void
+    {
         $owner = $this->member();
-        $template = $this->draftTemplate($owner);
+        foreach (['publish', 'submit-review'] as $action) {
+            $template = $this->draftTemplate($owner, ['visibility_level' => $level]);
 
-        $this->actingAsUser($owner)->postJson("/api/v1/templates/{$template}/publish", ['changelog' => 'Sin validadores'])
+            $this->actingAsUser($owner)->postJson("/api/v1/templates/{$template}/{$action}", ['changelog' => 'Sin validadores'])
+                ->assertUnprocessable()->assertJsonValidationErrors('reviewers');
+
+            $this->assertHeadStatus('draft', $template);
+        }
+    }
+
+    public function test_a_shared_template_also_needs_who_reviews_its_documents(): void
+    {
+        [$owner, $reviewer] = [$this->member(), $this->member()];
+        $template = $this->draftTemplate($owner, [], [$reviewer]);
+        $url = "/api/v1/templates/{$template}";
+        $this->actingAsUser($owner)->postJson("{$url}/submit-review", ['changelog' => 'Envío'])
+            ->assertUnprocessable()->assertJsonValidationErrors('document_reviewers');
+        $this->postJson("{$url}/document-reviewers", ['user_ids' => [$reviewer]])->assertOk();
+        $this->postJson("{$url}/submit-review", ['changelog' => 'Envío'])->assertOk();
+
+        // Una enviada cuando aún no se pedía tampoco se publica con la última aprobación.
+        TemplateDocumentReviewer::query()->where('template_id', $template)->delete();
+        $this->actingAsUser($reviewer)->postJson("{$url}/approve-review")
+            ->assertUnprocessable()->assertJsonValidationErrors('document_reviewers');
+
+        $this->assertHeadStatus('in_review', $template);
+    }
+
+    /** @return array<string, array{string, string, string}> */
+    public static function languages(): array
+    {
+        return [
+            'castellano' => ['es', 'Falta un validador de la plantilla', 'puedes ser tú'],
+            'valenciano' => ['va', 'Falta un validador de la plantilla', 'pots ser tu'],
+            'inglés' => ['en', 'The template has no reviewer', 'it can be you'],
+        ];
+    }
+
+    #[DataProvider('languages')]
+    public function test_the_answer_says_what_is_missing_and_that_it_can_be_oneself(string $language, string $missing, string $oneself): void
+    {
+        $owner = $this->member();
+
+        $message = (string) $this->actingAsUser($owner)
+            ->postJson("/api/v1/templates/{$this->draftTemplate($owner)}/publish", ['changelog' => 'x'], ['Accept-Language' => $language])
+            ->assertUnprocessable()->json('message');
+
+        $this->assertStringContainsString($missing, $message);
+        $this->assertStringContainsString($oneself, $message);
+    }
+
+    /** De principio a fin con una sola persona, por las rutas que usa el asistente y con los permisos justos. */
+    public function test_the_author_can_be_the_only_reviewer(): void
+    {
+        $author = $this->seedUser([
+            'template.show', 'template.create', 'template.assign-review', 'template.review', 'document.show', 'document.review', 'block.create',
+        ]);
+        $process = (string) Process::query()->forceCreate(['id' => (string) Str::uuid(), 'code' => 'PRC', 'name' => 'Proceso', 'alias' => 'proceso'])->id;
+        $template = (string) $this->actingAsUser($author)->postJson('/api/v1/templates', [
+            'process_id' => $process, 'name' => 'Compartida', 'visibility_level' => 'global',
+            'delivery_deadline' => now()->addMonth()->toDateString(), 'document_delivery_deadline' => now()->addMonths(2)->toDateString(),
+        ])->assertCreated()->json('data.id');
+        $url = "/api/v1/templates/{$template}";
+        $this->postJson("{$url}/blocks", ['title' => 'Objetivos', 'block_state' => 'editable'])->assertCreated();
+
+        foreach (['reviewers' => 'reviewer-candidates', 'document-reviewers' => 'document-reviewer-candidates'] as $route => $candidates) {
+            $this->assertContains($author, $this->getJson("/api/v1/users/{$candidates}?search=Usuario")->assertOk()->json('data.*.id'));
+            $this->postJson("{$url}/{$route}", ['user_ids' => [$author]])->assertOk();
+        }
+        $this->postJson("{$url}/submit-review", ['changelog' => 'Primera versión'])->assertOk()->assertJsonPath('data.status', 'in_review');
+        $this->postJson("{$url}/approve-review")->assertOk()->assertJsonPath('data.status', 'published');
+
+        $this->assertHeadStatus('published', $template);
+        $this->actingAsUser($this->seedUser(['template.show']))->getJson($url)->assertOk()->assertJsonPath('data.status', 'published');
+    }
+
+    public function test_a_published_personal_template_is_not_opened_to_others_without_reviewers(): void
+    {
+        $owner = $this->member();
+        $template = $this->publishedTemplate($owner, ['visibility_level' => 'personal']);
+        $url = "/api/v1/templates/{$template}";
+
+        $this->actingAsUser($owner)->patchJson($url, ['visibility_level' => 'global'])
             ->assertUnprocessable()->assertJsonValidationErrors('reviewers');
+        $this->assertSame('personal', $this->headSnapshot($template)['template']['visibility_level']);
+
+        // En una versión nueva sí se prepara el cambio: se le pide al enviarla.
+        $this->postJson("{$url}/new-version")->assertOk();
+        $this->patchJson($url, ['visibility_level' => 'global'])->assertOk();
+        $this->postJson("{$url}/submit-review", ['changelog' => 'Compartida'])->assertUnprocessable()->assertJsonValidationErrors('reviewers');
+    }
+
+    public function test_removing_the_last_reviewer_leaves_nothing_published(): void
+    {
+        $owner = $this->member();
+        $template = $this->publishedTemplate($owner);
+        $url = "/api/v1/templates/{$template}";
+        $this->actingAsUser($owner)->postJson("{$url}/reviewers", ['user_ids' => []])->assertForbidden();
+
+        $this->postJson("{$url}/new-version")->assertOk();
+        $this->postJson("{$url}/reviewers", ['user_ids' => []])->assertOk();
+        $this->postJson("{$url}/publish", ['changelog' => 'Sin validadores'])->assertUnprocessable()->assertJsonValidationErrors('reviewers');
+
+        // Al descartar la versión nueva vuelven los de la publicada.
+        $this->deleteJson("{$url}/versions/{$this->headVersionId($template)}")->assertOk();
+        $this->assertDatabaseHas('template_reviewers', ['template_id' => $template, 'user_id' => $owner]);
+    }
+
+    /** Las publicadas así antes de la regla siguen igual; se les pide al publicar otra versión o una copia. */
+    public function test_a_shared_template_already_published_without_reviewers_keeps_working(): void
+    {
+        $owner = $this->member();
+        $template = $this->publishedTemplate($owner);
+        $published = json_decode((string) DB::table('entity_versions')->where('id', $this->latestVersionId($template))->value('snapshot_data'), true);
+        $this->seedPublishedVersion(Template::class, $template, $owner, ['reviewers' => ['template_reviewers' => [], 'document_reviewers' => []]] + $published, 2);
+        TemplateReviewer::query()->where('template_id', $template)->forceDelete();
+        TemplateDocumentReviewer::query()->where('template_id', $template)->delete();
+        $url = "/api/v1/templates/{$template}";
+        $refuses = fn (string $id): TestResponse => $this->postJson("/api/v1/templates/{$id}/publish", ['changelog' => 'x'])
+            ->assertUnprocessable()->assertJsonValidationErrors('reviewers');
+
+        $this->actingAsUser($this->seedUser(['template.show']))->getJson($url)->assertOk();
+        $document = $this->draftDocument($template, $owner);
+        $this->submitDocument($document, $owner);
+        $this->assertHeadStatus('published', $document);
+        $this->patchJson($url, ['name' => 'Otro nombre', 'visibility_level' => 'global'])->assertOk();
+
+        $refuses((string) $this->postJson("{$url}/clone")->assertCreated()->json('data.id'));
+        $this->postJson("{$url}/new-version")->assertOk();
+        $refuses($template);
+        $this->deleteJson("{$url}/versions/{$this->headVersionId($template)}")->assertOk();
+        $this->assertHeadStatus('published', $template);
     }
 }

@@ -8,9 +8,11 @@ use App\Enums\TemplateVisibilityLevel;
 use App\Models\JwtUser;
 use App\Models\Template;
 use App\Policies\TemplatePolicy;
+use App\Services\Contracts\TemplateServiceInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\Concerns\SeedsTemplatePublicationAnchor;
 use Tests\TestCase;
 
@@ -416,10 +418,12 @@ class TemplatePolicyTest extends TestCase
         $this->assertFalse($this->policy->viewHistory($noSlug, $template));
     }
 
-    public function test_publish_allows_creator_without_reviewers_even_if_non_personal(): void
+    /** La política dice quién puede pedirlo; que a una compartida le faltan validadores lo explica el servicio. */
+    public function test_publish_lets_the_creator_ask_but_a_shared_template_needs_reviewers(): void
     {
         $creatorId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
         $user = $this->makeJwtUser($creatorId);
+        auth()->setUser($user);
         $template = $this->makeTemplate(
             createdBy: $creatorId,
             status: 'draft',
@@ -427,6 +431,11 @@ class TemplatePolicyTest extends TestCase
         );
 
         $this->assertTrue($this->policy->publish($user, $template));
+
+        $this->expectExceptionObject(ValidationException::withMessages([
+            'reviewers' => [__('validation.template_review.reviewers_required')],
+        ]));
+        app(TemplateServiceInterface::class)->publishWithSnapshot((string) $template->id, 'Sin validadores', $creatorId);
     }
 
     public function test_publish_denied_for_creator_when_template_has_reviewers(): void

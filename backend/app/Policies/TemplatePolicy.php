@@ -8,6 +8,7 @@ use App\Enums\TemplateVisibilityLevel;
 use App\Models\JwtUser;
 use App\Models\Template;
 use App\Services\Contracts\TemplateServiceInterface;
+use App\Services\TemplatePublishingService;
 use App\Support\DocumentHeadSnapshot;
 use App\Support\KnownAccess;
 use App\Support\TemplateHeadSnapshot;
@@ -15,7 +16,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Autorización sobre plantillas normativas y Segregación de Funciones (SoD).
+ * Autorización sobre plantillas normativas.
  *
  * REGLAS DE EDICIÓN:
  * - En borrador (`draft`): solo el creador puede editar.
@@ -48,7 +49,9 @@ use Illuminate\Support\Facades\DB;
  *   caso su aprobación cuenta igual que la de cualquier otro revisor.
  *
  * REGLAS DE PUBLICACIÓN:
- * - Sin revisores: el creador publica directamente desde `draft` (vía submit-review o /publish).
+ * - Una compartida tiene siempre al menos un revisor, que puede ser el creador
+ *   ({@see TemplatePublishingService::assertSharedTemplateHasReviewers()}).
+ * - Personal sin revisores: el creador publica directamente desde `draft` (vía submit-review o /publish).
  * - Con revisores: la publicación es automática al aprobar el último revisor (approveReview).
  *   El endpoint /publish también está disponible para revisores desde `in_review`, pero solo
  *   publica si todos han aprobado: no sustituye a la aprobación de nadie.
@@ -531,9 +534,9 @@ class TemplatePolicy
     /**
      * Publicación explícita de plantilla.
      *
-     * - Creador de plantilla personal sin revisores: puede publicar directamente desde `draft`.
-     * - Revisiones no personales: requieren al menos un revisor; solo el revisor asignado
-     *   puede publicar explícitamente desde `in_review`.
+     * - Sin revisores: el creador. Si es compartida, el servicio responde 422 con lo que le
+     *   falta; un 403 aquí no lo explicaría.
+     * - Con revisores: solo uno de ellos, desde `in_review`.
      *   (La publicación automática al último approval se gestiona en approveReview.)
      */
     public function publish(JwtUser $user, Template $template): bool

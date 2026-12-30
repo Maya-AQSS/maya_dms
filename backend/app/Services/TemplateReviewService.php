@@ -70,21 +70,9 @@ class TemplateReviewService
 
             $this->templateRepository->updateHeadVersionChangelog($templateId, $normalizedChangelog);
 
+            $this->templatePublishingService->assertSharedTemplateHasReviewers($templateId, $template->visibility_level);
             if ($this->templateRepository->doesntHaveReviewers($templateId)) {
-                if ($template->visibility_level !== TemplateVisibilityLevel::Personal) {
-                    throw ValidationException::withMessages([
-                        'reviewers' => [__('validation.template_review.reviewers_required')],
-                    ]);
-                }
-
                 return $this->templatePublishingService->publishWithSnapshot($templateId, $normalizedChangelog, $actorId, $beforeMap);
-            }
-
-            if ($template->visibility_level !== TemplateVisibilityLevel::Personal
-                && $this->templateRepository->doesntHaveDocumentReviewers($templateId)) {
-                throw ValidationException::withMessages([
-                    'document_reviewers' => [__('validation.template_review.document_reviewers_required')],
-                ]);
             }
 
             $this->templateRepository->updateReviewersStatus($templateId, 'pending');

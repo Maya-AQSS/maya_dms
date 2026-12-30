@@ -66,7 +66,7 @@ final class AuditTrailTest extends TestCase
     public function test_changing_who_reviews(string $route, string $list, string $model): void
     {
         [$owner, $first, $second] = [$this->member(), $this->member(), $this->member()];
-        $template = $this->publishedTemplate($owner);
+        $template = $this->publishedTemplate($owner, ['visibility_level' => 'personal']);
         $this->actingAsUser($owner)->postJson("/api/v1/templates/{$template}/new-version")->assertSuccessful();
         $this->recordAudit();
         $url = "/api/v1/templates/{$template}/{$route}";
@@ -96,7 +96,7 @@ final class AuditTrailTest extends TestCase
     {
         [$owner, $reader] = [$this->member(), $this->member()];
         $document = $this->draftDocument($this->publishedTemplate($owner), $owner);
-        $this->submitDocument($document, $owner);
+        $this->publishDocument($document, $owner);
         $this->recordAudit();
 
         $this->actingAsUser($reader)->get("/api/v1/documents/{$document}/export.docx")->assertOk();
@@ -130,7 +130,7 @@ final class AuditTrailTest extends TestCase
         $id = $template;
         if ($type === 'document') {
             $id = $this->draftDocument($template, $owner);
-            $this->submitDocument($id, $owner);
+            $this->publishDocument($id, $owner);
         }
         $this->actingAsUser($owner)->postJson("/api/v1/{$type}s/{$id}/new-version")->assertSuccessful();
         $this->recordAudit();

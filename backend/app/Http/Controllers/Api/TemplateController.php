@@ -118,7 +118,6 @@ class TemplateController extends Controller
 
     /**
      * Actualizar plantilla.
-     * La publicación exige actor distinto del creador vía la política de revisión de plantillas.
      */
     public function update(UpdateTemplateRequest $request, string $template): TemplateResource
     {

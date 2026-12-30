@@ -112,7 +112,7 @@ final class DocumentRenderForVersionTest extends TestCase
         // Se publica la versión 2 con ese tema, el documento pasa a usarla y después cambia el borrador.
         $template->headVersion->update(['status' => 'draft', 'snapshot_data' => array_replace_recursive(
             $template->headVersion->snapshot_data,
-            ['template' => ['status' => 'draft']],
+            ['template' => ['status' => 'draft', 'visibility_level' => 'personal']],
         )]);
         $this->actingAsUser($owner)->postJson("/api/v1/templates/{$template->id}/publish", ['changelog' => 'v2'])->assertOk();
         $v2 = EntityVersion::query()->where('versionable_id', $template->id)->where('version_number', 2)->value('id');
